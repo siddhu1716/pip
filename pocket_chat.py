@@ -123,6 +123,7 @@ class PocketChat(tk.Toplevel):
             self.app.pocket_message.set("Recording cancelled.")
         self.listening=False
         self.visible=False
+        self.app.actions.drop_region()
         self.mode="tools"
         self.withdraw()
         return "break"
@@ -262,6 +263,7 @@ class PocketChat(tk.Toplevel):
         self.geometry(f"{self.width}x{self.height}+{x}+{y}")
 
     def destroy(self):
+        self.app.actions.drop_region()
         if self.listening:
             self.dismiss()
         self.app.pocket_message.trace_remove("write",self.message_trace)

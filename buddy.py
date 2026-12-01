@@ -107,6 +107,9 @@ class App:
         self.book.pack(fill="both", expand=True, padx=18)
         self.desk, self.saves, self.log, self.chat, self.meet, self.phone, self.conn = [
             self.tab(t) for t in ("Desk","Saves","Journal","Talk","Meetings","iPhone","Connections")]
+        from inbox_view import InboxView
+        self.mail_tab = self.tab("Inbox")
+        self.mail = InboxView(self, self.mail_tab)
         self.status = tk.StringVar(value="Ready.")
         tk.Label(root,textvariable=self.status,bg=PAPER,fg=MUTED,font=(SANS,10),
                  anchor="w",wraplength=780,padx=20,pady=6).pack(fill="x")
@@ -120,6 +123,8 @@ class App:
             self.toggle_bridge()
         self.conn_ui()
         self.redraw()
+        from window_shortcut import WindowShortcut
+        self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
 
@@ -336,7 +341,13 @@ class App:
                         def spoken(result):
                             self.answer(result,True)
                             if notify: notify(result)
-                        if not self.actions.handle(text,spoken):
+                        from mail_brief import intent
+                        if mail_mode := intent(text):
+                            def briefed(summary):
+                                self.answer(summary, True, kind=None)
+                                if notify: notify(summary)
+                            self.mail.ask(mail_mode, briefed)
+                        elif not self.actions.handle(text,spoken):
                             self.ask_model(text,aloud=True,notify=notify)
                         return
                     if self.question.get().strip(): self.question.insert("end"," ")
@@ -369,6 +380,13 @@ class App:
         if not words:
             if not compact: self.tell("Type a question first.")
             return False
+        if "Thinking" in self.busy:
+            (notify or self.tell)("Finishing the previous question. Your draft is here.")
+            return False
+        from mail_brief import intent
+        if mode := intent(words):
+            self.mail.ask(mode, notify or (lambda text: self.answer(text, kind=None)))
+            return True
         if (compact or not words.startswith("/find ")) and self.actions.handle(words, notify or self.answer):
             return True
         if words.startswith("/find "):
@@ -403,10 +421,11 @@ class App:
         try: p=self.prompt(words)
         except ValueError as e:return self.tell(e)
         def received(reply):
-            self.answer(reply,aloud)
+            self.answer(reply,aloud,kind="Visual reply" if image is not None else "Reply")
             if notify: notify(reply)
         mode=self.actions.mode()
         image=self.actions.region if notify else None
+        version=self.actions.region_version
         if image is not None and mode=="codex":
             if notify: notify("Choose local AI or OpenAI for an image question.")
             return False
@@ -414,7 +433,9 @@ class App:
                 "Send the selected crop and matching context for this question?",parent=self.root):
             if notify: notify("Selection kept on your laptop.")
             return False
-        self.j.add("Question",words);self.refresh_rows()
+        self.j.add("Visual question" if image is not None else "Question",words);self.refresh_rows()
+        if image is not None:
+            self.actions.region = None
         if notify: notify("Thinking…")
         def work():
             if mode=="codex": return ask_codex(p)
@@ -425,13 +446,18 @@ class App:
                     self.events.put(("partial","Thinking",(notify,text)))
                     last=time.monotonic()
             return stream_reply(p,mode,image,partial)
-        self.task("Thinking",work,received,notify)
+        def failed(error):
+            if image is not None and self.actions.region_version==version and self.mini and self.mini.panel and self.mini.panel.visible:
+                self.actions.region = image
+            if notify: notify(error)
+        self.task("Thinking",work,received,failed)
         return True
 
-    def answer(self,text,aloud=False):
+    def answer(self,text,aloud=False,kind="Reply"):
         self.reply=text;self.reply_box.config(state="normal")
         self.reply_box.delete("1.0","end");self.reply_box.insert("1.0",text);self.reply_box.config(state="disabled")
-        self.j.add("Reply",text);self.refresh_rows();self.react("happy");self.tell("Reply received.")
+        if kind: self.j.add(kind,text)
+        self.refresh_rows();self.react("happy");self.tell("Reply received.")
         if aloud or self.auto_voice.get():self.speak_reply()
 
     def speak_reply(self):
@@ -692,6 +718,9 @@ class App:
                         enabled=value=="dock"
                         if self.mini and self.mini.dock.enabled!=enabled:self.mini.dock.toggle()
                         else:self.j.set("edge_dock","on" if enabled else "off")
+                elif kind=="mail_updated":
+                    self.mail.data = value
+                    self.mail.display()
                 elif kind=="phone_save":self.inbox.arrived()
                 elif kind=="telegram":self.inbox.received(name,value)
                 elif kind=="saves_inbox":self.saved.finish_scan(name,value)
@@ -708,6 +737,7 @@ class App:
                 self.saved.index_next()
             self.saved.poll()
             self.inbox.poll()
+            self.mail.tick()
             self.poll_stick()
             self.device_expression=self.mini.face.current_mood(time.monotonic()) if self.mini else self.expression()
             if self.active_dot:
@@ -734,6 +764,7 @@ class App:
         if self.busy and not messagebox.askyesno("Close Pip?","A background task is running. Close Pip and leave its result unsaved?"):
             return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        self.window_shortcut.close()
         self.disconnect_stick()
         if self.bridge:self.bridge.shutdown();self.bridge.server_close()
         self.j.db.close();self.root.destroy()

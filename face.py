@@ -1,4 +1,5 @@
 """Pip's full-body character and transient input reactions."""
+import ctypes
 import math
 from pathlib import Path
 import time
@@ -21,6 +22,13 @@ class Buddy(tk.Canvas):
         self.mood = "idle"
         self.until = 0
         self.born = time.monotonic()
+        self.last_frame = self.born
+        self.shift = (0.0, 0.0)
+        self.last_pose = "idle"
+        self.pose_since = self.born
+        system_motion = ctypes.c_int(1)
+        ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(system_motion), 0)
+        self.motion = bool(system_motion.value)
         self.last_x = self.direction = self.turns = 0
         self.pressed = False
         if not cutout:
@@ -63,7 +71,7 @@ class Buddy(tk.Canvas):
     def draw(self):
         if self.winfo_ismapped():
             self.paint()
-        self.timer = self.after(90, self.draw)
+        self.timer = self.after(32 if self.winfo_ismapped() and self.motion else 120, self.draw)
 
     def current_mood(self,now):
         mood = self.state()
@@ -77,17 +85,27 @@ class Buddy(tk.Canvas):
     def load_poses(self):
         size = 133 if self.cutout else 208
         path = Path(__file__).with_name("art") / ("pet.png" if self.cutout else "desk.png")
-        sheet = tk.PhotoImage(master=self,file=str(path))
+        from PIL import Image, ImageTk
+        with Image.open(path) as source:
+            sheet = source.convert("RGBA")
+
+        def photo(image):
+            if self.cutout:
+                # Tk keys out exact background RGB. Partially transparent pixels
+                # otherwise blend with magenta and leave an opaque pink fringe.
+                image.putalpha(image.getchannel("A").point(lambda a: 255 if a >= 128 else 0))
+            return ImageTk.PhotoImage(image, master=self)
         names = ("idle","happy","dizzy","typing","focus","listening","thinking","speaking","curious")
         self.poses = {}
-        for i,name in enumerate(names):
-            x,y = (i%3)*size, (i//3)*size
-            frame = tk.PhotoImage(master=self,width=size,height=size)
-            self.tk.call(frame,"copy",sheet,"-from",x,y,x+size,y+size,"-to",0,0)
-            self.poses[name] = frame
-        reverse = tk.PhotoImage(master=self,width=size,height=size)
-        self.tk.call(reverse,"copy",self.poses["idle"],"-subsample",-1,1)
-        self.poses["look_right"] = reverse
+        self.squash = {}
+        frames = {name: sheet.crop(((i%3)*size,(i//3)*size,(i%3+1)*size,(i//3+1)*size))
+                  for i,name in enumerate(names)}
+        frames["look_right"] = frames["idle"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        for name, frame in frames.items():
+            self.poses[name] = photo(frame.copy())
+            if self.motion:
+                self.squash[name] = [photo(frame.resize((size+amount, size-amount), Image.Resampling.LANCZOS))
+                                     for amount in (2, 4, 6)]
         self.sprite = self.create_image(0,0,anchor="center",image=self.poses["idle"])
 
     def paint(self):
@@ -112,5 +130,22 @@ class Buddy(tk.Canvas):
         if not self.cutout:
             # A fixed landing spot makes Pip's bounce legible on the Desk tab.
             self.coords(self.shadow,w/2-49,h/2+89,w/2+49,h/2+98)
+        if mood != self.last_pose:
+            self.last_pose, self.pose_since = mood, now
+        pose = self.poses.get(mood, self.poses["idle"])
+        if self.motion:
+            ease = 1 - math.exp(-18 * max(0, now-self.last_frame))
+            x, y = self.shift
+            self.shift = (x+(dx-x)*ease, y+(dy-y)*ease)
+            dx, dy = self.shift
+            phase = (now-self.pose_since) / 0.20
+            if 0 <= phase < 1 and mood in self.squash:
+                squeeze = round(3 * math.sin(phase * math.pi))
+                if squeeze:
+                    pose = self.squash[mood][squeeze-1]
+                    dy += squeeze
+        else:
+            dx = dy = 0
+        self.last_frame = now
         self.coords(self.sprite,round(w/2+dx),round(h/2+dy))
-        self.itemconfigure(self.sprite,image=self.poses.get(mood,self.poses["idle"]))
+        self.itemconfigure(self.sprite,image=pose)

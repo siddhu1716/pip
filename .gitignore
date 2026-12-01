@@ -4,6 +4,8 @@ __pycache__/
 .pio/
 .env
 *.sqlite*
+*.dpapi
+client_secret_*.json
 saved-media/
 recordings/
 handoffs/

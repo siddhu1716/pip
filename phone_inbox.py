@@ -155,7 +155,16 @@ class PhoneInbox:
         lib=self.app.library
         if action=="search":
             return "\n\n".join(lib.describe(item,400) for item in lib.search(words,limit=4)) or "No matching saves."
-        from conversation import checkpoint_reply, companion_prompt, chat_capture
+        from mail_brief import intent, render
+        if mode := intent(words):
+            try:
+                data = self.app.mail.store.refresh(self.app.j.home)
+            except (OSError, ValueError) as error:
+                cached = self.app.mail.store.read()
+                return str(error) + ("\n\nLast successful check\n" + render(cached, mode) if cached else "")
+            self.app.events.put(("mail_updated", "", data))
+            return render(data, mode)
+        from conversation import checkpoint_reply, companion_prompt, chat_capture, greeting
         with lib.connection() as db:
             context=dict(db.execute("SELECT key,value FROM settings WHERE key IN ('project','next')"))
         project = context.get("project", "")
@@ -165,7 +174,7 @@ class PhoneInbox:
             self.app.events.put(("phone_save", "", ident))
             answer = "Saved that link in Pip."
         else:
-            answer = checkpoint_reply(words, project, context.get("next", "")) or stream_reply(companion_prompt(lib, words))
+            answer = greeting(words) or checkpoint_reply(words, project, context.get("next", "")) or stream_reply(companion_prompt(lib, words))
         self.app.events.put(("remote_turn",words,answer))
         return answer
 

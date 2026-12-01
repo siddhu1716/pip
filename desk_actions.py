@@ -21,6 +21,7 @@ class DeskActions:
     def __init__(self, app):
         self.app = app
         self.region = None
+        self.region_version = 0
         self.matches = []
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
@@ -67,6 +68,33 @@ class DeskActions:
             self.app.pocket_message.set,
         )
 
+    def capture_window(self, hwnd):
+        from PIL import ImageGrab
+
+        def preview(image):
+            self.app.pocket()
+            pet = self.app.mini
+            pet.dock.reveal()
+            pet.quick_chat(write=True)
+            self.attach(pet.panel, image, "Window")
+
+        def failed(_):
+            self.app.pocket()
+            self.app.mini.quick_chat(write=True)
+            self.app.pocket_message.set("Couldn’t capture this window. Use + → Point at my screen to select an area.")
+
+        self.app.task("Capturing window", lambda: ImageGrab.grab(window=hwnd), preview, failed)
+
+    def attach(self, panel, image, label):
+        self.region_version += 1
+        self.region = image
+        self.app.pocket_message.set(label + " attached for one question. Send to ask, or choose + to save.")
+        if not self.app.pocket_draft.get():
+            self.app.pocket_draft.set("What am I looking at?")
+        panel.render()
+        panel.entry.focus_force()
+        panel.entry.selection_range(0, "end")
+
     def select(self, panel):
         try:
             from screen_region import select_region
@@ -83,20 +111,7 @@ class DeskActions:
             panel.show()
             panel.write()
             if image is not None:
-                self.region = image
-                target = (
-                    "on this laptop"
-                    if self.mode() == "local"
-                    else "with " + self.mode() + " online"
-                )
-                self.app.pocket_message.set(
-                    "Selected area · ask " + target + " or save from +."
-                )
-                if not self.app.pocket_draft.get():
-                    self.app.pocket_draft.set("What am I looking at?")
-                panel.render()
-                panel.entry.focus_force()
-                panel.entry.selection_range(0, "end")
+                self.attach(panel, image, "Selection")
 
         def begin():
             try:
@@ -153,8 +168,12 @@ class DeskActions:
 
         self.app.task("Saving selection", work, done, self.app.pocket_message.set)
 
-    def forget_region(self):
+    def drop_region(self):
+        self.region_version += 1
         self.region = None
+
+    def forget_region(self):
+        self.drop_region()
         self.app.pocket_message.set("Selection cleared.")
 
     def open_original(self):
@@ -178,7 +197,12 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
-        from conversation import checkpoint_reply, chat_capture
+        from conversation import checkpoint_reply, chat_capture, greeting
+        hello = greeting(words)
+        if hello:
+            self.drop_region()
+            notify(hello)
+            return True
         answer = checkpoint_reply(words, self.app.j.get("project"), self.app.j.get("next"))
         if answer:
             notify(answer)

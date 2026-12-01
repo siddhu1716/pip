@@ -261,10 +261,12 @@ class DesktopPet(tk.Toplevel):
         menu.delete(0,"end")
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
         menu.add_command(label="Point at my screen…",command=self.select_screen)
+        menu.add_command(label="Active window: Ctrl+Alt+Space" if self.app.window_shortcut.enabled else "Window shortcut in use by another app",state="disabled")
         menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
         menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
         menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)))
+        menu.add_command(label="Inbox and applications…",command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.mail_tab)))
         menu.add_command(label="Meetings…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.meet)))
         menu.add_command(label="React to copied text", command=self.react_to_clip)
         menu.add_command(label="Finish desk focus" if self.app.active else "Start desk focus",
