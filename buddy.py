@@ -10,11 +10,12 @@ import uuid
 
 from devices import foreground, lan_ip, phone_bridge
 from desktop_pet import DesktopPet
+from board_preview import BoardPreview, PreviewPort
 from face import Buddy, SKY, OUT
 from memory import Journal, default_home, now, git_context, upload, recall
 from saved_items import SavedItems
 from saves_ui import SavesPanel
-from wearable_link import available_ports, open_port
+from wearable_link import StickLink, available_ports, open_port
 from phone_inbox import PhoneInbox
 from voice import ask_codex, Recorder, transcribe, speak
 
@@ -66,6 +67,7 @@ class App:
         self.inbox = PhoneInbox(self)
         self.bridge = self.mini = None
         self.stick = None
+        self.board_preview = None
         self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
         self.rec = Recorder()
         self.mic_mode = ""
@@ -87,12 +89,11 @@ class App:
         style.configure("TNotebook.Tab", background="#e4e9df", padding=(14,8), font=(SANS,10))
         style.map("TNotebook.Tab", background=[("selected", OUT)], foreground=[("selected","white")])
         style.configure("Treeview", rowheight=27, font=(SANS,10), background="#fffef8", fieldbackground="#fffef8")
-        header = tk.Frame(root, bg=PAPER, padx=20,pady=9)
+        header = tk.Frame(root, bg="#203a35", padx=20,pady=9)
         header.pack(fill="x")
-        tk.Label(header,text="Pip",bg=PAPER,fg=INK,font=(SANS,24,"bold")).pack(side="left")
-        tk.Label(header,text="  /  desk buddy",bg=PAPER,fg=MUTED,font=(MONO,11)).pack(side="left",pady=(7,0))
+        tk.Label(header,text="Pip’s desk",bg="#203a35",fg="#fff4df",font=(SANS,22,"bold")).pack(side="left")
         button(header,"Back to pet",self.pocket).pack(side="right")
-        self.record_flag = tk.Label(header,bg=PAPER,fg="#aa4638",font=(SANS,10,"bold"))
+        self.record_flag = tk.Label(header,bg="#203a35",fg="#ffd09c",font=(SANS,10,"bold"))
         self.record_flag.pack(side="right",padx=12)
         self.book = ttk.Notebook(root)
         self.book.pack(fill="both", expand=True, padx=18)
@@ -155,9 +156,8 @@ class App:
         self.focus_button=button(left,"Start desk focus",lambda:self.set_focus(not self.active,"desk"),True)
         self.focus_button.pack(fill="x",pady=6)
         r=row(left)
-        button(r,"Pet",lambda:self.react("happy")).pack(side="left")
-        button(r,"Shake",lambda:self.react("dizzy")).pack(side="left",padx=6)
-        label(left,"Tap the face or drag it side to side.",10,MUTED).pack(anchor="w")
+        button(r,"Pet Pip",lambda:self.react("happy")).pack(side="left")
+        button(r,"Try virtual board",self.open_board_preview).pack(side="left",padx=6)
         self.save_hint=tk.Frame(left,bg=PAPER)
         label(self.save_hint,"A save for this checkpoint",11,bold=True).pack(anchor="w")
         self.hint_title=label(self.save_hint,"",10,wrap=290)
@@ -293,6 +293,8 @@ class App:
         self.question=field(self.chat)
         self.question.bind("<Return>",lambda e:self.ask())
         b=row(self.chat);button(b,"Ask via Codex",self.ask,True).pack(side="left")
+        self.aloud_button=button(b,"Ask aloud",self.ask_aloud)
+        self.aloud_button.pack(side="left",padx=(6,0))
         button(b,"Ask my dot",self.handoff).pack(side="left",padx=6)
         button(b,"Speak reply",self.speak_reply).pack(side="left")
         self.dict_button=button(b,"Dictate",self.dictate);self.dict_button.pack(side="left",padx=6)
@@ -301,27 +303,41 @@ class App:
         label(self.chat,"Offline commands include /find spring hinge, /focus, /finish, /resume and /remember your note.",10,MUTED).pack(anchor="w")
 
     def dictate(self):
-        if self.rec.path and self.mic_mode!="dictate":
-            return self.tell("Finish the meeting recording first.")
+        self.record_question(aloud=False)
+
+    def ask_aloud(self):
+        self.record_question(aloud=True)
+
+    def record_question(self, aloud):
+        mode="ask" if aloud else "dictate"
+        control=self.aloud_button if aloud else self.dict_button
+        if self.rec.path and self.mic_mode!=mode:
+            return self.tell("Finish the current microphone recording first.")
+        if self.busy & {"Thinking","Transcribing question","Speaking"}:
+            return self.tell("Let Pip finish the current turn first.")
         try:
             if self.rec.path:
                 path=self.rec.stop();self.mic_mode="";self.record_flag.config(text="")
-                self.dict_button.config(text="Dictate")
+                control.config(text="Ask aloud" if aloud else "Dictate")
                 def got(text):
+                    if aloud:
+                        self.ask_model(text,aloud=True)
+                        return
                     if self.question.get().strip(): self.question.insert("end"," ")
                     self.question.insert("end",text)
                     self.redraw()
                     self.tell("Review your words, then choose Ask via Codex or Ask my dot.")
                 self.task("Transcribing question",lambda:transcribe(path),got)
             else:
-                self.rec.start(self.j.home/"recordings");self.mic_mode="dictate"
-                self.dict_button.config(text="Stop dictating");self.record_flag.config(text="●  MIC ON")
-                self.tell("Speak into your default microphone, then press Stop dictating.")
+                self.rec.start(self.j.home/"recordings");self.mic_mode=mode
+                stop="Stop & ask" if aloud else "Stop dictating"
+                control.config(text=stop);self.record_flag.config(text="●  MIC ON")
+                self.tell("Speak into your Windows microphone, then press "+stop+".")
             self.redraw()
         except Exception as e:self.tell(e)
 
-    def prompt(self):
-        text=self.question.get().strip()
+    def prompt(self,text=None):
+        text=(self.question.get() if text is None else text).strip()
         if not text:raise ValueError("Type a question first.")
         history = self.j.db.execute("SELECT body FROM events WHERE kind IN ('Question','Reply') ORDER BY seq DESC LIMIT 4").fetchall()
         return ("You are Pip, my pocket desk buddy. Answer briefly. Only use the context supplied here. "
@@ -350,17 +366,23 @@ class App:
             else:
                 self.j.add("Note",words[len("/remember "):]);self.answer("Saved in your journal.")
             return
-        if "Thinking" in self.busy:return self.tell("Pip is working on your last question.")
-        try: p=self.prompt()
-        except ValueError as e:return self.tell(e)
-        self.j.add("Question",self.question.get());self.question.delete(0,"end");self.refresh_rows()
-        self.task("Thinking",lambda:ask_codex(p),self.answer)
+        if self.ask_model(words):
+            self.question.delete(0,"end")
 
-    def answer(self,text):
+    def ask_model(self,words,aloud=False):
+        if "Thinking" in self.busy or (not aloud and (self.mic_mode=="ask" or "Transcribing question" in self.busy)):
+            return self.tell("Finish the current question first.")
+        try: p=self.prompt(words)
+        except ValueError as e:return self.tell(e)
+        self.j.add("Question",words);self.refresh_rows()
+        self.task("Thinking",lambda:ask_codex(p),lambda reply:self.answer(reply,aloud))
+        return True
+
+    def answer(self,text,aloud=False):
         self.reply=text;self.reply_box.config(state="normal")
         self.reply_box.delete("1.0","end");self.reply_box.insert("1.0",text);self.reply_box.config(state="disabled")
         self.j.add("Reply",text);self.refresh_rows();self.react("happy");self.tell("Reply received.")
-        if self.auto_voice.get():self.speak_reply()
+        if aloud or self.auto_voice.get():self.speak_reply()
 
     def speak_reply(self):
         text=self.reply
@@ -527,10 +549,26 @@ class App:
             self.tell(err)
 
     def disconnect_stick(self):
+        if self.board_preview:
+            self.board_preview.destroy()
+            self.board_preview=None
         if self.stick:
             self.stick.close()
             self.stick=None
         self.stick_status.set("StickS3 disconnected")
+
+    def open_board_preview(self):
+        if self.board_preview:
+            self.board_preview.lift()
+            return
+        if self.stick:
+            return self.tell("Disconnect the USB board in Connections before opening the preview.")
+        port=PreviewPort()
+        self.stick=StickLink(port)
+        self.board_preview=BoardPreview(self,port)
+        self.poll_stick()
+        self.poll_stick()
+        self.board_preview.lift()
 
     def poll_stick(self):
         if not self.stick:

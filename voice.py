@@ -34,11 +34,23 @@ def transcribe(path):
       try { $r=[System.Speech.Recognition.SpeechRecognitionEngine]::new($engine); break } catch { continue }
     }
     if ($null -eq $r) { throw 'Speech language unavailable' }
+    $inputWave=$null
     try {
       $r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
-      $r.SetInputToWaveFile($env:BUDDY_WAVE)
-      while ($null -ne ($phrase=$r.Recognize())) { [Console]::WriteLine($phrase.Text) }
-    } finally { $r.Dispose() }
+      $inputWave=[IO.File]::OpenRead($env:BUDDY_WAVE)
+      $r.SetInputToWaveStream($inputWave)
+      while ($true) {
+        try { $phrase=$r.Recognize() }
+        catch {
+          # SAPI can signal end of a finite WAV by detaching its input after the last phrase.
+          if ($_.Exception.GetBaseException() -is [InvalidOperationException] -and
+              $r.AudioState -eq 'Stopped' -and $inputWave.Position -ge $inputWave.Length) { break }
+          throw
+        }
+        if ($null -eq $phrase) { break }
+        [Console]::WriteLine($phrase.Text)
+      }
+    } finally { $r.Dispose(); if ($inputWave) { $inputWave.Dispose() } }
     """, extra_env={"BUDDY_WAVE": str(path)}, timeout=1800)
     if not result:
         raise ValueError("Windows found no speech. Your WAV is saved. You can also paste a meeting transcript.")

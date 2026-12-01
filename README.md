@@ -4,11 +4,15 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 ![Pip reacting on the desktop](Pip-preview.gif)
 
-## First bench test
+## Try Pip today on Windows
 
-Start with the stock M5Stack StickS3 K150 and a USB-C data cable. The Windows pet shows its full body. The 240 × 135 board displays two eyes. Flash the USB build below, look for an idle blink, press A for happy eyes, and shake gently for two spirals. Then connect Pip on Windows and press B to revisit a save. Test the microphone and speaker separately with the board diagnostics. A custom enclosure can wait until these checks pass.
+Double-click **Start Pip.cmd**. Only the little goggle-eyed mechanic appears. Type in another app and Pip starts tapping. Click for a wave or drag left-right-left for a dizzy spell. [Character and poses](design/README.md)
 
-The three [desktop character concepts](design/README.md) are ready for selection.
+1. Right-click Pip → **Open desk**. Set the project to `Workshop`, enter `Choose a hinge finish` as the next step, then **Save checkpoint**.
+2. Choose **Try virtual board**. Its two-eye screen previews the K150 at 240 × 135. Try **A · Pet**, **Shake** and **Tap tag · Start focus**. The gestures use the desktop USB protocol handler. The simulated tag sends the same HTTP request as an iPhone Shortcut to start desk focus. An actual iPhone is needed to check phone-side Focus and app blocking.
+3. Enter `Workshop hinge finish: saffron enamel` and choose **Send link or note**. Or use **Send image…** with your own screenshot. The preview submits it through the real phone receiver, bound to this PC, into your normal SQLite library.
+4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` The model needs your signed-in Codex CLI. For offline recall, type `/find hinge`. Quit and restart Pip and repeat that lookup.
+5. For a spoken turn, use **Talk → Ask aloud**, speak a question, then **Stop & ask**. Pip transcribes using Windows speech, includes matching saves in the model request, and speaks the answer through the PC. **Dictate** lets you review the words before sending.
 
 ## Start on Windows
 
@@ -23,14 +27,20 @@ The setup guide covers iPhone sharing, Windows OCR, optional Supermemory, local 
 
 ## Order for the first physical prototype in India
 
-| Qty | Part | What it does | Listed price |
-| --- | --- | --- | ---: |
-| 1 | [M5Stack StickS3, SKU K150](https://robu.in/product/m5stack-k150-m5sticks3-esp32s3-mini-iot-dev-kit/) | Screen, accelerometer and gyroscope, buttons, microphone, speaker, battery, Wi-Fi, and USB-C in one enclosure | ₹3,779 |
-| 1 | [NTAG213-compatible NFC sticker](https://shop.linqs.in/product/nfc-ntag213-compatible-white-sticker-30mm) | Passive iPhone focus trigger on a plastic dock | ₹25 |
-| 1 | [Two-piece 33 × 13 mm magnetic badge backing](https://onlyscrews.in/products/33mm-x-13mm-curved-rectangular-name-badge-magnet-with-self-adhesive-foam-tape-nickel-plated-steel-disc) | Holds the enclosed board through a shirt or jacket | ₹30 |
-| 1 | USB-C **data** cable that fits your PC | Power, programming, and the desktop connection | Reuse one |
+| Part | India listing | When to buy |
+| --- | --- | --- |
+| M5Stack StickS3, SKU **K150** | [Robu, ₹3,779 listed](https://robu.in/product/m5stack-k150-m5sticks3-esp32s3-mini-iot-dev-kit/) or [M5Stack, US$21.50 before shipping](https://shop.m5stack.com/products/m5sticks3-esp32s3-mini-iot-dev-kit) | No exact K150 listing surfaced on Amazon India. M5Stack showed stock and Add to Cart. Check Robu stock and compare delivered totals. |
+| USB-A to USB-C data cable | [Ambrane RCT15A 1.5 m, ₹170 on Amazon.in](https://www.amazon.in/dp/B098NS6PVG) | Reuse a data cable if you have one. Choose this cable for a PC with USB-A. |
+| Passive NTAG213 stickers | [10 for ₹169 on Amazon.in](https://www.amazon.in/dp/B0CW2H8BMH) or [one for ₹25 at LINQS](https://shop.linqs.in/product/nfc-ntag213-compatible-white-sticker-30mm) | Later, for the iPhone focus shortcut. The phone sends the selected item over Wi-Fi. |
+| Magnetic badge backing | [Two 44 × 13 mm backings, ₹159 on Amazon.in](https://www.amazon.in/dp/B0HJ1R9P2P) or [one 33 × 13 mm backing for ₹30](https://onlyscrews.in/products/33mm-x-13mm-curved-rectangular-name-badge-magnet-with-self-adhesive-foam-tape-nickel-plated-steel-disc) | Later, after checking the clip position and balance against clothing. |
 
-Prices checked 1 December 2026. The three listed parts total **₹3,834 before delivery**. The K150 and a cable are enough for the desktop hardware test. The sticker and backing can wait until you want tap-to-focus and a wearable fit. [Manufacturer's board guide and download mode](https://docs.m5stack.com/en/core/StickS3)
+Checked 1 December 2026. The three Amazon accessory pages showed a price and an Add to Cart button. Delivery depends on your postcode. The K150 and a data cable cover the first bench test, including the display, buttons, IMU, battery, microphone and speaker. [Manufacturer's board guide](https://docs.m5stack.com/en/core/StickS3)
+
+## Make the outer body after the bench test
+
+The firmware in this repo targets the K150. Its supplied housing measures **48 × 24 × 15 mm**. Treat that as a removable module behind one wide goggle opening in a rounded character shell. Keep both buttons, USB-C, the microphone opening and the speaker grille accessible. Check the NFC sticker in its intended position with the magnetic backing in place. [Manufacturer’s mechanical drawing, p. 13](https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/static/pdf/static/en/core/StickS3.pdf#page=13)
+
+Start with [Hackshop’s StickS3 desk stand and editable STEP model](https://www.hackshop.dev/muse/sticks3) for the mating geometry. After the board arrives, measure it, print just a small test cradle, and check fit, removal, sound and access. Once those pass, design Pip’s custom outer body around the cradle. The published stand is a reference for fitting the module.
 
 ## Build the USB prototype
 

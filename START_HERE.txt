@@ -14,6 +14,13 @@ Right-click Pip > Open desk for checkpoints and focus, Talk for voice, and Save
 to Pip for your collection. Close the desk to return to the pet. To exit the app,
 right-click the pet > Quit Pip.
 
+TRY THE BOARD BEFORE IT ARRIVES
+Right-click Pip > Try virtual board. Press A to pet, Shake for spiral eyes, or
+toggle desk focus. Paste a note or link, or choose Send image. This stores the
+item in the regular library through a receiver on this PC. Press B to revisit
+it. In Talk, use /find and a word from the item, or ask Pip a question. You can
+quit and reopen Pip to try the same search with your saved items.
+
 SEND THINGS TO PIP
 1. Copy a reel link or use Win+Shift+S to capture a screenshot.
 2. Right-click Pip > Save to Pip. Optionally type why you saved it, such as
@@ -79,7 +86,9 @@ ASK AND HEAR A REPLY
    For a new machine, install the CLI and run codex login. Questions include the saved
    checkpoint, recent dialogue and excerpts of matching saves. Each model call uses an isolated, read-only run.
    Account limits apply. Local actions work without a model.
-2. Dictate records your microphone on demand. Stop dictating, review the text and ask.
+2. Ask aloud starts a voice question. Press Stop & ask to have Pip transcribe
+   it, use the matching saves, and speak the model's answer through Windows.
+   Dictate records your microphone on demand. Stop dictating, review the text and ask.
    Dictation audio and meeting audio are saved in the local recordings folder.
    Speak reply reads the last answer using your Windows voice. Enable Speak new
    replies aloud to hear answers automatically. The PC speaker or headset is used.

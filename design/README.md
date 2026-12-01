@@ -1,4 +1,19 @@
-# Pip avatar choices
+# Pip's desktop character
+
+Pip is a squat firefly mechanic with mint goggles, glowing antennae and little work boots. A skeptical side-eye gives way to an enthusiastic wave when clicked. The desktop uses nine full-body poses. The physical board uses a pair of animated eyes.
+
+![Pip's nine full-body poses](../art/desk.png)
+
+The sprite rows show idle, happy and dizzy, followed by typing, focusing and listening, then thinking, speaking and surprised. Both the desktop cutout and the larger desk view use the same poses.
+
+<details>
+<summary>Image generation prompt for the current character</summary>
+
+A production sprite atlas of an original physical-comedy desktop pet named Pip, a little round apricot-orange firefly mechanic. Character design: huge mint-green rounded flying goggles with two clear lenses and visible expressive dark eyes; two soft bent antennae with cream glowing tips, short petrol-teal zip-up bomber jacket with an orange stitched lightning patch, chestnut sneaker boots, little pale wings and oversized three-finger work gloves. Appealing funny squat proportions, a goofy crooked smile, self-confident but clumsy. Premium clay stop-motion toy aesthetic. Exact invisible three-column three-row square grid of nine isolated full-body character sprites. Transparent background, no labels, no dividing lines, no shadows on a floor, no scenery. Same pose scale and lighting throughout, both feet in each cell, no clipping or overlap, sprite uses 75 percent of its square cell. Row one: neutral with a skeptical side glance; thrilled waving and bouncing; dizzy leaning with spiral eyes. Row two: typing on an invisible keyboard hands extended; serious focus squint; listening with cupped hand. Row three: thinking with hand to chin; speaking and an expressive gesture; surprised with both hands up. Make the faces clear and funny at 128px high. Center each figure in its own equal-sized cell, 3 x 3 square, alpha transparency.
+
+</details>
+
+## Earlier concepts
 
 ![Latch, Mote and Spool with happy and dizzy expressions](avatar-options.png)
 

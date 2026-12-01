@@ -234,6 +234,7 @@ class DesktopPet(tk.Toplevel):
         menu.delete(0,"end")
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
+        menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
         menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.chat)))
         menu.add_command(label="Meetings…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.meet)))
         menu.add_command(label="React to copied text", command=self.react_to_clip)
