@@ -61,6 +61,15 @@ class Buddy(tk.Canvas):
             self.paint()
         self.timer = self.after(90, self.draw)
 
+    def current_mood(self,now):
+        mood = self.state()
+        if now < self.until:
+            mood = self.mood
+        elif mood in ("idle","focus"):
+            if now < self.clicked_until: mood = "curious"
+            elif now < self.typing_until: mood = "typing"
+        return mood
+
     def paint(self):
         w, h = self.winfo_width(), self.winfo_height()
         width, height = (134,134) if self.cutout else (220,153)
@@ -69,12 +78,7 @@ class Buddy(tk.Canvas):
             return
         now = time.monotonic()
         t = now - self.born
-        mood = self.state()
-        if now < self.until:
-            mood = self.mood
-        elif mood in ("idle","focus"):
-            if now < self.clicked_until: mood = "curious"
-            elif now < self.typing_until: mood = "typing"
+        mood = self.current_mood(now)
         self.delete("all")
         ox, oy = (w - width*s)/2, (h - height*s)/2
         if self.cutout:

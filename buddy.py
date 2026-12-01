@@ -14,6 +14,7 @@ from face import Buddy, SKY, OUT
 from memory import Journal, default_home, now, git_context, upload, recall
 from saved_items import SavedItems
 from saves_ui import SavesPanel
+from wearable_link import available_ports, open_port
 from voice import ask_codex, Recorder, transcribe, speak
 
 PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
@@ -62,6 +63,8 @@ class App:
         self.active = bool(self.j.get("focus_since"))
         self.events = queue.Queue()
         self.bridge = self.mini = None
+        self.stick = None
+        self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
         self.rec = Recorder()
         self.mic_mode = ""
         self.busy = set()
@@ -486,6 +489,55 @@ class App:
         self.namespace=field(self.conn,self.j.get("namespace") or "desk-buddy")
         button(self.conn,"Save namespace",lambda:(self.j.set("namespace",self.namespace.get().strip()),self.tell("Namespace saved."))).pack(anchor="w")
         button(self.conn,"Open setup guide",lambda:os.startfile(ASSETS/"START_HERE.txt")).pack(anchor="w",pady=(12,0))
+        usb=row(self.conn)
+        button(usb,"Connect StickS3…",self.choose_stick).pack(side="left")
+        button(usb,"Disconnect",self.disconnect_stick).pack(side="left",padx=5)
+        tk.Label(usb,textvariable=self.stick_status,bg=PAPER,fg=MUTED).pack(side="left")
+
+    def choose_stick(self):
+        try:
+            ports=available_ports()
+            if not ports:
+                return self.tell("Plug in a StickS3 with a USB data cable, then try again.")
+            choices="\n".join(f"{name} — {description}" for name,description in ports)
+            name=simpledialog.askstring("Connect StickS3", "Select its COM port\n"+choices,
+                                        initialvalue=ports[0][0],parent=self.root)
+            if not name:
+                return
+            name=name.strip().upper()
+            if name not in {port.upper() for port,_ in ports}:
+                return self.tell("Enter one of the listed port names.")
+            self.disconnect_stick()
+            self.stick=open_port(name)
+            self.stick_status.set("Waiting for Pip on "+name)
+        except (ValueError,OSError) as err:
+            self.tell(err)
+
+    def disconnect_stick(self):
+        if self.stick:
+            self.stick.close()
+            self.stick=None
+        self.stick_status.set("StickS3 disconnected")
+
+    def poll_stick(self):
+        if not self.stick:
+            return
+        face=self.mini.face if self.mini else self.face
+        mood=face.current_mood(time.monotonic())
+        try:
+            events=self.stick.poll(mood)
+        except (OSError,ValueError) as err:
+            self.disconnect_stick()
+            self.tell(err)
+            return
+        if self.stick.ready:
+            self.stick_status.set("Connected on "+self.stick.port.port)
+        for event in events:
+            if event=="revisit":
+                self.open_tab(self.saves)
+                self.saved.revisit()
+            else:
+                self.react("dizzy" if event=="shake" else "happy")
 
     def capture_settings(self):
         self.j.set("track","on" if self.track.get() else "");self.j.set("titles","on" if self.titles.get() else "")
@@ -521,6 +573,7 @@ class App:
                     else:
                         fn,result=value;fn(result)
             self.saved.poll()
+            self.poll_stick()
             if self.active_dot:
                 p=self.j.home/"handoffs"/(self.active_dot+"-reply.txt")
                 if p.exists():
@@ -545,6 +598,7 @@ class App:
         if self.busy and not messagebox.askyesno("Close Pip?","A background task is running. Close Pip and leave its result unsaved?"):
             return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        self.disconnect_stick()
         if self.bridge:self.bridge.shutdown();self.bridge.server_close()
         self.j.db.close();self.root.destroy()
 

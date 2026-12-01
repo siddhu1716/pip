@@ -1,6 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if exist "%~dp0.venv\Scripts\pythonw.exe" (
+    start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0buddy.py"
+    exit /b
+)
 where pythonw.exe >nul 2>nul
 if errorlevel 1 goto trylauncher
 start "" pythonw.exe "%~dp0buddy.py"
