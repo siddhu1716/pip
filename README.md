@@ -4,7 +4,21 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 ![Pip reacting on the desktop](Pip-preview.gif)
 
-[Meet Pip on the web](https://pip-desk-companion.adorablecress.chatgpt.site) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
+[Visit Pip on GitHub Pages](https://siddhu1716.github.io/pip/) · [Download the apps](https://github.com/siddhu1716/pip/releases/latest) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
+
+## How Pip works
+
+Sprout is the face of a desktop app on your Windows laptop. SQLite stores the journal and saved media references, llama.cpp answers local questions, and Piper speaks replies. Your paired phone and optional ESP32 device use the laptop over a private connection.
+
+| Try this | What happens |
+| --- | --- |
+| Press **Ctrl+Alt+Space** in another Windows app | Pip opens a preview of that window. Send your question to use the snapshot once. You can also drag-select a smaller region. |
+| Paste a link or share a screenshot to Pip | Pip saves the original, your reason and the project. Search for it later by words you remember. |
+| Ask **“Where did I leave off?”** | Pip reads your saved project checkpoint immediately. |
+| Open **Desk → Inbox → Connect Gmail** | Read the last day’s message excerpts, open source emails, and see application updates by thread. Ask **“Summarize my inbox”** or **“What have I applied to?”**. Choose a daily briefing time. [Gmail setup](COMPANION.md#gmail-and-morning-briefings) |
+| Use **My Pip** on your phone | Check the project, start focus, wave or dock the desktop pet, and send captures on private Wi-Fi. |
+
+The [Windows package](https://github.com/siddhu1716/pip/releases/latest/download/Pip-Windows.zip) includes the launcher and setup script. The [Android APK](https://github.com/siddhu1716/pip/releases/latest/download/Pip-Android.apk) is a sideloadable debug build. The [iOS package](https://github.com/siddhu1716/pip/releases/latest/download/Pip-iOS-Simulator.zip) runs in Simulator on Mac. A physical iPhone needs an Apple-signed build.
 
 ## Try Pip today on Windows
 
