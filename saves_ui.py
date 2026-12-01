@@ -161,6 +161,8 @@ class SavesPanel:
             if item["kind"] == "Link":
                 url, _ = split_link(item["source"])
                 webbrowser.open(url)
+            elif item["kind"] == "Note":
+                self.app.read_window(item["title"],item["source"])
             else:
                 os.startfile(self.library.media / item["source"])
         except (OSError, ValueError) as exc:

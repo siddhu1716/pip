@@ -6,6 +6,8 @@ import hmac
 import os
 from pathlib import Path
 import socket
+import sqlite3
+import tempfile
 from threading import Thread
 
 
@@ -55,21 +57,65 @@ def lan_ip():
             return socket.gethostbyname(socket.gethostname())
 
 
-def phone_bridge(host, port, secret, notify):
+def phone_bridge(host, port, secret, notify, capture=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *unused):
             pass
 
         def do_POST(self):
             parts = self.path.strip("/").split("/")
-            if (len(parts) != 3 or parts[0] != "focus" or
-                    not hmac.compare_digest(parts[1].encode(), secret.encode()) or parts[2] not in {"on","off"}):
+            if len(parts) < 2 or not hmac.compare_digest(parts[1].encode(), secret.encode()):
                 self.send_error(404)
                 return
-            notify(parts[2] == "on")
-            self.send_response(202)
+            if len(parts)==3 and parts[0]=="focus" and parts[2] in {"on","off"}:
+                notify(parts[2] == "on")
+                status=202
+            elif len(parts)==2 and parts[0]=="capture" and capture:
+                status=self.capture_item()
+                if status is None:
+                    return
+            else:
+                self.send_error(404)
+                return
+            self.send_response(status)
             self.send_header("Content-Length", "0")
             self.end_headers()
+
+        def capture_item(self):
+            media_type = self.headers.get("Content-Type","").partition(";")[0].strip().lower()
+            formats={"text/plain":".txt","text/uri-list":".txt","image/png":".png","image/jpeg":".jpg"}
+            if media_type not in formats:
+                self.send_error(415)
+                return
+            try:
+                size=int(self.headers.get("Content-Length",""))
+            except ValueError:
+                self.send_error(411)
+                return
+            limit=262144 if formats[media_type]==".txt" else 16*1024*1024
+            if not 0<size<=limit:
+                self.send_error(413)
+                return
+            self.connection.settimeout(15)
+            try:
+                with tempfile.TemporaryDirectory() as folder:
+                    path=Path(folder)/("iPhone"+formats[media_type])
+                    with path.open("wb") as out:
+                        remaining=size
+                        while remaining:
+                            data=self.rfile.read(min(65536,remaining))
+                            if not data:
+                                raise ValueError("Incomplete upload")
+                            out.write(data)
+                            remaining-=len(data)
+                    capture(path)
+            except (UnicodeError,ValueError):
+                self.send_error(400)
+                return
+            except (OSError,RuntimeError,sqlite3.Error):
+                self.send_error(503)
+                return
+            return 201
     server = ThreadingHTTPServer((host, port), Handler)
     Thread(target=server.serve_forever, daemon=True, name="iPhone focus bridge").start()
     return server

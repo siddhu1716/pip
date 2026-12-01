@@ -15,6 +15,7 @@ from memory import Journal, default_home, now, git_context, upload, recall
 from saved_items import SavedItems
 from saves_ui import SavesPanel
 from wearable_link import available_ports, open_port
+from phone_inbox import PhoneInbox
 from voice import ask_codex, Recorder, transcribe, speak
 
 PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
@@ -62,6 +63,7 @@ class App:
         self.library = SavedItems(self.j.home)
         self.active = bool(self.j.get("focus_since"))
         self.events = queue.Queue()
+        self.inbox = PhoneInbox(self)
         self.bridge = self.mini = None
         self.stick = None
         self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
@@ -105,6 +107,8 @@ class App:
         self.chat_ui()
         self.meet_ui()
         self.phone_ui()
+        if self.j.get("phone_enabled")=="on":
+            self.toggle_bridge()
         self.conn_ui()
         self.redraw()
         self.tick_id = self.root.after(300,self.tick)
@@ -441,31 +445,40 @@ class App:
             "Do not use tools. Transcript:\n"+t),saved)
 
     def phone_ui(self):
-        label(self.phone,"iPhone focus",17,bold=True).pack(anchor="w")
-        label(self.phone,"In Foqos, give Screen Time access, pick your distracting apps, and choose the QR/barcode strategy. "
-            "Scan this code inside Foqos to start a session. Scan it again to finish.",10,MUTED,wrap=700).pack(anchor="w")
-        self.qr=tk.PhotoImage(file=str(ASSETS/"focus.png"))
-        img=tk.Label(self.phone,image=self.qr,bg="white",padx=4,pady=4);img.pack(anchor="w",pady=6)
-        label(self.phone,"Use the NFC strategy when your sticker arrives. Desk focus can follow an iPhone Shortcut on the same Wi-Fi.",
+        label(self.phone,"Send to Pip",17,bold=True).pack(anchor="w")
+        label(self.phone,"Forward a screenshot, message or reel to your private Telegram bot. Pip receives it while the pet is running.",
               10,MUTED,wrap=690).pack(anchor="w")
-        b=row(self.phone);self.bridge_btn=button(b,"Enable Wi-Fi focus link",self.toggle_bridge);self.bridge_btn.pack(side="left")
+        b=row(self.phone)
+        button(b,"Pair Telegram / copy code",self.inbox.pair).pack(side="left")
+        button(b,"Pause Telegram",self.inbox.pause).pack(side="left",padx=6)
+        label(self.phone,"Tap the dock",14,bold=True).pack(anchor="w")
+        label(self.phone,"Set an NFC automation to start Foqos and send the copied item over your private Wi-Fi. Phone setup shows the actions.",
+              10,MUTED,wrap=690).pack(anchor="w")
+        b=row(self.phone);self.bridge_btn=button(b,"Enable Wi-Fi link",self.toggle_bridge);self.bridge_btn.pack(side="left")
         button(b,"Copy ON URL",lambda:self.copy_url("on")).pack(side="left",padx=6)
         button(b,"Copy OFF URL",lambda:self.copy_url("off")).pack(side="left")
+        button(b,"Copy save URL",lambda:self.copy_url("capture")).pack(side="left",padx=6)
+        button(self.phone,"Phone setup",lambda:self.read_window("Phone setup",(ASSETS/"PHONE_SETUP.md").read_text(encoding="utf-8"))).pack(anchor="w")
 
     def toggle_bridge(self):
         if self.bridge:
             self.bridge.shutdown();self.bridge.server_close();self.bridge=None
-            self.bridge_btn.config(text="Enable Wi-Fi focus link");return self.tell("Wi-Fi focus link closed.")
+            self.j.set("phone_enabled","")
+            self.bridge_btn.config(text="Enable Wi-Fi link");return self.tell("Wi-Fi link closed.")
         try:
             addr=lan_ip()
-            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),lambda value:self.events.put(("phone","",value)))
+            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),lambda value:self.events.put(("phone","",value)),self.inbox.capture)
         except OSError as e:return self.tell("Could not open the Wi-Fi link: "+str(e))
-        self.bridge_btn.config(text="Disable Wi-Fi focus link")
+        self.j.set("phone_enabled","on")
+        self.bridge_btn.config(text="Disable Wi-Fi link")
         self.tell(f"Focus link at {addr}:47632. Use POST from Shortcuts on your private Wi-Fi.")
 
     def copy_url(self,state):
         if not self.bridge:return self.tell("Enable the Wi-Fi focus link first.")
         ip,port=self.bridge.server_address
+        if state=="capture":
+            self.copy(f"http://{ip}:{port}/capture/{self.j.get('pair')}")
+            return self.tell("Private save URL copied. Use it in your iPhone Shortcut.")
         self.copy(f"http://{ip}:{port}/focus/{self.j.get('pair')}/{state}")
         self.tell("Private "+state.upper()+" URL copied. Use Get Contents of URL with method POST in Shortcuts.")
 
@@ -566,6 +579,8 @@ class App:
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
                 if kind=="phone":self.set_focus(value,"iPhone Shortcut")
+                elif kind=="phone_save":self.inbox.arrived()
+                elif kind=="telegram":self.inbox.received(name,value)
                 elif kind=="saves_inbox":self.saved.finish_scan(name,value)
                 else:
                     self.busy.discard(name)
@@ -573,6 +588,7 @@ class App:
                     else:
                         fn,result=value;fn(result)
             self.saved.poll()
+            self.inbox.poll()
             self.poll_stick()
             if self.active_dot:
                 p=self.j.home/"handoffs"/(self.active_dot+"-reply.txt")

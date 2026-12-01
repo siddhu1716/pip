@@ -1,0 +1,131 @@
+"""Desktop wiring for personal phone capture. Tokens stay under the Windows user's DPAPI key."""
+import base64
+import ctypes
+from ctypes import wintypes
+import os
+import threading
+import time
+from tkinter import simpledialog
+
+from messaging import TelegramClient, TelegramError, TelegramInbox
+
+
+def protect(value, decrypt=False):
+    class Blob(ctypes.Structure):
+        _fields_=[("size",wintypes.DWORD),("data",ctypes.c_void_p)]
+
+    raw=base64.b64decode(value,validate=True) if decrypt else value.encode("utf-8")
+    buf=ctypes.create_string_buffer(raw)
+    source=Blob(len(raw),ctypes.cast(buf,ctypes.c_void_p))
+    result=Blob()
+    crypt=ctypes.WinDLL("crypt32",use_last_error=True)
+    fn=crypt.CryptUnprotectData if decrypt else crypt.CryptProtectData
+    fn.argtypes=[ctypes.POINTER(Blob),ctypes.c_void_p,ctypes.POINTER(Blob),ctypes.c_void_p,
+                 ctypes.c_void_p,wintypes.DWORD,ctypes.POINTER(Blob)]
+    fn.restype=wintypes.BOOL
+    if not fn(ctypes.byref(source),None,None,None,None,1,ctypes.byref(result)):
+        raise ValueError("Windows could not access the saved bot credential. Pair again.")
+    try:
+        out=ctypes.string_at(result.data,result.size)
+        return out.decode("utf-8") if decrypt else base64.b64encode(out).decode("ascii")
+    finally:
+        free=ctypes.windll.kernel32.LocalFree
+        free.argtypes=[ctypes.c_void_p]
+        free.restype=ctypes.c_void_p
+        free(result.data)
+
+
+class PhoneInbox:
+    def __init__(self, app):
+        self.app=app
+        self.worker=False
+        self.next_poll=0
+        self.bot=None
+        self.message=""
+        self.secret_file=app.j.home/"telegram.dpapi"
+        if app.j.get("telegram_enabled")=="on":
+            try:
+                token=os.environ.get("PIP_TELEGRAM_TOKEN") or protect(self.secret_file.read_text(),True)
+                self.bot=TelegramInbox(app.library,TelegramClient(token))
+            except (OSError,ValueError):
+                self.message="Telegram needs pairing again on this Windows account."
+
+    def pair(self):
+        if self.bot is None:
+            token=os.environ.get("PIP_TELEGRAM_TOKEN") or simpledialog.askstring(
+                "Connect Telegram","Paste the token from your own @BotFather bot.",show="*",parent=self.app.root)
+            if not token:
+                return
+            try:
+                client=TelegramClient(token.strip())
+                if not os.environ.get("PIP_TELEGRAM_TOKEN"):
+                    blob=protect(token.strip())
+                    temp=self.secret_file.with_suffix(".new")
+                    temp.write_text(blob,encoding="ascii")
+                    os.replace(temp,self.secret_file)
+                self.bot=TelegramInbox(self.app.library,client)
+                self.app.j.set("telegram_enabled","on")
+            except (ValueError,OSError) as exc:
+                self.app.tell(exc)
+                return
+        state=self.bot.state()
+        if state["owner"]:
+            return self.app.tell("Paired. Forward a message, photo or reel to your personal bot.")
+        self.app.copy("/pair "+state["code"])
+        self.next_poll=0
+        self.app.tell("Pairing command copied. Send it in your bot’s private Telegram chat, then forward an item.")
+
+    def pause(self):
+        self.app.j.set("telegram_enabled","off")
+        if self.bot:
+            self.bot.paused.set()
+        self.bot=None
+        self.app.tell("Telegram receiving paused.")
+
+    def poll(self):
+        if self.bot is None or self.worker or time.monotonic()<self.next_poll:
+            return
+        self.worker=True
+        bot, project=self.bot,self.app.j.get("project")
+        def receive():
+            try:
+                result=(*bot.poll(project),False)
+            except (TelegramError,OSError) as exc:
+                result=([],[str(exc)],True)
+            except Exception:
+                result=([],["Could not save a Telegram update. Pip will retry."],True)
+            self.app.events.put(("telegram",bot,result))
+        threading.Thread(target=receive,daemon=True).start()
+
+    def received(self, bot, result):
+        self.worker=False
+        if self.bot is not bot:
+            return
+        items,notices,failed=result
+        self.next_poll=time.monotonic()+(30 if failed else 1)
+        if items:
+            self.arrived()
+        if notices:
+            self.message=notices[-1]
+            self.app.tell(self.message)
+
+    def arrived(self):
+        self.app.saved.refresh()
+        self.app.refresh_save_hint()
+        self.app.react("happy")
+        self.app.tell("Received from your phone and saved locally.")
+
+    def capture(self, path):
+        with self.app.library.connection() as db:
+            setting=db.execute("SELECT value FROM settings WHERE key='project'").fetchone()
+        project=setting[0] if setting else ""
+        if path.suffix==".txt":
+            ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project)
+        else:
+            with path.open("rb") as stream:
+                head=stream.read(8)
+            if ((path.suffix==".png" and head!=b"\x89PNG\r\n\x1a\n") or
+                (path.suffix==".jpg" and not head.startswith(b"\xff\xd8\xff"))):
+                raise ValueError("Share a PNG or JPEG image.")
+            ident=self.app.library.file(path,project=project,title="iPhone image"+path.suffix)
+        self.app.events.put(("phone_save","",ident))

@@ -101,6 +101,15 @@ class SavedItems:
         ident, title = self.link_info(url)
         return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project)
 
+    def message(self, text, project=""):
+        text = text.strip()
+        if not text or len(text) > 65536:
+            raise ValueError("Send a message of 1 to 65,536 characters.")
+        if re.search(r"https?://", text, re.I):
+            return self.link(text, project=project)
+        ident = hashlib.sha256(("note\0" + text).encode()).hexdigest()
+        return self.store(ident,"Note",text,text.splitlines()[0][:72],"",project)
+
     def instagram_export(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
         records = data.get("saved_saved_media") if isinstance(data, dict) else None
@@ -233,7 +242,10 @@ class SavedItems:
             lines.append("Project: " + item["project"])
         if item["ocr"]:
             lines.append("Text read from image: " + item["ocr"][:text_limit])
-        lines.append(item["source"] if item["kind"] == "Link" else str(self.media / item["source"]))
+        if item["kind"] != "Note":
+            lines.append(item["source"] if item["kind"] == "Link" else str(self.media / item["source"]))
+        else:
+            lines.append(item["source"][:text_limit])
         return "\n".join(lines)
 
     def update_note(self, ident, note):

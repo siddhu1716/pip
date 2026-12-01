@@ -106,39 +106,9 @@ will need its own audio integration when you build the physical version.
 Recognition uses an installed Windows desktop speech language. Background noise
 and language affect quality. You can reopen a saved WAV using Transcribe WAV.
 
-IPHONE FOCUS WITHOUT HARDWARE
-Install Foqos from https://apps.apple.com/in/app/foqos-tap-to-block/id6736793117
-Give Foqos Screen Time access. Create a profile named Pip and choose the apps or
-sites to shield. Choose the QR code/barcode blocking strategy. Start that profile
-inside Foqos and scan the code in Pip's iPhone tab. Scan the same code inside
-Foqos to finish. Try opening one of the selected apps while the session is active.
-The QR identifies your physical trigger. The local desk focus button independently
-marks the desktop session. Foqos on the iPhone enforces the actual app restrictions.
-
-WHEN THE NFC STICKER ARRIVES
-Start with a blank NTAG213 on a plastic stand. Create an NFC strategy profile
-in Foqos and use the app to register the sticker. Test a start and stop before
-sticking it down. A passive tag works even if the desk gadget is powered off.
-Use either Foqos's NFC flow or a Shortcuts automation for a given tap, to avoid
-two handlers toggling the same profile.
-https://github.com/awaseem/foqos#nfc-tags-and-qr-codes
-
-OPTIONAL IPHONE → DESK FOCUS LINK
-Use this on your private Wi-Fi. Enable Wi-Fi focus link in Pip. Copy ON URL and
-OFF URL into your iPhone Shortcut. These URLs contain a private pairing token.
-The listener accepts focus-on and focus-off events only. It closes when Pip exits.
-If Windows prompts, allow access on the private network. The iPhone and PC need
-to be able to reach each other; guest Wi-Fi or VPN isolation may prevent this.
-If your PC changes IP, copy the new URLs.
-In Shortcuts create an NFC personal automation for your tag and choose Run
-Immediately. Follow Foqos's Shortcuts setup to check whether its session is active
-and start or stop the Pip profile as allowed by its strategy. After the Foqos action,
-check the actual session state again. If active, Get Contents of URL with method
-POST to the ON URL; otherwise POST to the OFF URL. Duplicate ON/OFF deliveries
-are harmless. Choose a Foqos strategy supporting the chosen Shortcut actions.
-For a software-only link test, run a Shortcut with the state check and POST
-manually after a QR scan. Plain QR scans alone only change state on the iPhone.
-https://github.com/awaseem/foqos#shortcuts
+DAILY PHONE CAPTURE AND NFC FOCUS
+Open PHONE_SETUP.md for Telegram pairing, the combined NFC focus and capture
+Shortcut, and the optional loopback Supermemory mirror. SQLite is the live store.
 
 OPTIONAL SUPERMEMORY
 Paste your key in Connections or provide SUPERMEMORY_API_KEY before launch.
