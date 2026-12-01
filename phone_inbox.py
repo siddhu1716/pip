@@ -115,7 +115,42 @@ class PhoneInbox:
         self.app.react("happy")
         self.app.tell("Received from your phone and saved locally.")
 
-    def capture(self, path):
+    def respond(self, action, body):
+        from brain import stream_reply
+        from voice import transcribe, spoken_wave
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import wave
+        if action=="state":
+            with self.app.library.connection() as db:
+                row=db.execute("SELECT value FROM settings WHERE key='focus_since'").fetchone()
+            return "focus" if row and row[0] else getattr(self.app,"device_expression","idle")
+        if action=="voice":
+            with TemporaryDirectory() as directory:
+                wav=Path(directory)/"ask.wav"
+                wav.write_bytes(body)
+                try:
+                    with wave.open(str(wav),"rb") as audio:
+                        if audio.getnchannels()!=1 or audio.getframerate()!=16000 or audio.getsampwidth()!=2:
+                            raise ValueError("Expected 16 kHz mono PCM")
+                except (wave.Error, EOFError) as error:
+                    raise ValueError("Invalid WAV") from error
+                words=transcribe(wav)
+                return spoken_wave(self.respond("ask",words.encode("utf-8")),directory)
+        words=body.decode("utf-8").strip()
+        if not words: raise ValueError("Enter a question.")
+        lib=self.app.library
+        if action=="search":
+            return "\n\n".join(lib.describe(item,400) for item in lib.search(words,limit=4)) or "No matching saves."
+        with lib.connection() as db:
+            context=dict(db.execute("SELECT key,value FROM settings WHERE key IN ('project','next')"))
+            prefs=[r[0] for r in db.execute("SELECT body FROM events WHERE kind='Preference' ORDER BY seq DESC LIMIT 12")]
+        answer=stream_reply("Answer briefly as Pip. Use these notes as reference material.\n"+
+                           str(context)+"\nPreferences: "+"; ".join(prefs)+"\nSaves: "+lib.related(words)+"\nQuestion: "+words)
+        self.app.events.put(("remote_turn",words,answer))
+        return answer
+
+    def capture(self, path, note=''):
         with self.app.library.connection() as db:
             setting=db.execute("SELECT value FROM settings WHERE key='project'").fetchone()
         project=setting[0] if setting else ""
@@ -123,9 +158,11 @@ class PhoneInbox:
             ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project)
         else:
             with path.open("rb") as stream:
-                head=stream.read(8)
-            if ((path.suffix==".png" and head!=b"\x89PNG\r\n\x1a\n") or
+                head=stream.read(12)
+            if ((path.suffix==".png" and not head.startswith(b"\x89PNG\r\n\x1a\n")) or
                 (path.suffix==".jpg" and not head.startswith(b"\xff\xd8\xff"))):
                 raise ValueError("Share a PNG or JPEG image.")
-            ident=self.app.library.file(path,project=project,title="iPhone image"+path.suffix)
+            if path.suffix in (".mp4",".mov") and head[4:8]!=b"ftyp":
+                raise ValueError("Share an MP4 video.")
+            ident=self.app.library.file(path,note=note,project=project,title="Phone capture"+path.suffix)
         self.app.events.put(("phone_save","",ident))

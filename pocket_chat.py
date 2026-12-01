@@ -66,11 +66,19 @@ class PocketChat(tk.Toplevel):
         self.menu=tk.Menu(self,tearoff=False,bg=SURFACE,fg=TEXT,activebackground=EDGE,activeforeground=TEXT)
         self.menu.add_command(label="Save clipboard link or screenshot",
                               command=lambda:self.app.saved.paste(self.app.pocket_message.set))
+        self.menu.add_command(label="Point at my screen…",command=lambda:self.app.actions.select(self))
+        self.menu.add_command(label="Read text in selection",command=lambda:self.app.actions.read_region(self.app.pocket_message.set))
+        self.menu.add_command(label="Remember selected area…",command=self.app.actions.save_region)
+        self.menu.add_command(label="Clear selected area",command=self.app.actions.forget_region)
+        self.menu.add_command(label="Open found original",command=self.app.actions.open_original)
+        self.app.actions.provider_menu(self.menu)
+        self.menu.add_command(label="Tools and sessions…",command=lambda:self.app.open_workspace_tools())
         self.menu.add_command(label="Open full desk",command=lambda:self.app.open_tab(self.app.desk))
         self.message=tk.Text(self.canvas,width=1,height=1,wrap="word",font=("Segoe UI",10),
                              fg=TEXT,bg=SURFACE,selectbackground="#40567b",relief="flat",
                              highlightthickness=0,bd=0,padx=0,pady=0,cursor="arrow",state="disabled")
         self.message_window=self.canvas.create_window(15,7,anchor="nw",window=self.message,state="hidden")
+        self.preview_window=self.canvas.create_image(12,7,anchor="nw",state="hidden")
         self.controls_window=self.canvas.create_window(0,0,window=self.controls)
         self.mode="tools"
         self.listening=False
@@ -210,6 +218,21 @@ class PocketChat(tk.Toplevel):
             reply_height+=5
         else:
             self.canvas.itemconfigure(self.message_window,state="hidden")
+        crop=self.app.actions.region if self.mode=="write" else None
+        preview_h=0
+        if crop is not None:
+            from PIL import ImageTk
+            thumb=crop.copy()
+            thumb.thumbnail((width-24,84))
+            self.thumb=ImageTk.PhotoImage(thumb,master=self)
+            self.canvas.itemconfigure(self.preview_window,image=self.thumb,state="normal")
+            preview_h=thumb.height+14
+            self.bubble(0,reply_height,width-1,reply_height+preview_h,12)
+            self.canvas.coords(self.preview_window,(width-thumb.width)//2,reply_height+6)
+            self.canvas.tag_raise(self.preview_window)
+        else:
+            self.canvas.itemconfigure(self.preview_window,state="hidden")
+        reply_height+=preview_h
         self.height=reply_height+bar_height
         self.width=width
         self.bubble(0,reply_height,width-1,self.height-1,bar_height//2)

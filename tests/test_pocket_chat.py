@@ -17,6 +17,7 @@ class PocketChatTest(unittest.TestCase):
         self.root=tk.Tk()
         self.app=App(self.root,Path(self.home.name))
         self.addCleanup(self.app.close)
+        self.app.actions.provider.set("codex")
         self.pet=self.app.mini
         self.pet.quick_chat()
         self.panel=self.pet.panel

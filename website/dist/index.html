@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f8ff" />
+    <title>Pip · Your desktop companion</title>
+    <meta
+      name="description"
+      content="Meet Pip, a small desktop companion for the things you want to remember."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="demo.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="wordmark" href="#top" aria-label="Pip home"
+        ><span class="eyes" aria-hidden="true">••</span>pip</a
+      >
+      <nav aria-label="Main">
+        <a href="#demo">Try Pip</a><a href="#devices">Devices</a
+        ><a
+          class="button small"
+          href="https://github.com/siddhu1716/pip#try-pip-today-on-windows"
+          >Get desktop Pip</a
+        >
+      </nav>
+    </header>
+    <main id="top">
+      <section class="hero">
+        <div class="intro">
+          <h1>A little friend<br />with a good<br /><em>memory.</em></h1>
+          <p>
+            Point Pip at something you love. Tell it why it matters. Find it
+            again, right where you work.
+          </p>
+          <div class="actions">
+            <a class="button" href="#demo">Meet Pip</a
+            ><a class="textlink" href="https://github.com/siddhu1716/pip"
+              >Explore the project</a
+            >
+          </div>
+        </div>
+        <figure>
+          <img
+            src="assets/pip-desktop-hero.webp"
+            width="1536"
+            height="1024"
+            alt="Pip waving beside a selected magnetic mount drawing"
+          />
+        </figure>
+      </section>
+      <section id="demo">
+        <div class="sectionhead">
+          <h2>Try Pip’s memory.</h2>
+          <p>
+            This little demo uses a sample design. Your desktop and files stay
+            private.
+          </p>
+        </div>
+        <div class="demo">
+          <div class="choices">
+            <button type="button" aria-pressed="true" data-step="0">
+              Point at a design</button
+            ><button type="button" aria-pressed="false" data-step="1">
+              Give it a reason</button
+            ><button type="button" aria-pressed="false" data-step="2">
+              Find it tomorrow
+            </button>
+          </div>
+          <div class="chat" aria-live="polite">
+            <span id="you"></span><strong>Pip</strong>
+            <p id="pip"></p>
+          </div>
+        </div>
+      </section>
+      <section id="devices">
+        <h2>One memory, across your day.</h2>
+        <div class="devices">
+          <article>
+            <h3>On your desk</h3>
+            <p>
+              A floating Windows companion for selecting a region, saving it to
+              a project, and asking questions where you work.
+            </p>
+          </article>
+          <article>
+            <h3>In your pocket</h3>
+            <p>
+              The iPhone and Android companions send links and captures to your
+              laptop over your private Wi-Fi.
+            </p>
+            <a href="https://github.com/siddhu1716/pip/tree/main/mobile"
+              >Mobile builds</a
+            >
+          </article>
+          <article>
+            <h3>On the workbench</h3>
+            <p>
+              Two little eyes, a shake reaction, and a USB link. Try the virtual
+              board while the physical companion takes shape.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="wordmark" href="#top"
+        ><span class="eyes" aria-hidden="true">••</span>pip</a
+      ><a href="https://github.com/siddhu1716/pip">Source on GitHub</a>
+    </footer>
+  </body>
+</html>

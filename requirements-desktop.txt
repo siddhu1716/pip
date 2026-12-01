@@ -1,0 +1,4 @@
+Pillow>=11,<14
+imageio-ffmpeg>=0.6,<1
+mcp>=1.12,<2
+pyserial>=3.5,<4

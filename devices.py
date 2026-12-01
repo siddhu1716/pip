@@ -3,6 +3,8 @@ import ctypes
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
+import base64
+import threading
 import os
 from pathlib import Path
 import socket
@@ -57,7 +59,8 @@ def lan_ip():
             return socket.gethostbyname(socket.gethostname())
 
 
-def phone_bridge(host, port, secret, notify, capture=None):
+def phone_bridge(host, port, secret, notify, capture=None, companion=None):
+    turn = threading.BoundedSemaphore(1)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *unused):
             pass
@@ -74,6 +77,32 @@ def phone_bridge(host, port, secret, notify, capture=None):
                 status=self.capture_item()
                 if status is None:
                     return
+            elif len(parts)==2 and parts[0] in {"ask","search","voice","state"} and companion:
+                if not turn.acquire(blocking=False):
+                    self.send_error(429)
+                    return
+                try:
+                    size=int(self.headers.get("Content-Length","0"))
+                    limit=2097152 if parts[0]=="voice" else 8192
+                    if not (0<=size<=limit and (size or parts[0]=='state')):
+                        self.send_error(413)
+                        return
+                    self.connection.settimeout(15)
+                    body=self.rfile.read(size)
+                    if len(body)!=size: raise ValueError("Incomplete request")
+                    result=companion(parts[0],body)
+                    binary=isinstance(result,bytes)
+                    response=result if binary else result.encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type","audio/wav" if binary else "text/plain; charset=utf-8")
+                    self.send_header("Content-Length",str(len(response)))
+                    self.send_header("Cache-Control","no-store")
+                    self.end_headers()
+                    self.wfile.write(response)
+                except (ValueError,OSError,RuntimeError,sqlite3.Error):
+                    self.send_error(503)
+                finally: turn.release()
+                return
             else:
                 self.send_error(404)
                 return
@@ -83,7 +112,7 @@ def phone_bridge(host, port, secret, notify, capture=None):
 
         def capture_item(self):
             media_type = self.headers.get("Content-Type","").partition(";")[0].strip().lower()
-            formats={"text/plain":".txt","text/uri-list":".txt","image/png":".png","image/jpeg":".jpg"}
+            formats={"text/plain":".txt","text/uri-list":".txt","image/png":".png","image/jpeg":".jpg","video/mp4":".mp4","video/quicktime":".mov"}
             if media_type not in formats:
                 self.send_error(415)
                 return
@@ -92,7 +121,7 @@ def phone_bridge(host, port, secret, notify, capture=None):
             except ValueError:
                 self.send_error(411)
                 return
-            limit=262144 if formats[media_type]==".txt" else 16*1024*1024
+            limit=262144 if formats[media_type]==".txt" else (64 if media_type.startswith("video/") else 16)*1024*1024
             if not 0<size<=limit:
                 self.send_error(413)
                 return
@@ -108,7 +137,10 @@ def phone_bridge(host, port, secret, notify, capture=None):
                                 raise ValueError("Incomplete upload")
                             out.write(data)
                             remaining-=len(data)
-                    capture(path)
+                    note=self.headers.get("X-Pip-Note","")
+                    if len(note)>8192: raise ValueError("Note is too long")
+                    if note: capture(path,base64.b64decode(note,validate=True).decode("utf-8"))
+                    else: capture(path)
             except (UnicodeError,ValueError):
                 self.send_error(400)
                 return

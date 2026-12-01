@@ -1,0 +1,401 @@
+"""Explicit user-operated desktop sessions and provider MCP tools."""
+
+import asyncio
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tkinter as tk
+from tkinter import ttk, filedialog, simpledialog, messagebox
+from urllib.parse import urlsplit, parse_qs
+import webbrowser
+
+SERVERS = {
+    "Gmail": "https://gmailmcp.googleapis.com/mcp/v1",
+    "Drive": "https://drivemcp.googleapis.com/mcp/v1",
+    "Notion": "https://mcp.notion.com/mcp",
+}
+REDIRECT = "http://127.0.0.1:47639/callback"
+
+
+async def request_tools(home, provider, tool="", args=None):
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.auth import OAuthClientProvider
+    from mcp.shared.auth import (
+        OAuthClientMetadata,
+        OAuthClientInformationFull,
+        OAuthToken,
+    )
+    from phone_inbox import protect
+
+    url = SERVERS[provider]
+
+    class Vault:
+        def file(self, key):
+            return home / ("mcp-" + provider + "-" + key + ".dpapi")
+
+        def read(self, key, kind):
+            path = self.file(key)
+            return (
+                kind.model_validate_json(protect(path.read_text(), True))
+                if path.exists()
+                else None
+            )
+
+        def write(self, key, obj):
+            path = self.file(key)
+            temp = path.with_suffix(".tmp")
+            temp.write_text(protect(obj.model_dump_json()))
+            os.replace(temp, path)
+
+        async def get_tokens(self):
+            return self.read("token", OAuthToken)
+
+        async def set_tokens(self, value):
+            self.write("token", value)
+
+        async def get_client_info(self):
+            if provider != "Notion" and os.getenv("PIP_GOOGLE_CLIENT_ID"):
+                secret = os.getenv("PIP_GOOGLE_CLIENT_SECRET")
+                return OAuthClientInformationFull(
+                    client_id=os.environ["PIP_GOOGLE_CLIENT_ID"],
+                    client_secret=secret,
+                    redirect_uris=[REDIRECT],
+                    token_endpoint_auth_method="client_secret_post"
+                    if secret
+                    else "none",
+                )
+            return self.read("client", OAuthClientInformationFull)
+
+        async def set_client_info(self, value):
+            self.write("client", value)
+
+    server = None
+    result = {}
+
+    class Callback(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            parts = urlsplit(self.path)
+            if parts.path != "/callback":
+                self.send_error(404)
+                return
+            result.update(parse_qs(parts.query))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"Return to Pip.")
+
+    async def redirect(address):
+        nonlocal server
+        if urlsplit(address).scheme != "https":
+            raise ValueError("Expected a secure provider sign-in.")
+        server = HTTPServer(("127.0.0.1", 47639), Callback)
+        server.timeout = 1
+        webbrowser.open(address)
+
+    async def callback():
+        deadline = asyncio.get_running_loop().time() + 150
+        while not result and asyncio.get_running_loop().time() < deadline:
+            await asyncio.to_thread(server.handle_request)
+        if not result.get("code"):
+            raise ValueError("Provider sign-in was cancelled or expired.")
+        return result["code"][0], result.get("state", [None])[0]
+
+    token = os.getenv("PIP_" + provider.upper() + "_TOKEN")
+    auth = (
+        None
+        if token
+        else OAuthClientProvider(
+            url,
+            OAuthClientMetadata(client_name="Pip desktop", redirect_uris=[REDIRECT]),
+            Vault(),
+            redirect_handler=redirect,
+            callback_handler=callback,
+        )
+    )
+    try:
+        async with streamablehttp_client(
+            url,
+            auth=auth,
+            headers={"Authorization": "Bearer " + token} if token else {},
+        ) as (read, write, _):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                if tool:
+                    answer = await session.call_tool(tool, args or {})
+                    return answer.model_dump_json(indent=2)[:28000]
+                tools = []
+                cursor = None
+                while True:
+                    page = await session.list_tools(cursor=cursor)
+                    tools.extend(page.tools)
+                    cursor = page.nextCursor
+                    if not cursor:
+                        break
+                return {it.name: it.inputSchema for it in tools}
+    finally:
+        if server:
+            server.server_close()
+
+
+def executable(provider):
+    if provider == "Claude":
+        standalone = (
+            Path(os.environ["LOCALAPPDATA"]) / "PipTools" / "bin" / "claude.exe"
+        )
+        if standalone.is_file():
+            return str(standalone)
+        local = (
+            Path(os.environ["LOCALAPPDATA"])
+            / "PipTools"
+            / "node_modules"
+            / "@anthropic-ai"
+        )
+        for path in local.glob("**/claude.exe"):
+            return str(path)
+    path = shutil.which("claude.exe" if provider == "Claude" else "copilot.exe")
+    if not path:
+        raise ValueError("Install and sign in to " + provider + " CLI on this laptop.")
+    return path
+
+
+class WorkspaceTools(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("Pip · Tools and sessions")
+        self.geometry("600x585")
+        self.columnconfigure(0, weight=1)
+        area = ttk.Frame(self, padding=18)
+        area.grid(sticky="nsew")
+        area.columnconfigure(0, weight=1)
+        self.sessions = json.loads(app.j.get("cli_sessions") or "{}")
+        ttk.Label(area, text="Coding sessions", font=("Segoe UI", 15, "bold")).grid(
+            sticky="w"
+        )
+        self.saved = ttk.Combobox(area, state="readonly", values=list(self.sessions))
+        self.saved.grid(sticky="ew", pady=5)
+        row = ttk.Frame(area)
+        row.grid(sticky="w")
+        for name in ("Claude", "Copilot"):
+            ttk.Button(
+                row, text="New " + name, command=lambda n=name: self.launch(n)
+            ).pack(side="left")
+        ttk.Button(row, text="Resume selected", command=self.resume).pack(side="left")
+        ttk.Label(area, text="Connected tools", font=("Segoe UI", 15, "bold")).grid(
+            sticky="w", pady=(18, 4)
+        )
+        row = ttk.Frame(area)
+        row.grid(sticky="ew")
+        self.provider = ttk.Combobox(
+            row, state="readonly", values=list(SERVERS), width=12
+        )
+        self.provider.set("Gmail")
+        self.provider.pack(side="left")
+        self.provider.bind("<<ComboboxSelected>>", lambda _: self.clear())
+        self.schemas = {}
+        self.tool = ttk.Combobox(area, state="readonly")
+        ttk.Button(row, text="Connect and list tools", command=self.discover).pack(
+            side="left"
+        )
+        self.task_text = ttk.Entry(area)
+        self.task_text.grid(sticky="ew", pady=(6, 1))
+        ttk.Button(
+            area, text="Draft tool arguments from my request", command=self.draft
+        ).grid(sticky="w")
+        self.tool.grid(sticky="ew", pady=5)
+        self.tool.bind("<<ComboboxSelected>>", lambda _: self.describe())
+        self.schema = tk.Text(area, height=6, wrap="word")
+        self.schema.grid(sticky="ew")
+        ttk.Label(area, text="Arguments (JSON)").grid(sticky="w")
+        self.arguments = tk.Text(area, height=4)
+        self.arguments.grid(sticky="ew")
+        self.arguments.insert("1.0", "{}")
+        ttk.Button(area, text="Run selected tool…", command=self.run).grid(sticky="w")
+        self.status = ttk.Label(area, text="", wraplength=540)
+        self.status.grid(sticky="w", pady=4)
+        self.activity = False
+        ttk.Button(area, text="Sync local Supermemory", command=self.sync_memory).grid(
+            sticky="w", pady=(10, 0)
+        )
+
+    def sync_memory(self):
+        from sync_memory import sync
+
+        key = os.getenv("PIP_LOCAL_MEMORY_KEY", "")
+        if not key:
+            self.status.config(
+                text="Set PIP_LOCAL_MEMORY_KEY to the first-boot key from your local Supermemory server."
+            )
+            return
+        namespace = os.getenv("PIP_LOCAL_MEMORY_NAMESPACE", "desk-buddy")
+        self.call(
+            lambda: sync(self.app.library, namespace, key),
+            lambda count: self.status.config(text=f"Synced {count} changed records."),
+        )
+
+    def clear(self):
+        self.schemas = {}
+        self.tool.set("")
+        self.tool["values"] = ()
+        self.describe()
+
+    def describe(self):
+        self.schema.delete("1.0", "end")
+        self.schema.insert(
+            "1.0", json.dumps(self.schemas.get(self.tool.get(), {}), indent=2)
+        )
+
+    def call(self, work, done):
+        if self.activity:
+            return
+        self.activity = True
+        self.status.config(text="Contacting provider…")
+
+        def finish(value, error=False):
+            self.activity = False
+            if self.winfo_exists():
+                self.status.config(text=str(value) if error else "Ready.")
+                if not error:
+                    done(value)
+
+        self.app.task("MCP request", work, finish, lambda text: finish(text, True))
+
+    def discover(self):
+        name = self.provider.get()
+        self.clear()
+
+        def done(value):
+            if self.provider.get() != name:
+                return
+            self.schemas = value
+            self.tool["values"] = list(value)
+            if value:
+                self.tool.current(0)
+                self.describe()
+
+        self.call(lambda: asyncio.run(request_tools(self.app.j.home, name)), done)
+
+    def draft(self):
+        from brain import stream_reply
+
+        goal = self.task_text.get().strip()
+        if not goal or not self.schemas:
+            self.status.config(
+                text="Connect a provider and enter what you want to do first."
+            )
+            return
+        provider = self.provider.get()
+        words = set(re.findall(r"[a-z]{3,}", goal.lower()))
+
+        def score(name):
+            vocab = set(
+                re.findall(
+                    r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()
+                )
+            )
+            return len(vocab & words)
+
+        names = sorted(self.schemas, key=score, reverse=True)[:6]
+        schema = {name: self.schemas[name] for name in names}
+
+        def work():
+            value = stream_reply(
+                "Draft ONE provider tool call for the user's request. Use only the supplied schema. "
+                'Reply with JSON {"tool":"name","arguments":{}}. If information is missing, use an empty tool. '
+                + "\nAvailable tools: "
+                + json.dumps(schema)[:14000]
+                + "\nRequest: "
+                + goal
+            )
+            raw = value.strip()
+            if raw.startswith("```"):
+                raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+            proposal = json.loads(raw)
+            if proposal.get("tool") not in schema or not isinstance(
+                proposal.get("arguments"), dict
+            ):
+                raise ValueError(
+                    "Pip needs more detail. You can also select a tool manually."
+                )
+            return proposal
+
+        def done(proposal):
+            if self.provider.get() != provider:
+                return
+            self.tool.set(proposal["tool"])
+            self.describe()
+            self.arguments.delete("1.0", "end")
+            self.arguments.insert("1.0", json.dumps(proposal["arguments"], indent=2))
+            self.status.config(
+                text="Draft ready. Review the tool and arguments before running."
+            )
+
+        self.call(work, done)
+
+    def run(self):
+        name, tool = self.provider.get(), self.tool.get()
+        if tool not in self.schemas:
+            return
+        try:
+            args = json.loads(self.arguments.get("1.0", "end"))
+            if not isinstance(args, dict):
+                raise ValueError("Use a JSON object.")
+        except ValueError as error:
+            self.status.config(text=str(error))
+            return
+        if messagebox.askokcancel(
+            "Run provider tool",
+            name + " · " + tool + "\n" + json.dumps(args, ensure_ascii=False)[:800],
+            parent=self,
+        ):
+            self.call(
+                lambda: asyncio.run(request_tools(self.app.j.home, name, tool, args)),
+                lambda value: self.app.read_window(name + " · " + tool, value),
+            )
+
+    def launch(self, provider):
+        import uuid
+
+        folder = filedialog.askdirectory(parent=self, title="Session project")
+        if not folder:
+            return
+        label = simpledialog.askstring(provider, "Session name", parent=self)
+        if not label:
+            return
+        label = label.strip()
+        if label in self.sessions:
+            self.status.config(text="Choose a new session name.")
+            return
+        ident = str(uuid.uuid4())
+        command = ["--session-id", ident] if provider == "Claude" else ["--name", ident]
+        if self.start(provider, folder, command):
+            self.sessions[label] = [provider, folder, ident]
+            self.app.j.set("cli_sessions", json.dumps(self.sessions))
+            self.saved["values"] = list(self.sessions)
+            self.saved.set(label)
+
+    def resume(self):
+        item = self.sessions.get(self.saved.get())
+        if item:
+            name, folder, ident = item
+            self.start(name, folder, ["--resume", ident])
+
+    def start(self, name, folder, args):
+        try:
+            subprocess.Popen(
+                [executable(name), *args],
+                cwd=folder,
+                creationflags=subprocess.CREATE_NEW_CONSOLE,
+            )
+        except (OSError, ValueError) as error:
+            self.status.config(text=str(error))
+            return False
+        self.status.config(text=name + " session opened.")
+        return True

@@ -44,6 +44,7 @@ class SavesPanel:
         self.detail.pack(fill="x",pady=(5,0))
         bar = row(frame)
         button(bar,"Open original",self.open_original).pack(side="left")
+        button(bar,"Analyze content",self.analyze).pack(side="left",padx=4)
         button(bar,"Edit reason…",self.edit).pack(side="left",padx=5)
         button(bar,"Revisit a save",self.revisit).pack(side="left")
         self.refresh()
@@ -146,6 +147,29 @@ class SavesPanel:
                 self.captured(saved[-1],note)
             self.app.tell(f"Saved {len(saved)} item(s)." + (" " + errors[0] if errors else ""))
         self.app.task("Importing files", collect, done)
+
+    def index_next(self):
+        from media_context import analyze
+        with self.library.connection() as db:
+            row=db.execute("SELECT s.* FROM media_queue q JOIN saves s ON s.id=q.id WHERE q.next_try<=? ORDER BY q.attempts,s.added LIMIT 1",
+                           (time.time(),)).fetchone()
+        if not row:return
+        item=dict(row)
+        self.app.indexing=True
+        def run():
+            try:
+                analyze(self.library,item)
+            except Exception:
+                with self.library.connection() as db:
+                    db.execute("UPDATE media_queue SET attempts=attempts+1,next_try=?+min(86400,60*(1<<min(attempts,10))) WHERE id=?",(time.time(),item["id"]))
+            finally:self.app.events.put(("indexed","",item["id"]))
+        threading.Thread(target=run,daemon=True).start()
+
+    def analyze(self):
+        from media_context import analyze
+        item=self.selected()
+        if not item:return self.app.tell("Select a save first.")
+        self.app.task("Analyzing content",lambda:analyze(self.library,item),lambda _:self.show_item(item["id"]))
 
     def edit(self):
         item = self.selected()

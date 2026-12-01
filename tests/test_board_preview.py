@@ -87,6 +87,7 @@ class BoardPreviewTest(unittest.TestCase):
 
     def test_ask_aloud_uses_saves_and_keeps_typed_draft(self):
         app = self.app
+        app.actions.provider.set("codex")
         app.library.message("Workshop hinge finish: saffron enamel.")
         app.question.insert(0, "unsent draft")
         path = Path("test-question.wav")

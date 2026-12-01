@@ -1,5 +1,8 @@
 #include <Arduino.h>
 #include <M5Unified.h>
+#ifdef PIP_CORES3
+#include "core_link.h"
+#endif
 #include <cmath>
 #include <cstring>
 #include "../../../upstream/pixel-pets/src/pip/pip_tuning.h"
@@ -85,10 +88,14 @@ void drawMood(uint32_t now) {
 }  // namespace
 
 void setup() {
+#ifdef PIP_CORES3
+    corelink::setup();
+#else
     auto cfg = M5.config();
     cfg.internal_imu = true;
     cfg.serial_baudrate = 115200;
     M5.begin(cfg);
+#endif
     Serial.begin(115200);
     M5.Display.setRotation(1);
     screen.setColorDepth(16);
@@ -99,6 +106,20 @@ void loop() {
     M5.update();
     readDesk();
     const uint32_t now = millis();
+#ifdef PIP_CORES3
+    static uint32_t nextDesk=0;
+    auto touch=M5.Touch.getDetail();
+    if (touch.wasClicked()) {
+        bool ok=touch.x<M5.Display.width()/2 ? corelink::voice() : corelink::picture();
+        gestureMood=findMood(ok?"happy":"dizzy");
+        gestureUntil=millis()+1400; drawnMood=-1;
+    } else if (static_cast<int32_t>(now-nextDesk)>=0) {
+        nextDesk=now+5000;
+        String state=corelink::deskState();
+        int candidate=findMood(state.c_str());
+        if (candidate>=0) deskMood=candidate;
+    }
+#endif
     if (M5.BtnA.wasPressed()) gesture("pet", "happy", now);
     if (M5.BtnB.wasPressed()) gesture("revisit", "curious", now);
     if (now - lastMotionSample >= 35 && M5.Imu.isEnabled()) {

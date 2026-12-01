@@ -139,6 +139,8 @@ class DesktopPet(tk.Toplevel):
         except ValueError:
             x, y = area.right - self.size - 28, area.bottom - self.size - 52
         self.move(x, y)
+        from edge_dock import EdgeDock
+        self.dock=EdgeDock(self)
         self.timer = self.after(32, self.observe_pointer)
 
     def configure_input(self, persist=True):
@@ -204,6 +206,9 @@ class DesktopPet(tk.Toplevel):
         if self.start_xy is None:
             return
         if self.dragged:
+            if self.dock.enabled:
+                self.dock.enabled=False
+                self.app.j.set("edge_dock","off")
             self.app.j.set("pet_position", f"{self.x},{self.y}")
         else:
             self.face.react("happy")
@@ -227,6 +232,7 @@ class DesktopPet(tk.Toplevel):
         else:
             self.face.look = (0,0)
             self.face.typing_until = self.face.clicked_until = -math.inf
+        self.dock.track(px,py,now)
         self.prev_button = pressed
         self.timer = self.after(32, self.observe_pointer)
 
@@ -246,10 +252,16 @@ class DesktopPet(tk.Toplevel):
             mood = "curious"
         self.face.react(mood)
 
+    def select_screen(self):
+        self.quick_chat(write=True)
+        self.app.actions.select(self.panel)
+
     def popup(self, event):
         menu = self.menu
         menu.delete(0,"end")
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
+        menu.add_command(label="Point at my screen…",command=self.select_screen)
+        menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
         menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
         menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)))
@@ -268,6 +280,7 @@ class DesktopPet(tk.Toplevel):
             menu.grab_release()
 
     def destroy(self):
+        if getattr(self,'dock',None):self.dock.destroy()
         if self.panel:
             self.panel.destroy()
             self.panel=None

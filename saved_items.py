@@ -59,6 +59,11 @@ class SavedItems:
                 );
             """)
 
+            db.execute("CREATE TABLE IF NOT EXISTS media_queue(id TEXT PRIMARY KEY, next_try REAL DEFAULT 0, attempts INTEGER DEFAULT 0)")
+            db.execute("BEGIN IMMEDIATE")
+            if "analysis" not in {field[1] for field in db.execute("PRAGMA table_info(saves)")}:
+                db.execute("ALTER TABLE saves ADD COLUMN analysis TEXT NOT NULL DEFAULT ''")
+
     @contextmanager
     def connection(self):
         with closing(sqlite3.connect(self.dbpath, timeout=12)) as db:
@@ -77,6 +82,8 @@ class SavedItems:
         else:
             db.execute("INSERT INTO saves(id,kind,source,title,note,project,ocr,added) VALUES(?,?,?,?,?,?,?,?)",
                        (ident,kind,source,title,note,project,ocr,added or now()))
+            if kind in ("Image","Video","Link"):
+                db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
         return ident
 
     def store(self, *values):
@@ -222,7 +229,7 @@ class SavedItems:
         matches = []
         for item in rows:
             score = 0
-            for field,weight in (("note",5),("title",4),("project",3),("ocr",2),("source",1)):
+            for field,weight in (("note",5),("title",4),("project",3),("ocr",2),("analysis",3),("source",1)):
                 value = item[field].casefold()
                 score += weight * (len(tokens(value) & words) + 2 * int(query in value))
             if score:
@@ -240,6 +247,8 @@ class SavedItems:
             lines.append("Why saved: " + item["note"])
         if item["project"]:
             lines.append("Project: " + item["project"])
+        if item.get("analysis"):
+            lines.append("Preview: " + item["analysis"][:text_limit])
         if item["ocr"]:
             lines.append("Text read from image: " + item["ocr"][:text_limit])
         if item["kind"] != "Note":

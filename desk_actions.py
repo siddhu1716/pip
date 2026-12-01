@@ -1,0 +1,220 @@
+"""Actions shared by the floating pet, desk, and reply pipeline."""
+
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import simpledialog
+import webbrowser
+
+RECALL = re.compile(
+    r"^(?:/find\s+|(?:find|show|bring back|pull up)\s+(?:me\s+)?|(?:what|where) (?:was|is) (?:that|the)\s+)",
+    re.I,
+)
+PREF = re.compile(r"^(?:remember (?:that )?)?(?:i prefer |my preference is )(.+)", re.I)
+
+
+class DeskActions:
+    def __init__(self, app):
+        self.app = app
+        self.region = None
+        self.matches = []
+        self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
+
+    def mode(self):
+        return self.provider.get()
+
+    def provider_menu(self, menu):
+        sub = tk.Menu(menu, tearoff=False)
+        for value, name in (
+            ("local", "This laptop · llama.cpp"),
+            ("openai", "OpenAI API · online"),
+            ("codex", "Codex account · online text"),
+        ):
+            sub.add_radiobutton(
+                label=name,
+                variable=self.provider,
+                value=value,
+                command=lambda: self.app.j.set("brain", self.mode()),
+            )
+        sub.add_separator()
+        sub.add_command(label="Install or start local AI", command=self.start_model)
+        menu.add_cascade(label="Reply provider", menu=sub)
+
+    def start_model(self):
+        script = Path(__file__).parent / "scripts" / "setup_local.py"
+
+        def run():
+            result = subprocess.run(
+                [sys.executable, str(script), "--start"],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            if result.returncode:
+                raise ValueError((result.stderr or result.stdout)[-400:])
+            return "Local AI is ready."
+
+        self.app.pocket_message.set("Preparing local AI…")
+        self.app.task(
+            "Preparing local AI",
+            run,
+            self.app.pocket_message.set,
+            self.app.pocket_message.set,
+        )
+
+    def select(self, panel):
+        try:
+            from screen_region import select_region
+        except ImportError:
+            self.app.pocket_message.set(
+                "Install requirements-desktop.txt to select a region."
+            )
+            return
+        panel.withdraw()
+        panel.pet.withdraw()
+
+        def restore(image):
+            panel.pet.deiconify()
+            panel.show()
+            panel.write()
+            if image is not None:
+                self.region = image
+                target = (
+                    "on this laptop"
+                    if self.mode() == "local"
+                    else "with " + self.mode() + " online"
+                )
+                self.app.pocket_message.set(
+                    "Selected area · ask " + target + " or save from +."
+                )
+                if not self.app.pocket_draft.get():
+                    self.app.pocket_draft.set("What am I looking at?")
+                panel.render()
+                panel.entry.focus_force()
+                panel.entry.selection_range(0, "end")
+
+        def begin():
+            try:
+                select_region(self.app.root, restore)
+            except Exception as error:
+                restore(None)
+                self.app.pocket_message.set(str(error))
+
+        self.app.root.after(180, begin)
+
+    def read_region(self, notify):
+        from saved_items import windows_capture
+
+        image = self.region
+        if image is None:
+            notify("Select an area first.")
+            return
+
+        def work():
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "crop.png"
+                image.save(path)
+                return (
+                    windows_capture("OCR", path)
+                    or "No readable text in this selection."
+                )
+
+        notify("Reading selection on this laptop…")
+        self.app.task("Reading selection", work, notify, notify)
+
+    def save_region(self, reason=None):
+        if self.region is None:
+            return self.app.pocket_message.set("Select an area first.")
+        if reason is None:
+            reason = simpledialog.askstring(
+                "Save selection", "Why keep this?", parent=self.app.mini.panel
+            )
+        if reason is None:
+            return
+        image, project = self.region, self.app.j.get("project")
+
+        def work():
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "Screen selection.png"
+                image.save(path)
+                return self.app.library.file(path, reason, project)
+
+        def done(ident):
+            self.app.saved.refresh(ident)
+            self.app.refresh_save_hint()
+            self.app.pocket_message.set(
+                "Saved your selection" + (" · " + reason if reason else ".")
+            )
+
+        self.app.task("Saving selection", work, done, self.app.pocket_message.set)
+
+    def forget_region(self):
+        self.region = None
+        self.app.pocket_message.set("Selection cleared.")
+
+    def open_original(self):
+        if not self.matches:
+            return self.app.pocket_message.set("Find a saved item first.")
+        item = self.matches[0]
+        if item["kind"] == "Link":
+            webbrowser.open(item["source"])
+        elif item["kind"] == "Note":
+            self.app.pocket_message.set(item["source"])
+        else:
+            os.startfile(self.app.library.media / item["source"])
+
+    def handle(self, words, notify):
+        if words.casefold() in (
+            "/tools",
+            "/sessions",
+            "manage my sessions",
+            "open my connectors",
+        ):
+            self.app.open_workspace_tools()
+            notify("Tools and sessions opened.")
+            return True
+        pref = PREF.match(words)
+        if pref:
+            value = pref.group(1).strip().rstrip(".")
+            self.app.j.add("Preference", value)
+            notify("I’ll remember that you prefer " + value + ".")
+            return True
+        if self.region is not None and words.casefold().strip(" ?.") in (
+            "/read",
+            "read this",
+            "read this text",
+            "what does this say",
+            "read the text",
+        ):
+            self.read_region(notify)
+            return True
+        if self.region is not None and re.match(
+            r"^(save|remember|keep) (this|that)\b", words, re.I
+        ):
+            self.save_region(words)
+            return True
+        match = RECALL.match(words)
+        if not match or (
+            words.lower().startswith("what is")
+            and not re.search("sav|lik|kept", words, re.I)
+        ):
+            return False
+        self.matches = self.app.library.search(words[match.end() :].strip(" ?."))
+        if (
+            self.matches
+            or words.startswith("/find ")
+            or re.search(r"\b(save[ds]?|liked|kept|mount I)\b", words, re.I)
+        ):
+            notify(
+                self.app.library.describe(self.matches[0], 350)
+                + "\n\n+  ·  Open found original"
+                if self.matches
+                else "No matching saves."
+            )
+            return True
+        return False

@@ -86,10 +86,9 @@ The Markdown handoff includes the current checkpoint and the 40 most recent entr
 Use Open data folder to find recordings, the database and your handoffs.
 
 ASK AND HEAR A REPLY
-1. Talk > Ask via Codex uses the installed Codex CLI with its own ChatGPT sign-in.
-   For a new machine, install the CLI and run codex login. Questions include the saved
-   checkpoint, recent dialogue and excerpts of matching saves. Each model call uses an isolated, read-only run.
-   Account limits apply. Local actions work without a model.
+1. Run Set up Pip.cmd once, then use Talk > Ask Pip for local streaming replies.
+   Choose a different provider in the floating composer under + > Reply provider.
+   Read COMPANION.md for screen selection, local AI, phone apps and connected tools.
 2. Ask aloud starts a voice question. Press Stop & ask to have Pip transcribe
    it, use the matching saves, and speak the model's answer through Windows.
    Dictate records your microphone on demand. Stop dictating, review the text and ask.

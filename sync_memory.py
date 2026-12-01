@@ -43,7 +43,7 @@ def documents(db):
         yield {"id":"pip-event-"+row["uid"],"content":row["body"],"date":row["time"],
                "metadata":{"kind":row["kind"],"project":row["project"]}}
     for row in db.execute("SELECT * FROM saves ORDER BY rowid"):
-        parts=[row["title"],row["note"],row["ocr"]]
+        parts=[row["title"],row["note"],row["ocr"],row["analysis"]]
         if row["kind"] in ("Link","Note"):
             parts.append(row["source"])
         yield {"id":"pip-save-"+row["id"],"content":"\n".join(filter(None,parts)),"date":row["added"],

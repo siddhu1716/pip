@@ -4,14 +4,16 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 ![Pip reacting on the desktop](Pip-preview.gif)
 
+[Meet Pip on the web](https://pip-desk-companion.adorablecress.chatgpt.site) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
+
 ## Try Pip today on Windows
 
-Double-click **Start Pip.cmd** to launch the little blue cloud robot. Click Pip to reveal the **pencil** and **voice waveform**. Choose the pencil, type and press **Enter**. Pip answers beside you. The **+** menu saves a copied link or screenshot. Choose the waveform to start a voice question and **Stop & ask** to send it. **Esc** dismisses the controls and keeps your draft, or cancels an active recording. Right-click **Open desk** for the full workspace. Drag Pip to move it, or shake it left and right for spiral eyes. [Character and poses](design/README.md)
+On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Start Pip.cmd** to launch the little blue cloud robot. Click Pip to reveal the **pencil** and **voice waveform**. Choose the pencil, type and press **Enter**. Pip answers beside you. The **+** menu saves a copied link or screenshot. Choose the waveform to start a voice question and **Stop & ask** to send it. **Esc** dismisses the controls and keeps your draft, or cancels an active recording. Right-click **Open desk** for the full workspace. Drag Pip to move it, or shake it left and right for spiral eyes. [Character and poses](design/README.md)
 
 1. Right-click Pip → **Open desk**. Set the project to `Workshop`, enter `Choose a hinge finish` as the next step, then **Save checkpoint**.
 2. Choose **Try virtual board**. Its two-eye screen previews the K150 at 240 × 135. Try **A · Pet**, **Shake** and **Tap tag · Start focus**. The gestures use the desktop USB protocol handler. The simulated tag sends the same HTTP request as an iPhone Shortcut to start desk focus. An actual iPhone is needed to check phone-side Focus and app blocking.
 3. Enter `Workshop hinge finish: saffron enamel` and choose **Send link or note**. Or use **Send image…** with your own screenshot. The preview submits it through the real phone receiver, bound to this PC, into your normal SQLite library.
-4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` The model needs your signed-in Codex CLI. For offline recall, type `/find hinge`. Quit and restart Pip and repeat that lookup.
+4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` Pip uses the installed local model by default. For offline recall, type `/find hinge`. Quit and restart Pip and repeat that lookup.
 5. For a spoken turn, use **Talk → Ask aloud**, speak a question, then **Stop & ask**. Pip transcribes using Windows speech, includes matching saves in the model request, and speaks the answer through the PC. **Dictate** lets you review the words before sending.
 
 ## Start on Windows

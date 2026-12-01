@@ -24,6 +24,14 @@ def speak(text):
                "try {$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}", text[:6000], timeout=600)
 
 
+def spoken_wave(text, directory):
+    path=Path(directory)/"reply.wav"
+    powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
+               "try {$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
+               text[:1800], {"PIP_REPLY_WAV":str(path)},timeout=90)
+    return path.read_bytes()
+
+
 def transcribe(path):
     result = powershell("""
     Add-Type -AssemblyName System.Speech
