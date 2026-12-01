@@ -36,18 +36,18 @@ The setup guide covers iPhone sharing, Windows OCR, optional Supermemory, local 
 
 Checked 1 December 2026. The three Amazon accessory pages showed a price and an Add to Cart button. Delivery depends on your postcode. The K150 and a data cable cover the first bench test, including the display, buttons, IMU, battery, microphone and speaker. [Manufacturer's board guide](https://docs.m5stack.com/en/core/StickS3)
 
-## Make the outer body after the bench test
+## Print the first body
 
-The firmware in this repo targets the K150. Its supplied housing measures **48 × 24 × 15 mm**. Treat that as a removable module behind one wide goggle opening in a rounded character shell. Keep both buttons, USB-C, the microphone opening and the speaker grille accessible. Check the NFC sticker in its intended position with the magnetic backing in place. [Manufacturer’s mechanical drawing, p. 13](https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/static/pdf/static/en/core/StickS3.pdf#page=13)
+Pip's rounded desk shell, removable back keeper and narrow fit gauge are ready for a first print. Start with the gauge and your stock K150. The body was checked digitally against the manufacturer's case model. The bare board and a USB data cable are enough to test the display and motion before printing. [Printable parts, dimensions and assembly](wearable/body/README.md)
 
-Start with [Hackshop’s StickS3 desk stand and editable STEP model](https://www.hackshop.dev/muse/sticks3) for the mating geometry. After the board arrives, measure it, print just a small test cradle, and check fit, removal, sound and access. Once those pass, design Pip’s custom outer body around the cradle. The published stand is a reference for fitting the module.
+The firmware and virtual board play the same 144 monochrome eye frames for nine expressions, including a sideways glance, focused squint, happy arcs and shake spirals. [Preview the actual eye animations](wearable/pip-stick/eyes-preview.gif)
 
 ## Build the USB prototype
 
 Use PowerShell from the repository root. These commands install the hardware tools in a project-local environment and compile the firmware. The desktop launcher uses that environment when present.
 
 ```powershell
-git submodule update --init --depth 1 upstream/m5stack-avatar upstream/pixel-pets
+git submodule update --init --depth 1 upstream/pixel-pets
 py -3 -m venv .venv
 .\.venv\Scripts\python -m pip install platformio==6.2.0 -r wearable/requirements.txt
 .\.venv\Scripts\pio.exe run -d wearable/pip-stick
@@ -69,7 +69,7 @@ py -3 -m venv .venv
 
 | Upstream | Integration in this repo |
 | --- | --- |
-| [Stack-chan M5Stack-Avatar](https://github.com/stack-chan/m5stack-avatar) | Pip's USB firmware builds its animated expressions with the pinned v0.10.0 renderer. |
+| [Stack-chan M5Stack-Avatar](https://github.com/stack-chan/m5stack-avatar) | Pinned reference for the first eye prototype. The current board and simulator share Pip’s own bitmap animations. |
 | [Pixel-Pets](https://github.com/marceld23/Pixel-Pets) | A complete virtual-pet family with a pocket accessory for this exact K150. Pip's firmware uses its pinned v1.0.3 wrist-gesture thresholds. The upstream `pip-s3` target also gives us a reference for battery sleep and wake. |
 | [Xiaozhi ESP32](https://github.com/78/xiaozhi-esp32) | Pinned v2.6.0 source and the matching [StickS3 voice firmware archive](wearable/xiaozhi-v2.6.0_m5stack-stick-s3.zip). Use it as a separate microphone/speaker conversation test on the same K150. |
 | [M5StickS3 Demo](https://github.com/mongonta0716/M5StickS3_Demo) | Independent display, IMU, microphone, speaker, and button diagnostics under `wearable/board-check`. |

@@ -1,5 +1,4 @@
 """A software StickS3 that speaks Pip's USB protocol and exercises the phone receiver on loopback."""
-import math
 from pathlib import Path
 import secrets
 import time
@@ -10,8 +9,9 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from devices import phone_bridge
 from wearable_link import MOODS
+from wearable_eyes import EyeFrames
 
-BG, FG, MINT = "#13232a", "#fff6e7", "#b4f2c9"
+BG, FG = "#13232a", "#fff6e7"
 
 
 class PreviewPort:
@@ -68,6 +68,10 @@ class BoardPreview(tk.Toplevel):
         shell.grid(row=1,column=0,sticky="ew",pady=(8,0))
         self.screen = tk.Canvas(shell,width=240,height=135,bg=BG,bd=0,highlightthickness=0)
         self.screen.pack()
+        self.eyes = EyeFrames(self.screen)
+        self.eye_mood = None
+        self.screen.configure(bg="#0f1824")
+        self.eye_image = self.screen.create_image(40,27,anchor="nw")
         controls=tk.Frame(self,bg="#faf6ed")
         controls.grid(row=2,column=0,sticky="ew",pady=8)
         for i,(title,event) in enumerate((("A · Pet","pet"),("B · Revisit","revisit"),("Shake","shake"))):
@@ -157,34 +161,11 @@ class BoardPreview(tk.Toplevel):
         title="Tap tag · Finish focus" if self.app.active else "Tap tag · Start focus"
         if self.focus_button.cget("text")!=title:
             self.focus_button.config(text=title)
-        t=now-self.t0
         mood=self.port.gesture_mood if now<self.port.until else self.port.desk_mood
-        screen=self.screen
-        screen.delete("all")
-        for center in (80,160):
-            if mood=="dizzy":
-                points=[]
-                for step in range(41):
-                    angle=step*.28+t*4.5
-                    radius=step*.52
-                    points.extend((center+math.cos(angle)*radius,67+math.sin(angle)*radius))
-                screen.create_line(*points,fill=MINT,width=3)
-                continue
-            x=center+round(3*math.sin(t*(7.7 if mood=="typing" else .6)))
-            y=67
-            if mood=="typing":
-                y+=4
-            elif mood=="speaking":
-                y+=round(3*math.sin(t*10))
-            if t%3.9<.145:
-                screen.create_rectangle(x-21,y-2,x+21,y+2,fill=MINT,outline="")
-                continue
-            screen.create_oval(x-21,y-21,x+21,y+21,fill=MINT,outline="")
-            if mood in ("happy","speaking"):
-                screen.create_oval(x-14,y-14,x+14,y+14,fill=BG,outline="")
-                screen.create_rectangle(x-23,y,x+23,y+23,fill=BG,outline="")
-            elif mood=="focus":
-                screen.create_rectangle(x-23,y-23,x+23,y,fill=BG,outline="")
+        if mood!=self.eye_mood:
+            self.t0=now
+            self.eye_mood=mood
+        self.screen.itemconfigure(self.eye_image,image=self.eyes.at(mood,now-self.t0))
         self.timer=self.after(40,self.draw)
 
     def destroy(self):
