@@ -5,9 +5,9 @@ const examples = {
     "Press Ctrl + Alt + Space in a Windows app. Review the snapshot beside Pip and send your question. Each snapshot goes with one question.",
   ],
   memory: [
-    "Find the little desk lamp I saved.",
-    "You saved a clip about a folding lamp for your workbench, with a note about the brass hinge.",
-    "Share a link or screenshot to Pip from your phone, or paste it on the desktop. Add why you kept it so you can find the original later.",
+    "Find the magnetic mount I saved.",
+    "You saved the magnetic desk mount for your workbench. Your note says you liked the removable base.",
+    "Share a link or screenshot to Pip and add why you kept it. Search by those words later to reopen the original.",
   ],
   inbox: [
     "Any application updates?",
@@ -42,6 +42,6 @@ pet.addEventListener("click", () => {
   timeout = setTimeout(() => {
     pet.classList.remove("wave");
     picture.src = "assets/sprout-hero.webp";
-    caption.textContent = "Click Sprout to say hello.";
+    caption.textContent = "";
   }, 1800);
 });
