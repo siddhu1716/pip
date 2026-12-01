@@ -153,15 +153,17 @@ FIRST HARDWARE PASS
 The software collection, recall and desktop reactions work with your PC alone.
 For the physical prototype choose the M5Stack StickS3, exact SKU K150. It has
 the screen, microphone, speaker, motion sensor, rechargeable battery and Wi-Fi.
-Use a USB-C data cable you already own. Test voice at the desk first.
+Use a USB-C data cable you already own. Start with the USB face build in
+README.md. It mirrors the Windows pet and returns button and shake events.
+See README.md for the shopping list, setup commands and order of hardware tests.
 Mount a two-piece magnetic badge backing to a simple clip or shell for the shirt.
 Place the NFC sticker on a plastic front or separate desk dock. Test reading
 distance before fitting it near the magnetic backing. An on-metal NFC tag with a
 ferrite backing is preferable if the mounting surface itself is metal.
 The wearable folder contains the original upstream Xiaozhi v2.6.0 release
 for m5stack-stick-s3 and the project's license. It is stock Xiaozhi voice
-firmware. A custom PC audio bridge, Pip graphics, shake gesture and meeting
-recording on the board still need integration and a physical board test.
+firmware. In the separate Pip USB build, Stack-chan supplies the physical
+face renderer. The PC voice bridge and wearable meeting recording remain future work.
 The downloaded ZIP's SHA-256 is
 af72e94d955eb1faa36dad11f00cd6b4d5f75b4fd3e46826ef9fabaaedaeb047
 Upstream release: https://github.com/78/xiaozhi-esp32/releases/tag/v2.6.0
