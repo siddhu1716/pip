@@ -178,6 +178,21 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
+        from conversation import checkpoint_reply, chat_capture
+        answer = checkpoint_reply(words, self.app.j.get("project"), self.app.j.get("next"))
+        if answer:
+            notify(answer)
+            return True
+        capture = chat_capture(words)
+        if capture:
+            try:
+                ident = self.app.library.message(capture, self.app.j.get("project"))
+            except ValueError as error:
+                notify(str(error))
+                return True
+            self.app.saved.captured(ident, "")
+            notify("Saved that link in Pip.")
+            return True
         pref = PREF.match(words)
         if pref:
             value = pref.group(1).strip().rstrip(".")

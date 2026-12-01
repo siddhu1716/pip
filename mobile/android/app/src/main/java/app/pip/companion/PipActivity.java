@@ -15,7 +15,10 @@ public final class PipActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private EditText pairing, message;
     private TextView reply, attachment;
-    private LinearLayout layout;
+    private LinearLayout layout, home, capture;
+    private TextView overview;
+    private Button dockButton, waveButton;
+    private boolean docked;
     private Uri media;
     private String mime;
     private boolean busy;
@@ -30,9 +33,9 @@ public final class PipActivity extends Activity {
         EditText view = new EditText(this);
         view.setHint(hint); view.setMinHeight(dp(52)); layout.addView(view); return view;
     }
-    private void button(String title, View.OnClickListener action) {
+    private Button button(String title, View.OnClickListener action) {
         Button button = new Button(this);
-        button.setText(title); button.setAllCaps(false); button.setOnClickListener(action); layout.addView(button);
+        button.setText(title); button.setAllCaps(false); button.setOnClickListener(action); layout.addView(button); return button;
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -40,11 +43,38 @@ public final class PipActivity extends Activity {
         layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(22), dp(48), dp(22), dp(42)); layout.setBackgroundColor(0xfff0f3ff);
         scroll.addView(layout); setContentView(scroll);
-        label("Pip", 38); label("Your laptop companion", 18);
+        LinearLayout page=layout;
+        LinearLayout nav=new LinearLayout(this);
+        page.addView(nav);
+        for(String title:new String[]{"My Pip","Capture & chat"}){
+            Button tab=new Button(this);tab.setAllCaps(false);tab.setText(title);
+            tab.setOnClickListener(v->showHome(title.equals("My Pip")));
+            nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        home=new LinearLayout(this);home.setOrientation(LinearLayout.VERTICAL);page.addView(home);
+        capture=new LinearLayout(this);capture.setOrientation(LinearLayout.VERTICAL);page.addView(capture);
+        layout=home;
+        ImageView portrait=new ImageView(this);
+        portrait.setImageResource(getResources().getIdentifier("pip_sprout","drawable",getPackageName()));
+        portrait.setContentDescription("Sprout, your desktop Pip");
+        layout.addView(portrait,new LinearLayout.LayoutParams(-1,dp(96)));
+        label("My Pip", 32);
+        overview=label("Connect to your laptop on the same private Wi-Fi.", 18);
         pairing = field("Paste the save URL from Pip’s Phone tab");
         pairing.setSingleLine(); pairing.setInputType(0x81);
         pairing.setText(getPreferences(0).getString("link", ""));
-        button("Pair laptop", v -> { try { endpoint("capture"); getPreferences(0).edit().putString("link",pairing.getText().toString().trim()).apply(); reply.setText("Address saved. Keep the laptop and phone on the same private Wi-Fi."); } catch(Exception e){ reply.setText(e.getMessage()); }});
+        button("Connect / refresh status",v -> send("overview",""));
+        waveButton=button("Wave at me",v -> send("control","wave"));
+        dockButton=button("Dock desktop Pip",v -> send("control",docked?"undock":"dock"));
+        connected(false);
+        pairing.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){connected(false);overview.setText("Connect to verify this address.");}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        label("On your laptop, open Pip’s desk, choose iPhone, enable the Wi-Fi link and copy the save URL.",16);
+        layout=capture;
+        label("Capture & chat",32);
         message = field("A question, link, or reason to save this"); message.setMinLines(2);
         attachment=label("",16);
         button("Choose a photo or video",v -> { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/jpeg","video/mp4"}); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i,1); });
@@ -53,12 +83,35 @@ public final class PipActivity extends Activity {
         button("Find a save",v -> send("search"));
         button("Start desk focus",v -> send("focus:on"));
         button("Finish desk focus",v -> send("focus:off"));
+        layout=page;
         reply=label("",18); reply.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Intent in=getIntent();
-        if(Intent.ACTION_SEND.equals(in.getAction())){
+        boolean sharing=Intent.ACTION_SEND.equals(in.getAction());
+        showHome(!sharing);
+        if(!sharing && !pairing.getText().toString().isEmpty()) send("overview","");
+        if(sharing){
             CharSequence text=in.getCharSequenceExtra(Intent.EXTRA_TEXT); if(text!=null) message.setText(text);
             Uri shared=in.getParcelableExtra(Intent.EXTRA_STREAM); if(shared!=null) attach(shared,in.getType());
         }
+    }
+    private void showHome(boolean show) {
+        home.setVisibility(show?View.VISIBLE:View.GONE);
+        capture.setVisibility(show?View.GONE:View.VISIBLE);
+    }
+    private void connected(boolean value) {
+        waveButton.setEnabled(value); dockButton.setEnabled(value);
+    }
+    private String showOverview(String json, String address) throws Exception {
+        org.json.JSONObject info=new org.json.JSONObject(json);
+        if(!"Pip".equals(info.getString("companion"))) throw new IOException("This address is not Pip.");
+        if(!address.equals(pairing.getText().toString().trim())) return "Address changed. Connect again.";
+        getPreferences(0).edit().putString("link",address).apply();
+        docked=info.getBoolean("docked");
+        dockButton.setText(docked?"Float desktop Pip":"Dock desktop Pip");
+        String project=info.getString("project"), next=info.getString("next");
+        overview.setText("Connected · "+info.getString("mood")+"\n"+info.getInt("saved")+" saved items · Focus "+(info.getBoolean("focus")?"on":"off")+
+                (project.isEmpty()?"":"\nProject: "+project)+(next.isEmpty()?"":"\nNext: "+next));
+        connected(true); return "";
     }
     private void attach(Uri uri, String type) {
         if(!"content".equals(uri.getScheme())) {reply.setText("Choose a shared media file.");return;}
@@ -77,13 +130,14 @@ public final class PipActivity extends Activity {
         String[] parts=action.split(":");
         return new URI("http", null, host, target.getPort(), "/"+parts[0]+"/"+path.substring(9)+(parts.length==2?"/"+parts[1]:""), null, null).toURL();
     }
-    private void send(String action) {
+    private void send(String action) { send(action,message.getText().toString().trim()); }
+    private void send(String action, String text) {
         if(busy) return;
         final URL url; try { url=endpoint(action); } catch(Exception e){ reply.setText(e.getMessage());return; }
-        String text=message.getText().toString().trim();
+        String address=pairing.getText().toString().trim();
         Uri file=action.equals("capture") ? media:null;
         String type=file==null?"text/plain":mime;
-        if(file==null && text.isEmpty() && !action.startsWith("focus")) {reply.setText("Enter some text first.");return;}
+        if(file==null && text.isEmpty() && !action.startsWith("focus") && !action.equals("overview")) {reply.setText("Enter some text first.");return;}
         if(file!=null && !("image/png".equals(type)||"image/jpeg".equals(type)||"video/mp4".equals(type))){reply.setText("Choose a PNG, JPEG or MP4.");return;}
         busy=true; reply.setText("Contacting Pip…");
         worker.execute(() -> {
@@ -115,8 +169,17 @@ public final class PipActivity extends Activity {
                 int status=conn.getResponseCode();if(status<200 || status>=300)throw new IOException("Laptop returned HTTP "+status+". Check pairing and the local AI.");
                 StringBuilder result=new StringBuilder();
                 try(BufferedReader reader=new BufferedReader(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null){result.append(line).append("\n");}}
-                runOnUiThread(()->{reply.setText(result.length()>0?result.toString().trim():action.equals("capture")?"Saved on your laptop.":"Desk focus updated.");if(action.equals("capture")){media=null;attachment.setText("");message.setText("");}});
-            } catch(Exception e){runOnUiThread(()->reply.setText(e.getMessage()));}
+                runOnUiThread(()->{
+                    try {
+                        if(action.equals("overview")) reply.setText(showOverview(result.toString(),address));
+                        else {
+                            reply.setText(result.length()>0?result.toString().trim():action.equals("capture")?"Saved on your laptop.":"Desk focus requested.");
+                            if(action.equals("capture")){media=null;attachment.setText("");message.setText("");}
+                            if(action.equals("control") || action.startsWith("focus")) overview.postDelayed(()->{if(!isDestroyed() && address.equals(pairing.getText().toString().trim()))send("overview","");},350);
+                        }
+                    } catch(Exception ex){connected(false);overview.setText("Couldn’t read laptop status.");reply.setText(ex.getMessage());}
+                });
+            } catch(Exception e){runOnUiThread(()->{if(action.equals("overview")){connected(false);overview.setText("Laptop unavailable. Check pairing and Wi-Fi.");}reply.setText(e.getMessage());});}
             finally {if(conn!=null)conn.disconnect();runOnUiThread(()->busy=false);}
         });
     }

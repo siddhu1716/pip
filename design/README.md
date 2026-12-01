@@ -1,17 +1,10 @@
 # Pip's desktop character
 
-Desktop Pip is a small cobalt-blue cloud robot with a dark visor, cyan eyes and mitten hands. The cutout glances toward the pointer, types, waves and wobbles. A click reveals the write and voice controls beside it.
+Sprout is a lime-green seedling with a broad face, large dark eyes and two leaves. Its silhouette and eyes stay readable at the desktop pet’s small size. Click Sprout to write or speak, drag to move, and shake for spiral eyes.
 
-![Pip's nine full-body poses](../art/desk.png)
+![Sprout's full-body poses](../art/desk.png)
 
-The sprite rows show idle, happy and dizzy, followed by typing, focusing and listening, then thinking, speaking and surprised. Both the desktop cutout and the larger desk view use the same poses.
-
-<details>
-<summary>Image generation prompt for the current character</summary>
-
-Generate one transparent PNG sprite atlas used as the actual Windows desktop companion named Pip. Reference image: the user's screenshot shows the proportions, blue screen-faced companion and small pixel-toy material they like. Only generate the sprite sheet, leave out all screenshot UI. Design Pip as a playful little cobalt / cornflower-blue puff robot, dark navy rounded glass visor with two bright aqua digital eyes, head three soft asymmetric cloud lobes, small separate mitten hands, short boots, tiny torso. Charming chunky finely dithered pixelated toy shading, readable at 90px like a late 90s handheld game with modern polished blue light. Avoid antennae, goggles, big mechanical headphones, busy detail, lettering or logos. Exact invisible 3x3 evenly-spaced grid on a square canvas, equal-size FULL BODY sprites of the same character, three-quarter front view facing slightly LEFT, feet inline, transparent background beneath and between all sprites. Keep each whole character within center 77% of its square with generous clear space between cells. Row 1 #1 calm curious idle with two tiny cyan eyes, #2 delighted smile with waving mitten and smiling visor eyes, #3 wobbling spiral eyes arms out. Row 2 #1 typing both hands rapidly in front, #2 focused narrowed eyes, #3 listening with hand near head. Row 3 #1 thinking hand to face and eyes up, #2 speaking cheerful gesture, #3 surprised eyes wide leaning back. Same proportions, light, identity, palette and scale across all nine isolated full-body poses. No borders, no scene, no text, no floor, no shadow outside the character.
-
-</details>
+The desktop pet and desk view share nine expressions: idle, happy, dizzy, typing, focused, listening, thinking, speaking and surprised. The phone apps use the idle portrait. See [the three character studies and generation prompts](avatar-options/README.md).
 
 ## Earlier concepts
 

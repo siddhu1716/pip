@@ -77,31 +77,37 @@ def phone_bridge(host, port, secret, notify, capture=None, companion=None):
                 status=self.capture_item()
                 if status is None:
                     return
-            elif len(parts)==2 and parts[0] in {"ask","search","voice","state"} and companion:
-                if not turn.acquire(blocking=False):
+            elif len(parts)==2 and parts[0] in {"ask","search","voice","state","overview","control"} and companion:
+                inference = parts[0] in ('ask','voice')
+                if inference and not turn.acquire(blocking=False):
                     self.send_error(429)
                     return
                 try:
                     size=int(self.headers.get("Content-Length","0"))
                     limit=2097152 if parts[0]=="voice" else 8192
-                    if not (0<=size<=limit and (size or parts[0]=='state')):
+                    if not (0<=size<=limit and (size or parts[0] in ('state','overview'))):
                         self.send_error(413)
                         return
                     self.connection.settimeout(15)
                     body=self.rfile.read(size)
                     if len(body)!=size: raise ValueError("Incomplete request")
+                    if parts[0]=="control" and body not in (b"wave", b"dock", b"undock"):
+                        self.send_error(400)
+                        return
                     result=companion(parts[0],body)
                     binary=isinstance(result,bytes)
                     response=result if binary else result.encode("utf-8")
                     self.send_response(200)
-                    self.send_header("Content-Type","audio/wav" if binary else "text/plain; charset=utf-8")
+                    content_type = "application/json" if parts[0]=="overview" else "text/plain; charset=utf-8"
+                    self.send_header("Content-Type","audio/wav" if binary else content_type)
                     self.send_header("Content-Length",str(len(response)))
                     self.send_header("Cache-Control","no-store")
                     self.end_headers()
                     self.wfile.write(response)
                 except (ValueError,OSError,RuntimeError,sqlite3.Error):
                     self.send_error(503)
-                finally: turn.release()
+                finally:
+                    if inference: turn.release()
                 return
             else:
                 self.send_error(404)

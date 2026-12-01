@@ -2,6 +2,8 @@
 
 Open the Windows pet’s full desk, choose **iPhone → Enable Wi-Fi link → Copy save URL**, then paste that private address in the companion on the same private Wi-Fi. Pairing URLs contain a bearer token. Keep the receiver on a trusted network. The model and the library live on your laptop. Ask uses the local model even when the desktop composer uses another provider.
 
+Open **My Pip** and connect to verify the address. This screen shows Pip’s mood, saved items count, project, next step, focus, and dock state. Wave at Pip or switch between floating and top-edge modes. **Capture & chat** lets you save, search, ask questions, and control focus.
+
 ## Android
 
 Run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Android SDK installed. The script prints the signed debug APK path. Sideload on Android 8 or newer. **Share → Pip** accepts text, URLs, PNG/JPEG images and MP4 files. Add a reason and tap **Save to Pip**. The app also asks questions, finds existing saves and starts or finishes focus on the laptop.

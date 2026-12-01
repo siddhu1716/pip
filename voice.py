@@ -20,15 +20,20 @@ def powershell(script, text="", extra_env=None, timeout=180):
 
 
 def speak(text):
-    powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
-               "try {$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}", text[:6000], timeout=600)
+    import winsound
+    with tempfile.TemporaryDirectory() as directory:
+        audio=spoken_wave(text[:6000], directory)
+        winsound.PlaySound(audio, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
 
 
 def spoken_wave(text, directory):
+    from pip_speech import render
     path=Path(directory)/"reply.wav"
-    powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
-               "try {$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
-               text[:1800], {"PIP_REPLY_WAV":str(path)},timeout=90)
+    if not render(text,path):
+        powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
+                   "try {$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female); $s.Rate=-1;"
+                   "$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
+                   text, {"PIP_REPLY_WAV":str(path)}, timeout=180)
     return path.read_bytes()
 
 

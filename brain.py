@@ -21,7 +21,7 @@ def encode_image(image):
     )
 
 
-def stream_reply(prompt, mode="local", image=None, on_text=None):
+def stream_reply(prompt, mode="local", image=None, on_text=None, *, max_tokens=384):
     headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
     if mode == "openai":
         key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -42,7 +42,7 @@ def stream_reply(prompt, mode="local", image=None, on_text=None):
         "model": model,
         "messages": [{"role": "user", "content": content}],
         "stream": True,
-        "max_tokens": 384,
+        "max_tokens": max_tokens,
     }
     if mode == "local":
         payload["chat_template_kwargs"] = {"enable_thinking": False}

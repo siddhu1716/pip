@@ -5,7 +5,7 @@ START ON THE DESK
 Double-click Start Pip.cmd. It uses the Python and Tk installed on this PC.
 If you downloaded the ZIP, extract the whole folder first. From a terminal
 you can also use: python buddy.py
-Pip opens as a small blue desktop character. Click Pip, then choose the pencil
+Pip opens as Sprout, a small green character with big eyes. Click Pip, then choose the pencil
 to type or the waveform to record a voice question. Enter sends a typed question.
 Stop & ask sends a voice question. Replies appear beside Pip. In the composer,
 the + menu saves a copied link or screenshot. Esc hides the controls and keeps
@@ -93,7 +93,7 @@ ASK AND HEAR A REPLY
    it, use the matching saves, and speak the model's answer through Windows.
    Dictate records your microphone on demand. Stop dictating, review the text and ask.
    Dictation audio and meeting audio are saved in the local recordings folder.
-   Speak reply reads the last answer using your Windows voice. Enable Speak new
+   Speak reply reads the last answer in Pip’s offline US-English voice. Enable Speak new
    replies aloud to hear answers automatically. The PC speaker or headset is used.
 3. For your actual ChatGPT Work chat or dot, connect this PC through that product
    and permit local file access. In Pip, type the request and click Ask my dot.
@@ -145,7 +145,7 @@ ferrite backing is preferable if the mounting surface itself is metal.
 The wearable folder contains the original upstream Xiaozhi v2.6.0 release
 for m5stack-stick-s3 and the project's license. It is stock Xiaozhi voice
 firmware. In the separate Pip USB build, Stack-chan supplies the physical
-face renderer. The PC voice bridge and wearable meeting recording remain future work.
+face renderer. CoreS3 voice and camera firmware uses the laptop’s Wi-Fi receiver (see COMPANION.md).
 The downloaded ZIP's SHA-256 is
 af72e94d955eb1faa36dad11f00cd6b4d5f75b4fd3e46826ef9fabaaedaeb047
 Upstream release: https://github.com/78/xiaozhi-esp32/releases/tag/v2.6.0

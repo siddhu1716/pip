@@ -91,6 +91,47 @@ class CompanionTest(unittest.TestCase):
             self.assertIn("example.org/hinge", model.call_args.args[0])
         self.assertEqual(app.events.get_nowait()[0], "remote_turn")
 
+    def test_paired_controls_and_journal_answers(self):
+        app = SimpleNamespace(j=self.journal, library=self.library, events=Queue())
+        inbox = PhoneInbox(app)
+        self.journal.checkpoint("Prototype", "Print the eye cover.")
+        server = phone_bridge("127.0.0.1", 0, "key", lambda _: None, inbox.capture, inbox.respond)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        client = build_opener(ProxyHandler({}))
+
+        def post(path, body=b""):
+            request = Request(f"http://127.0.0.1:{server.server_port}/{path}", data=body)
+            with client.open(request, timeout=3) as response:
+                return response.read().decode()
+
+        with patch("brain.stream_reply", side_effect=AssertionError):
+            self.assertEqual(post("ask/key", b"What's my next step?"), "Print the eye cover.")
+            post("ask/key", b"save this link https://example.org/eyes green enamel")
+        self.assertEqual(self.library.search("enamel")[0]["project"], "Prototype")
+        self.assertEqual(json.loads(post("overview/key"))["saved"], 1)
+        with self.assertRaises(HTTPError) as bad:
+            post("control/key", b"unknown")
+        self.assertEqual(bad.exception.code, 400)
+        with self.assertRaises(HTTPError):
+            post("control/wrong", b"dock")
+        self.assertIn("Dock", post("control/key", b"dock"))
+        events = list(app.events.queue)
+        self.assertEqual([event for event in events if event[0] == "pet_control"],
+                         [("pet_control", "", "dock")])
+
+    def test_general_questions_do_not_trigger_checkpoint_or_save(self):
+        from conversation import checkpoint_reply, chat_capture, companion_prompt
+        question = "Why is my next step risky?"
+        self.assertIsNone(checkpoint_reply(question, "Prototype", "Build it."))
+        self.assertIsNone(chat_capture("What does https://example.org/ mean?"))
+        self.journal.add("Reply", "x" * 2500)
+        self.journal.add("App", "Private title")
+        prompt = companion_prompt(self.library, question)
+        self.assertNotIn("Private title", prompt)
+        self.assertNotIn("x" * 261, prompt)
+        self.assertTrue(prompt.endswith(question))
+
     def test_media_preview_is_indexed_and_original_is_preserved(self):
         from media_context import analyze
 

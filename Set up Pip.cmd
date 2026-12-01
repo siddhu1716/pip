@@ -12,6 +12,8 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -r requirements-desktop.txt
 if errorlevel 1 goto failed
+".venv\Scripts\python.exe" pip_speech.py
+if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" scripts\setup_local.py --start
 if errorlevel 1 goto failed
 call "Start Pip.cmd"

@@ -174,7 +174,7 @@ def analyze(library, item):
             if kind == "Video"
             else "Describe the visible picture in one brief factual sentence for later search."
         )
-        text = stream_reply(instruction, image=image)
+        text = stream_reply(instruction, image=image, max_tokens=112)
     else:
         return item["source"]
     with library.connection() as db:

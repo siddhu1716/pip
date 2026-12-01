@@ -121,6 +121,19 @@ class PhoneInbox:
         from pathlib import Path
         from tempfile import TemporaryDirectory
         import wave
+        if action=="overview":
+            import json
+            with self.app.library.connection() as db:
+                settings=dict(db.execute("SELECT key,value FROM settings WHERE key IN ('project','next','focus_since','edge_dock')"))
+                count=db.execute("SELECT count(*) FROM saves").fetchone()[0]
+            return json.dumps({"companion":"Pip","project":settings.get("project",""),
+                               "next":settings.get("next",""),"saved":count,"focus":bool(settings.get("focus_since")),
+                               "docked":settings.get("edge_dock")=="on","mood":getattr(self.app,"device_expression","idle")})
+        if action=="control":
+            command=body.decode("utf-8")
+            if command not in ("wave","dock","undock"):raise ValueError("Unknown desktop control.")
+            self.app.events.put(("pet_control","",command))
+            return {"wave":"Wave requested.","dock":"Dock requested.","undock":"Undock requested."}[command]
         if action=="state":
             with self.app.library.connection() as db:
                 row=db.execute("SELECT value FROM settings WHERE key='focus_since'").fetchone()
@@ -142,11 +155,17 @@ class PhoneInbox:
         lib=self.app.library
         if action=="search":
             return "\n\n".join(lib.describe(item,400) for item in lib.search(words,limit=4)) or "No matching saves."
+        from conversation import checkpoint_reply, companion_prompt, chat_capture
         with lib.connection() as db:
             context=dict(db.execute("SELECT key,value FROM settings WHERE key IN ('project','next')"))
-            prefs=[r[0] for r in db.execute("SELECT body FROM events WHERE kind='Preference' ORDER BY seq DESC LIMIT 12")]
-        answer=stream_reply("Answer briefly as Pip. Use these notes as reference material.\n"+
-                           str(context)+"\nPreferences: "+"; ".join(prefs)+"\nSaves: "+lib.related(words)+"\nQuestion: "+words)
+        project = context.get("project", "")
+        capture = chat_capture(words)
+        if capture:
+            ident = lib.message(capture, project)
+            self.app.events.put(("phone_save", "", ident))
+            answer = "Saved that link in Pip."
+        else:
+            answer = checkpoint_reply(words, project, context.get("next", "")) or stream_reply(companion_prompt(lib, words))
         self.app.events.put(("remote_turn",words,answer))
         return answer
 
