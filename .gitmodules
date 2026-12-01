@@ -1,0 +1,9 @@
+[submodule "upstream/m5stack-avatar"]
+	path = upstream/m5stack-avatar
+	url = https://github.com/stack-chan/m5stack-avatar.git
+[submodule "upstream/xiaozhi-esp32"]
+	path = upstream/xiaozhi-esp32
+	url = https://github.com/78/xiaozhi-esp32.git
+[submodule "wearable/board-check"]
+	path = wearable/board-check
+	url = https://github.com/mongonta0716/M5StickS3_Demo.git
