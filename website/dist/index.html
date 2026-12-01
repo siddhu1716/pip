@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f7f8fe" />
+    <meta name="theme-color" content="#f8faf3" />
     <meta
       name="description"
       content="Meet Pip, a little Windows desktop pet that remembers your saves, explains a window, and brings your day back into focus."
@@ -19,80 +19,97 @@
       <a class="wordmark" href="#top" aria-label="Pip home"
         ><span class="eyes" aria-hidden="true">••</span>pip</a
       >
-      <nav aria-label="Main navigation">
-        <a href="#inside">Try Pip</a><a href="#devices">Devices</a>
-        <a
-          class="nav-download"
-          href="https://github.com/siddhu1716/pip/releases/latest"
-          >Downloads</a
-        >
+      <nav aria-label="Site">
+        <a href="#inside">How it works</a><a href="#devices">Devices</a
+        ><a class="git" href="https://github.com/siddhu1716/pip">GitHub</a>
       </nav>
     </header>
     <main id="main">
-      <section class="hero wrap" aria-labelledby="headline">
+      <section class="hero wrap">
         <div class="intro">
-          <h1 id="headline">
-            A little friend<br />with a good<br /><em>memory.</em>
-          </h1>
+          <h1>A little friend<br />for your <em>desktop.</em></h1>
           <p>
-            Send Pip a screenshot, a link, or a half-finished idea. When you
-            need it again, just ask.
+            Meet Pip. Save a screenshot, ask about the window in front of you,
+            or pick up where you left off. Sprout keeps you company along the
+            way.
           </p>
           <div class="actions">
             <a
               class="button"
               href="https://github.com/siddhu1716/pip/releases/latest/download/Pip-Windows.zip"
               >Get Pip for Windows</a
-            >
-            <a class="under" href="#inside">Try the demo</a>
+            ><a class="under" href="#inside">Try the demo</a>
           </div>
         </div>
-        <figure class="hero-art">
-          <img
-            src="assets/pip-desktop-hero.webp"
-            width="1536"
-            height="1024"
-            fetchpriority="high"
-            alt="Blue Pip waving beside a selected drawing of an exploded magnetic mount."
-          />
+        <figure class="stage">
+          <div class="stagebar">
+            <span>Sprout</span><span>Desktop pet</span>
+          </div>
+          <div class="pet-area">
+            <div class="ground"></div>
+            <button
+              class="pet"
+              type="button"
+              aria-label="Wave at Sprout"
+              title="Wave at Sprout"
+            >
+              <img
+                id="character"
+                fetchpriority="high"
+                width="350"
+                height="350"
+                src="assets/sprout-hero.webp"
+                alt="Sprout, a green seedling with two large eyes and tiny feet"
+              />
+            </button>
+          </div>
+          <figcaption id="stage-caption" aria-live="polite">
+            Click Sprout to say hello.
+          </figcaption>
         </figure>
       </section>
-      <section class="inside wrap" id="inside" aria-labelledby="demo">
-        <div class="section-title">
-          <h2 id="demo">Give Pip a try.</h2>
-          <p>Pick a sample conversation to see how Pip helps.</p>
-        </div>
-        <div class="sandbox">
-          <div class="choices" role="group" aria-label="Sample conversations">
-            <button type="button" data-example="memory" aria-pressed="true">
-              Remember a save
-            </button>
-            <button type="button" data-example="window" aria-pressed="false">
-              Explain my window
-            </button>
-            <button type="button" data-example="inbox" aria-pressed="false">
-              Read my briefing
-            </button>
-            <button type="button" data-example="focus" aria-pressed="false">
-              Resume my project
-            </button>
+      <section class="inside" id="inside">
+        <div class="wrap">
+          <div class="section-title">
+            <h2 id="demo">What can Pip do?</h2>
+            <p>
+              Try a few moments from a day with Pip. The demo uses sample
+              conversations.
+            </p>
           </div>
-          <div class="chat">
-            <div class="dialog" aria-live="polite" aria-atomic="true">
-              <p class="question">
-                <span class="sr-only">You: </span
-                ><span id="question">Find the magnetic mount I saved.</span>
-              </p>
-              <div class="speaker">
-                <span class="eyes small-eyes" aria-hidden="true">••</span> Pip
+          <div class="sandbox">
+            <div class="choices" role="group" aria-label="Demo scenario">
+              <button data-example="window" aria-pressed="true">
+                Explain my window</button
+              ><button data-example="memory" aria-pressed="false">
+                Remember a save</button
+              ><button data-example="inbox" aria-pressed="false">
+                Read my briefing</button
+              ><button data-example="focus" aria-pressed="false">
+                Resume my project
+              </button>
+            </div>
+            <div class="demo" aria-live="polite">
+              <div class="dialog">
+                <div class="who">You</div>
+                <p id="question">Why is this calendar event grey?</p>
+                <div class="who pip-label">
+                  <img
+                    src="assets/sprout-icon.png"
+                    width="25"
+                    height="25"
+                    alt=""
+                  />Pip
+                </div>
+                <p id="answer">
+                  The event is marked tentative. Open the invitation to accept
+                  it.
+                </p>
               </div>
-              <p id="answer">
-                You saved the magnetic desk mount for your workbench. Your note
-                says you liked the removable base.
-              </p>
-              <p class="how" id="how">
-                Share a link or screenshot to Pip and add why you kept it.
-                Search by those words later to reopen the original.
+              <p id="how" class="how">
+                Press Ctrl + Alt + Space in a Windows app. Review the snapshot
+                beside Pip and send your question. Each snapshot goes with one
+                question.
               </p>
             </div>
           </div>
@@ -100,7 +117,7 @@
       </section>
       <section id="devices" class="wrap platforms">
         <div class="section-title">
-          <h2>One memory, across your day.</h2>
+          <h2>Pip, here and there.</h2>
           <p>
             The laptop runs the AI and holds your memory. Your phone and
             optional device connect to it.
@@ -108,22 +125,13 @@
         </div>
         <div class="cards">
           <article>
-            <button
-              type="button"
-              class="pet"
-              aria-label="Wave at Sprout"
-              title="Wave at Sprout"
-            >
-              <img
-                id="character"
-                width="76"
-                height="76"
-                loading="lazy"
-                src="assets/sprout-hero.webp"
-                alt=""
-              />
-            </button>
-            <span id="stage-caption" class="sr-only" role="status"></span>
+            <img
+              width="66"
+              height="66"
+              loading="lazy"
+              src="assets/sprout-wave.webp"
+              alt=""
+            />
             <h3>At your desk</h3>
             <p>
               A floating Windows pet with voice, visual questions, a top-edge
@@ -138,8 +146,8 @@
           </article>
           <article>
             <img
-              width="76"
-              height="76"
+              width="66"
+              height="66"
               loading="lazy"
               src="assets/sprout-think.webp"
               alt=""
@@ -158,8 +166,8 @@
           </article>
           <article>
             <img
-              width="76"
-              height="76"
+              width="66"
+              height="66"
               loading="lazy"
               src="assets/sprout-focus.webp"
               alt=""
