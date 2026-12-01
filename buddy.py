@@ -73,6 +73,8 @@ class App:
         self.mic_mode = ""
         self.busy = set()
         self.reply = ""
+        self.pocket_draft = tk.StringVar(root)
+        self.pocket_message = tk.StringVar(root)
         self.last_app = ""
         self.next_sample = 0
         self.closed = False
@@ -127,8 +129,9 @@ class App:
         self.root.clipboard_clear()
         self.root.clipboard_append(text)
 
-    def task(self, name, work, done):
+    def task(self, name, work, done, on_error=None):
         if name in self.busy:
+            if on_error: on_error(name+" is already running.")
             return self.tell(name+" is already running.")
         self.busy.add(name)
         self.tell(name+"…")
@@ -136,7 +139,7 @@ class App:
             try:
                 result = work()
             except Exception as err:
-                self.events.put(("error", name, str(err)))
+                self.events.put(("error", name, (str(err),on_error)))
             else:
                 self.events.put(("done", name, (done,result)))
         threading.Thread(target=worker,daemon=True).start()
@@ -308,33 +311,38 @@ class App:
     def ask_aloud(self):
         self.record_question(aloud=True)
 
-    def record_question(self, aloud):
+    def record_question(self, aloud, notify=None):
+        def notice(text):
+            self.tell(text)
+            if notify: notify(str(text))
         mode="ask" if aloud else "dictate"
         control=self.aloud_button if aloud else self.dict_button
         if self.rec.path and self.mic_mode!=mode:
-            return self.tell("Finish the current microphone recording first.")
+            return notice("Finish the current microphone recording first.")
         if self.busy & {"Thinking","Transcribing question","Speaking"}:
-            return self.tell("Let Pip finish the current turn first.")
+            return notice("Let Pip finish the current turn first.")
         try:
             if self.rec.path:
                 path=self.rec.stop();self.mic_mode="";self.record_flag.config(text="")
                 control.config(text="Ask aloud" if aloud else "Dictate")
                 def got(text):
                     if aloud:
-                        self.ask_model(text,aloud=True)
+                        self.ask_model(text,aloud=True,notify=notify)
                         return
                     if self.question.get().strip(): self.question.insert("end"," ")
                     self.question.insert("end",text)
                     self.redraw()
                     self.tell("Review your words, then choose Ask via Codex or Ask my dot.")
-                self.task("Transcribing question",lambda:transcribe(path),got)
+                if notify: notify("Transcribing…")
+                self.task("Transcribing question",lambda:transcribe(path),got,notify)
             else:
                 self.rec.start(self.j.home/"recordings");self.mic_mode=mode
                 stop="Stop & ask" if aloud else "Stop dictating"
                 control.config(text=stop);self.record_flag.config(text="●  MIC ON")
                 self.tell("Speak into your Windows microphone, then press "+stop+".")
+                if notify: notify("Listening…")
             self.redraw()
-        except Exception as e:self.tell(e)
+        except Exception as e:notice(e)
 
     def prompt(self,text=None):
         text=(self.question.get() if text is None else text).strip()
@@ -348,34 +356,49 @@ class App:
                 (self.library.related(text) or "No matching saves.")+"\nQuestion: "+text)
 
     def ask(self):
-        words=self.question.get().strip()
+        if self.submit_question(self.question.get().strip()):
+            self.question.delete(0,"end")
+
+    def submit_question(self,words,compact=False):
+        notify = self.pocket_message.set if compact else None
+        if not words:
+            if not compact: self.tell("Type a question first.")
+            return False
         if words.startswith("/find "):
             query=words[6:].strip()
-            self.question.delete(0,"end")
+            if compact:
+                matches=self.library.search(query,limit=4)
+                notify("\n\n".join(self.library.describe(item,text_limit=180) for item in matches)
+                       or "No matching saves.")
+                return True
             self.book.select(self.saves)
             self.saved.query.delete(0,"end");self.saved.query.insert(0,query)
             self.saved.refresh()
             self.tell(f"{len(self.saved.found)} matching save(s). Double-click one to open it.")
-            return
+            return True
         if words in ("/focus","/finish","/resume") or words.startswith("/remember "):
-            self.question.delete(0,"end")
             if words in ("/focus","/finish"):
                 self.set_focus(words=="/focus","chat command")
                 self.answer("Desk focus is "+("on." if self.active else "off."))
             elif words=="/resume":self.answer(self.j.get("next") or "Save a project and a next step on the Desk tab.")
             else:
                 self.j.add("Note",words[len("/remember "):]);self.answer("Saved in your journal.")
-            return
-        if self.ask_model(words):
-            self.question.delete(0,"end")
+            if notify: notify(self.reply)
+            return True
+        return self.ask_model(words,notify=notify)
 
-    def ask_model(self,words,aloud=False):
+    def ask_model(self,words,aloud=False,notify=None):
         if "Thinking" in self.busy or (not aloud and (self.mic_mode=="ask" or "Transcribing question" in self.busy)):
+            if notify: notify("Finish the current question first.")
             return self.tell("Finish the current question first.")
         try: p=self.prompt(words)
         except ValueError as e:return self.tell(e)
         self.j.add("Question",words);self.refresh_rows()
-        self.task("Thinking",lambda:ask_codex(p),lambda reply:self.answer(reply,aloud))
+        if notify: notify("Thinking…")
+        def received(reply):
+            self.answer(reply,aloud)
+            if notify: notify(reply)
+        self.task("Thinking",lambda:ask_codex(p),received,notify)
         return True
 
     def answer(self,text,aloud=False):
@@ -622,7 +645,10 @@ class App:
                 elif kind=="saves_inbox":self.saved.finish_scan(name,value)
                 else:
                     self.busy.discard(name)
-                    if kind=="error":self.tell(value)
+                    if kind=="error":
+                        error,notify=value
+                        self.tell(error)
+                        if notify: notify(error)
                     else:
                         fn,result=value;fn(result)
             self.saved.poll()

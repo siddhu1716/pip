@@ -87,7 +87,7 @@ class Buddy(tk.Canvas):
             self.poses[name] = frame
         reverse = tk.PhotoImage(master=self,width=size,height=size)
         self.tk.call(reverse,"copy",self.poses["idle"],"-subsample",-1,1)
-        self.poses["look_left"] = reverse
+        self.poses["look_right"] = reverse
         self.sprite = self.create_image(0,0,anchor="center",image=self.poses["idle"])
 
     def paint(self):
@@ -107,8 +107,8 @@ class Buddy(tk.Canvas):
         elif mood == "idle" and self.cutout:
             dx += self.look[0] * .9
             dy += self.look[1] * .5
-            if self.look[0] < 0:
-                mood = "look_left"
+            if self.look[0] > 0:
+                mood = "look_right"
         if not self.cutout:
             # A fixed landing spot makes Pip's bounce legible on the Desk tab.
             self.coords(self.shadow,w/2-49,h/2+89,w/2+49,h/2+98)

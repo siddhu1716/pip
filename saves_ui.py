@@ -101,19 +101,24 @@ class SavesPanel:
                 self.tree.see(ident)
                 self.details()
 
-    def paste(self):
-        note, project = self.note.get(), self.app.j.get("project")
+    def paste(self, notify=None):
+        note, project = ("" if notify else self.note.get()), self.app.j.get("project")
+        def saved(ident):
+            self.captured(ident,note)
+            if notify: notify("Saved to Pip.")
         try:
             text = self.frame.clipboard_get()
             split_link(text)
         except (ValueError,tk.TclError):
+            if notify: notify("Saving screenshot…")
             self.app.task("Saving screenshot", lambda: self.library.clipboard_image(note,project),
-                          lambda ident:self.captured(ident,note))
+                          saved,notify)
             return
         try:
-            self.captured(self.library.link(text,note,project),note)
+            saved(self.library.link(text,note,project))
         except (ValueError,OSError) as exc:
             self.app.tell(exc)
+            if notify: notify(str(exc))
 
     def add_files(self):
         paths = filedialog.askopenfilenames(parent=self.app.root,title="Send to Pip",filetypes=[

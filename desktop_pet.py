@@ -7,6 +7,7 @@ import time
 import tkinter as tk
 
 from face import Buddy, MASK
+from pocket_chat import PocketChat
 
 user = ct.WinDLL("user32", use_last_error=True)
 controls = ct.WinDLL("comctl32", use_last_error=True)
@@ -104,7 +105,8 @@ class DesktopPet(tk.Toplevel):
         self.overrideredirect(True)
         self.configure(bg=MASK)
         self.attributes("-transparentcolor", MASK, "-topmost", True)
-        self.size = 145
+        self.size = 122
+        self.panel = None
         self.geometry(f"{self.size}x{self.size}")
         self.face = Buddy(self, app.expression, cutout=True)
         self.face.pack(fill="both", expand=True)
@@ -135,7 +137,7 @@ class DesktopPet(tk.Toplevel):
         try:
             x, y = map(int, app.j.get("pet_position").split(","))
         except ValueError:
-            x, y = area.right - self.size - 28, area.bottom - self.size - 22
+            x, y = area.right - self.size - 28, area.bottom - self.size - 52
         self.move(x, y)
         self.timer = self.after(32, self.observe_pointer)
 
@@ -159,6 +161,20 @@ class DesktopPet(tk.Toplevel):
         self.x = max(area.left, min(x, area.right - self.size))
         self.y = max(area.top, min(y, area.bottom - self.size))
         position_window(self.hwnd, -1, self.x, self.y, 0, 0, 0x0011)  # NOSIZE | NOACTIVATE
+        if self.panel:
+            self.panel.reposition()
+
+    def work_bounds(self):
+        return work_area(self.x+self.size//2, self.y+self.size//2)
+
+    def quick_chat(self, write=False):
+        if self.panel is None:
+            self.panel=PocketChat(self)
+        if self.panel.visible and not write:
+            self.panel.dismiss()
+        else:
+            self.panel.show()
+            if write: self.panel.write()
 
     def press(self, event):
         self.start_xy = (event.x_root, event.y_root)
@@ -191,6 +207,7 @@ class DesktopPet(tk.Toplevel):
             self.app.j.set("pet_position", f"{self.x},{self.y}")
         else:
             self.face.react("happy")
+            self.quick_chat()
         self.start_xy = None
 
     def observe_pointer(self):
@@ -235,7 +252,7 @@ class DesktopPet(tk.Toplevel):
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
         menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
-        menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.chat)))
+        menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)))
         menu.add_command(label="Meetings…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.meet)))
         menu.add_command(label="React to copied text", command=self.react_to_clip)
         menu.add_command(label="Finish desk focus" if self.app.active else "Start desk focus",
@@ -251,6 +268,9 @@ class DesktopPet(tk.Toplevel):
             menu.grab_release()
 
     def destroy(self):
+        if self.panel:
+            self.panel.destroy()
+            self.panel=None
         if getattr(self, "timer", None):
             self.after_cancel(self.timer)
         if self.pulse:

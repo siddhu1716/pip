@@ -5,7 +5,11 @@ START ON THE DESK
 Double-click Start Pip.cmd. It uses the Python and Tk installed on this PC.
 If you downloaded the ZIP, extract the whole folder first. From a terminal
 you can also use: python buddy.py
-Pip opens as just the floating character. Click for a smile. Drag to move it,
+Pip opens as a small blue desktop character. Click Pip, then choose the pencil
+to type or the waveform to record a voice question. Enter sends a typed question.
+Stop & ask sends a voice question. Replies appear beside Pip. In the composer,
+the + menu saves a copied link or screenshot. Esc hides the controls and keeps
+your typed draft, or cancels a recording. Drag the character to move it,
 or drag left-right-left to make it dizzy. Pip glances toward the pointer and taps
 along with your typing. Keyboard activity changes the animation without reading
 the keys or recording words. To react to specific wording, copy the text and

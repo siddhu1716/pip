@@ -93,6 +93,11 @@ class Recorder:
         self.path = None
         return path
 
+    def cancel(self):
+        if self.path:
+            self.command("close " + self.alias)
+            self.path = None
+
 
 def ask_codex(prompt):
     exe = shutil.which("codex.exe")
