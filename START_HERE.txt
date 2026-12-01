@@ -1,0 +1,182 @@
+Pip • Personal desk buddy
+Windows 10/11 · iPhone · software-first edition
+
+START ON THE DESK
+Double-click Start Pip.cmd. It uses the Python and Tk installed on this PC.
+If you downloaded the ZIP, extract the whole folder first. From a terminal
+you can also use: python buddy.py
+Pip opens as just the floating character. Click for a smile. Drag to move it,
+or drag left-right-left to make it dizzy. Pip glances toward the pointer and taps
+along with your typing. Keyboard activity changes the animation without reading
+the keys or recording words. To react to specific wording, copy the text and
+right-click Pip > React to copied text. You can turn activity reactions off here.
+Right-click Pip > Open desk for checkpoints and focus, Talk for voice, and Save
+to Pip for your collection. Close the desk to return to the pet. To exit the app,
+right-click the pet > Quit Pip.
+
+SEND THINGS TO PIP
+1. Copy a reel link or use Win+Shift+S to capture a screenshot.
+2. Right-click Pip > Save to Pip. Optionally type why you saved it, such as
+   "magnetic clip for Pip's collar". Choose Paste link or screenshot.
+3. Or use Add files to select several screenshots or videos. Pip copies media
+   to its own local folder and reads screenshot text using Windows OCR when
+   the image codec and an OCR language are available.
+4. To import your existing Instagram saves, request Saved items in JSON from
+   Instagram's Accounts Center > Your information and permissions > Export your
+   information. Extract the download. Use Add files and pick saved_posts.json.
+   The importer recognizes the saved_saved_media list, the original link, author
+   and save time when present. Reimporting the same links keeps one copy. The
+   export supplies bookmarks. Pip can search a reason, author or shared caption.
+   Video transcription, visual recognition and private archive crawling are
+   outside this version. The original reel opens with your usual Instagram access.
+5. Search in Saves, or type /find magnetic clip in Talk and press Enter. A search
+   works offline. Double-click a match to open it. For a model reply, ask your
+   question normally in Talk. Pip supplies up to three keyword-matched saves.
+   On Desk, Pip shows one matching save beside your current checkpoint when it
+   finds an overlap. Choose View saved item to bring the idea back into your work.
+   Choose Revisit a save to rotate through your current project's least
+   recently revisited items, or through your other saves when no project matches.
+   A shared URL can disappear. Sending a file preserves a local copy.
+
+FROM IPHONE
+On iPhone, make a private folder named Pip Inbox in iCloud Drive. On Windows,
+enable iCloud Drive in iCloud for Windows using the same Apple Account. In File
+Explorer right-click just that folder and choose Always keep on this device.
+In Pip's Saves tab choose Set iPhone inbox and select the same folder.
+
+Screenshots and video files: from Photos use Share > Save to Files > Pip Inbox.
+For reel links, create this one-time iPhone Shortcut named Send to Pip:
+  1. Turn on Show in Share Sheet in the shortcut details. Accept URLs and Text.
+  2. Add Get URLs from Input (Shortcut Input), then Get Item from List (First
+     Item). Set Variable to Reel URL. Share one post per run.
+  3. Add Ask for Input (Text), prompt "Why keep this?" You can leave it blank.
+     Add Text with the Reel URL variable on line one and Provided Input on line two.
+     Set Variable to Pip Note.
+  4. Add Current Date and Format Date. Choose Custom with yyyyMMdd-HHmmss-SSS.
+     Use Set Name on Pip Note, with the Formatted Date variable plus the literal
+     .txt as its name. Verify Set Name's input is Pip Note.
+  5. Add Save File using the renamed text, turn off Ask Where to Save, and
+     choose iCloud Drive/Pip Inbox as the destination.
+Then use Share > Send to Pip on a reel. If Instagram only offers Copy link,
+open the copied link in Safari and use Safari's Share menu. Each .txt holds a
+single URL and its optional reason. Pip checks the folder approximately every
+20 seconds while running, including after PC wake or restart. It leaves originals
+alone. To test the route first, save a screenshot and search for a word inside it.
+Apple share-sheet setup: https://support.apple.com/guide/shortcuts/apd163eb9f95/ios
+Files on Windows: https://support.apple.com/guide/icloud-windows/icw8531ad6b7/icloud
+
+WHAT PIP REMEMBERS
+The SQLite journal and latest Markdown snapshot live in %LOCALAPPDATA%\DeskBuddyPersonal.
+Connections can record foreground app changes every five seconds while Pip is running.
+Window titles are a separate switch. Idle time over 90 seconds is skipped. Choose
+Capture Git context for a local snapshot of repository, branch and changed-path count.
+Journal search searches the full local history and displays up to 200 matching entries.
+The Markdown handoff includes the current checkpoint and the 40 most recent entries.
+Use Open data folder to find recordings, the database and your handoffs.
+
+ASK AND HEAR A REPLY
+1. Talk > Ask via Codex uses the installed Codex CLI with its own ChatGPT sign-in.
+   For a new machine, install the CLI and run codex login. Questions include the saved
+   checkpoint, recent dialogue and excerpts of matching saves. Each model call uses an isolated, read-only run.
+   Account limits apply. Local actions work without a model.
+2. Dictate records your microphone on demand. Stop dictating, review the text and ask.
+   Dictation audio and meeting audio are saved in the local recordings folder.
+   Speak reply reads the last answer using your Windows voice. Enable Speak new
+   replies aloud to hear answers automatically. The PC speaker or headset is used.
+3. For your actual ChatGPT Work chat or dot, connect this PC through that product
+   and permit local file access. In Pip, type the request and click Ask my dot.
+   Paste the copied prompt into that connected chat. It specifies the request,
+   context and reply file. Pip picks up the written reply and can read it aloud.
+   One handoff can be outstanding at a time. The pending handoff survives a restart.
+   For a new request instead, click Reset pending dot handoff under Connections.
+   Keep the PC online and the signed-in ChatGPT desktop app running for this path.
+   https://learn.chatgpt.com/docs/dots/computers-and-apps
+   https://learn.chatgpt.com/docs/enterprise/cloud-local-access
+
+MEETING MODE
+Ask everyone before turning the microphone on. Start microphone displays MIC ON.
+Stop and transcribe saves a mono WAV locally and runs the installed Windows speech
+recognizer. Review its output. Save locally keeps the transcript in the journal.
+Draft notes via Codex sends the displayed transcript to your signed-in model and
+saves decisions, action items and open questions in Journal. You can use Win+H
+or paste a Teams or Zoom transcript directly into the same box.
+Microphone capture hears the selected Windows input. For a headset call, import
+the call's transcript to include remote participants. A shirt-mounted microphone
+will need its own audio integration when you build the physical version.
+Recognition uses an installed Windows desktop speech language. Background noise
+and language affect quality. You can reopen a saved WAV using Transcribe WAV.
+
+IPHONE FOCUS WITHOUT HARDWARE
+Install Foqos from https://apps.apple.com/in/app/foqos-tap-to-block/id6736793117
+Give Foqos Screen Time access. Create a profile named Pip and choose the apps or
+sites to shield. Choose the QR code/barcode blocking strategy. Start that profile
+inside Foqos and scan the code in Pip's iPhone tab. Scan the same code inside
+Foqos to finish. Try opening one of the selected apps while the session is active.
+The QR identifies your physical trigger. The local desk focus button independently
+marks the desktop session. Foqos on the iPhone enforces the actual app restrictions.
+
+WHEN THE NFC STICKER ARRIVES
+Start with a blank NTAG213 on a plastic stand. Create an NFC strategy profile
+in Foqos and use the app to register the sticker. Test a start and stop before
+sticking it down. A passive tag works even if the desk gadget is powered off.
+Use either Foqos's NFC flow or a Shortcuts automation for a given tap, to avoid
+two handlers toggling the same profile.
+https://github.com/awaseem/foqos#nfc-tags-and-qr-codes
+
+OPTIONAL IPHONE → DESK FOCUS LINK
+Use this on your private Wi-Fi. Enable Wi-Fi focus link in Pip. Copy ON URL and
+OFF URL into your iPhone Shortcut. These URLs contain a private pairing token.
+The listener accepts focus-on and focus-off events only. It closes when Pip exits.
+If Windows prompts, allow access on the private network. The iPhone and PC need
+to be able to reach each other; guest Wi-Fi or VPN isolation may prevent this.
+If your PC changes IP, copy the new URLs.
+In Shortcuts create an NFC personal automation for your tag and choose Run
+Immediately. Follow Foqos's Shortcuts setup to check whether its session is active
+and start or stop the Pip profile as allowed by its strategy. After the Foqos action,
+check the actual session state again. If active, Get Contents of URL with method
+POST to the ON URL; otherwise POST to the OFF URL. Duplicate ON/OFF deliveries
+are harmless. Choose a Foqos strategy supporting the chosen Shortcut actions.
+For a software-only link test, run a Shortcut with the state check and POST
+manually after a QR scan. Plain QR scans alone only change state on the iPhone.
+https://github.com/awaseem/foqos#shortcuts
+
+OPTIONAL SUPERMEMORY
+Paste your key in Connections or provide SUPERMEMORY_API_KEY before launch.
+Enter a namespace your key can read and write, then save the namespace.
+Select an entry in Journal and use Send selected to Supermemory. Search by
+typing a question in the Journal search bar and clicking Search Supermemory.
+Indexing may take time. Re-sending an entry uses the same document ID.
+The key field is session-only. Local journaling works with no cloud account.
+https://api.supermemory.ai/reference
+
+FIRST HARDWARE PASS
+The software collection, recall and desktop reactions work with your PC alone.
+For the physical prototype choose the M5Stack StickS3, exact SKU K150. It has
+the screen, microphone, speaker, motion sensor, rechargeable battery and Wi-Fi.
+Use a USB-C data cable you already own. Test voice at the desk first.
+Mount a two-piece magnetic badge backing to a simple clip or shell for the shirt.
+Place the NFC sticker on a plastic front or separate desk dock. Test reading
+distance before fitting it near the magnetic backing. An on-metal NFC tag with a
+ferrite backing is preferable if the mounting surface itself is metal.
+The wearable folder contains the original upstream Xiaozhi v2.6.0 release
+for m5stack-stick-s3 and the project's license. It is stock Xiaozhi voice
+firmware. A custom PC audio bridge, Pip graphics, shake gesture and meeting
+recording on the board still need integration and a physical board test.
+The downloaded ZIP's SHA-256 is
+af72e94d955eb1faa36dad11f00cd6b4d5f75b4fd3e46826ef9fabaaedaeb047
+Upstream release: https://github.com/78/xiaozhi-esp32/releases/tag/v2.6.0
+Board code: https://github.com/78/xiaozhi-esp32/tree/v2.6.0/main/boards/m5stack/stick-s3
+Voice transport: https://github.com/78/xiaozhi-esp32/blob/v2.6.0/docs/websocket.md
+Optional board-check contains the separate, original M5StickS3_Demo PlatformIO
+project with its MIT license. Its LCD, motion, microphone and speaker tests
+can help check a new board independently of any chat service.
+Source: https://github.com/mongonta0716/M5StickS3_Demo/tree/0c41cd8124b3c537ccd524024d9604a453adaac7
+
+India links, checked 1 December 2026
+NFC sticker: https://shop.linqs.in/product/nfc-ntag213-compatible-white-sticker-30mm
+StickS3 board: https://robu.in/product/m5stack-k150-m5sticks3-esp32s3-mini-iot-dev-kit/
+Board pinout and hardware: https://docs.m5stack.com/en/core/StickS3
+Magnetic badge clip: https://onlyscrews.in/products/33mm-x-13mm-curved-rectangular-name-badge-magnet-with-self-adhesive-foam-tape-nickel-plated-steel-disc
+AIBI design reference: https://living.ai/aibi/
+Taby software and desk robot references: https://www.heytaby.com/blog/how-taby-works
+https://www.heytaby.com/dev-kit

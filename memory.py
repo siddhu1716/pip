@@ -1,0 +1,141 @@
+"""Local memory and the two explicit import/export paths for Desk Buddy."""
+import os
+import secrets
+import sqlite3
+import subprocess
+import uuid
+import json
+from datetime import datetime
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+
+def now():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def default_home():
+    return Path(os.getenv("DESKBUDDY_DATA_DIR") or (Path(os.environ["LOCALAPPDATA"]) / "DeskBuddyPersonal"))
+
+
+class Journal:
+    def __init__(self, home):
+        self.home = Path(home)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.snapshot = self.home / "buddy-context.md"
+        self.db = sqlite3.connect(self.home / "journal.sqlite", timeout=5)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS events (
+                seq INTEGER PRIMARY KEY, uid TEXT UNIQUE NOT NULL, time TEXT NOT NULL,
+                kind TEXT NOT NULL, body TEXT NOT NULL, project TEXT NOT NULL, remote TEXT DEFAULT ''
+            );
+        """)
+        if not self.get("pair"):
+            self.set("pair", secrets.token_urlsafe(24))
+        self.export()
+
+    def get(self, key):
+        row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else ""
+
+    def set(self, key, value):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (key, value))
+
+    def _event(self, kind, body, project):
+        self.db.execute("INSERT INTO events(uid,time,kind,body,project) VALUES(?,?,?,?,?)",
+                        (uuid.uuid4().hex, now(), kind, body, project))
+
+    def add(self, kind, body):
+        body = body.strip()
+        if not body:
+            raise ValueError("Write a little context first.")
+        with self.db:
+            self._event(kind, body, self.get("project"))
+        self.export()
+
+    def checkpoint(self, project, next_step):
+        project, next_step = project.strip(), next_step.strip()
+        if not project or not next_step:
+            raise ValueError("Add both a project and a next step.")
+        with self.db:
+            for key, value in (("project", project), ("next", next_step)):
+                self.db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, value))
+            self._event("Checkpoint", next_step, project)
+        self.export()
+
+    def focus(self, active, source):
+        if bool(self.get("focus_since")) == active:
+            return
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES('focus_since',?)",
+                            (now() if active else "",))
+            self._event("Focus", ("Started" if active else "Finished") + " · " + source, self.get("project"))
+        self.export()
+
+    def rows(self, term="", limit=200):
+        return self.db.execute("""SELECT * FROM events
+            WHERE instr(lower(body || ' ' || project || ' ' || kind),lower(?)) > 0
+            ORDER BY seq DESC LIMIT ?""", (term.strip(), limit)).fetchall()
+
+    def export(self):
+        heading = self.get("project") or "No project set yet"
+        next_step = self.get("next") or "No checkpoint saved yet"
+        rows = ["# Desk Buddy context", "", f"Updated {now()}", "", f"Current project: {heading}",
+                f"Resume with: {next_step}", f"Desk focus: {self.get('focus_since') or 'off'}",
+                "", "## Recent journal (newest first)", ""]
+        for item in self.rows(limit=40):
+            rows.append(f"- {item['time']} | {item['kind']} | {item['project']} | {item['body']}")
+        temp = self.snapshot.with_suffix(".tmp")
+        temp.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        os.replace(temp, self.snapshot)
+
+    def mark_sent(self, uid, status):
+        with self.db:
+            self.db.execute("UPDATE events SET remote=? WHERE uid=?", (status, uid))
+
+
+def git_context(directory):
+    def git(*args):
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        run = subprocess.run(["git", "-C", directory, *args], capture_output=True,
+                             encoding="utf-8", errors="replace", timeout=7, creationflags=flags)
+        if run.returncode:
+            raise ValueError("Choose an existing Git working tree.")
+        return run.stdout.strip()
+    root = Path(git("rev-parse", "--show-toplevel")).name
+    branch = git("branch", "--show-current") or "detached HEAD"
+    status = git("--no-optional-locks", "status", "--short", "--untracked-files=normal")
+    return f"{root} · {branch} · {len(status.splitlines())} changed paths"
+
+
+def cloud_request(key, namespace, action, payload):
+    if not key.strip() or not namespace.strip():
+        raise ValueError("Enter a Supermemory key and namespace in Connections.")
+    url = "https://api.supermemory.ai/ns/" + quote(namespace.strip(), safe="") + "/" + action
+    req = Request(url, data=json.dumps(payload).encode(), method="POST",
+                  headers={"Authorization": "Bearer " + key.strip(), "Content-Type": "application/json"})
+    try:
+        with urlopen(req, timeout=15) as res:
+            return json.load(res)
+    except HTTPError as exc:
+        raise ValueError(f"Supermemory returned HTTP {exc.code}. Check the key, namespace permissions and quota.") from None
+
+
+def upload(key, namespace, row):
+    response = cloud_request(key, namespace, "document", {
+        "id": "deskbuddy-" + row["uid"], "content": row["body"],
+        "date": row["time"], "metadata": {"project": row["project"], "kind": row["kind"]},
+        "taskType": "memory"})
+    if not response.get("id") or response.get("status") == "failed":
+        raise ValueError("Supermemory did not accept this memory. Your local entry is saved.")
+    return response.get("status", "accepted")
+
+
+def recall(key, namespace, query):
+    result = cloud_request(key, namespace, "search", {"query": query, "limit": 8})
+    return [r.get("memory") or r.get("chunk") for r in result["results"] if r.get("memory") or r.get("chunk")]

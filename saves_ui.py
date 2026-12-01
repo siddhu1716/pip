@@ -1,0 +1,218 @@
+"""Capture, search and revisit things explicitly shared with the desktop buddy."""
+import os
+from pathlib import Path
+import threading
+import time
+import tkinter as tk
+from tkinter import ttk, filedialog, simpledialog
+import webbrowser
+
+from saved_items import SUPPORTED, split_link
+
+
+class SavesPanel:
+    def __init__(self, app, frame, label, field, button, row):
+        self.app = app
+        self.library = app.library
+        self.frame = frame
+        self.scanning = False
+        self.next_scan = 0
+        self.found = {}
+        self.inbox_error = ""
+        label(frame,"Saved for later",17,bold=True).pack(anchor="w")
+        label(frame,"Why keep this? A few words now will help you find it later.").pack(anchor="w")
+        self.note = field(frame)
+        bar = row(frame)
+        button(bar,"Paste link or screenshot",self.paste,True).pack(side="left")
+        button(bar,"Add files…",self.add_files).pack(side="left",padx=5)
+        button(bar,"Set iPhone inbox…",self.set_inbox).pack(side="right")
+        self.inbox = label(frame,"",9,wrap=700)
+        self.inbox.pack(anchor="w")
+        self.inbox_status()
+        label(frame,"Find a save by words, project or screenshot text").pack(anchor="w",pady=(9,0))
+        self.query = field(frame)
+        self.query.bind("<KeyRelease>",lambda _: self.refresh())
+        self.tree = ttk.Treeview(frame,columns=("kind","title","note"),show="headings",height=4,selectmode="browse")
+        for key,title,width in (("kind","Type",60),("title","Original",220),("note","Why I saved it",270)):
+            self.tree.column(key,width=width,stretch=key!="kind")
+            self.tree.heading(key,text=title)
+        self.tree.pack(fill="both",expand=True)
+        self.tree.bind("<<TreeviewSelect>>",lambda _: self.details())
+        self.tree.bind("<Double-1>",lambda _: self.open_original())
+        self.tree.bind("<Return>",lambda _: self.open_original())
+        self.detail = tk.Text(frame,height=3,wrap="word",font=("Segoe UI",10),bd=0,bg="#f8f6ef",fg="#344d41",state="disabled")
+        self.detail.pack(fill="x",pady=(5,0))
+        bar = row(frame)
+        button(bar,"Open original",self.open_original).pack(side="left")
+        button(bar,"Edit reason…",self.edit).pack(side="left",padx=5)
+        button(bar,"Revisit a save",self.revisit).pack(side="left")
+        self.refresh()
+
+    def refresh(self, ident=None):
+        selected = self.tree.selection()
+        ident = ident or (selected[0] if selected else None)
+        rows = self.library.search(self.query.get())
+        self.found = {r["id"]:r for r in rows}
+        self.tree.delete(*self.tree.get_children())
+        for r in rows:
+            self.tree.insert("","end",iid=r["id"],values=(r["kind"],r["title"],r["note"].replace("\n"," ")))
+        if ident in self.found:
+            self.tree.selection_set(ident)
+            self.tree.see(ident)
+        self.details()
+
+    def selected(self):
+        ids = self.tree.selection()
+        return self.found.get(ids[0]) if ids else None
+
+    def details(self):
+        item = self.selected()
+        text = "Select a save to see its details." if self.found else "No saves match." if self.query.get() else "Your first save will appear here."
+        if item:
+            text = self.library.describe(item)
+            if item["kind"] == "Image" and not item["ocr"]:
+                text += "\nNo readable text was extracted. You can add a reason to find this image."
+        self.detail.config(state="normal")
+        self.detail.delete("1.0","end")
+        self.detail.insert("1.0",text)
+        self.detail.config(state="disabled")
+
+    def captured(self, ident, raw_note):
+        if self.note.get() == raw_note:
+            self.note.delete(0,"end")
+        self.query.delete(0,"end")
+        self.show_item(ident)
+        self.app.refresh_save_hint()
+        self.app.react("happy")
+        self.app.tell("Saved in Pip. Double-click it to reopen the original.")
+
+    def show_item(self, ident):
+        self.query.delete(0,"end")
+        self.refresh(ident)
+        if ident not in self.found:
+            # A resurfaced item can be older than the 120 recent rows on screen.
+            with self.library.connection() as db:
+                record = db.execute("SELECT * FROM saves WHERE id=?", (ident,)).fetchone()
+            if record:
+                item = dict(record)
+                self.found[ident] = item
+                self.tree.insert("","0",iid=ident,values=(item["kind"],item["title"],item["note"].replace("\n"," ")))
+                self.tree.selection_set(ident)
+                self.tree.see(ident)
+                self.details()
+
+    def paste(self):
+        note, project = self.note.get(), self.app.j.get("project")
+        try:
+            text = self.frame.clipboard_get()
+            split_link(text)
+        except (ValueError,tk.TclError):
+            self.app.task("Saving screenshot", lambda: self.library.clipboard_image(note,project),
+                          lambda ident:self.captured(ident,note))
+            return
+        try:
+            self.captured(self.library.link(text,note,project),note)
+        except (ValueError,OSError) as exc:
+            self.app.tell(exc)
+
+    def add_files(self):
+        paths = filedialog.askopenfilenames(parent=self.app.root,title="Send to Pip",filetypes=[
+            ("Images, videos, links and Instagram exports"," ".join("*"+s for s in sorted(SUPPORTED | {".json"})))])
+        if not paths:
+            return
+        note, project = self.note.get(), self.app.j.get("project")
+        def collect():
+            saved, errors = [], []
+            for path in paths:
+                try:
+                    if Path(path).suffix.lower()==".json":
+                        ids,skipped=self.library.instagram_export(path)
+                        saved.extend(ids)
+                        if skipped:
+                            errors.append(f"{skipped} export record(s) had no supported link.")
+                    else:
+                        saved.append(self.library.file(path,note,project))
+                except (ValueError,OSError) as exc:
+                    errors.append(f"{Path(path).name}: {exc}")
+            return saved, errors
+        def done(result):
+            saved, errors = result
+            if saved:
+                self.captured(saved[-1],note)
+            self.app.tell(f"Saved {len(saved)} item(s)." + (" " + errors[0] if errors else ""))
+        self.app.task("Importing files", collect, done)
+
+    def edit(self):
+        item = self.selected()
+        if not item:
+            return self.app.tell("Select a save first.")
+        note = simpledialog.askstring("Why keep this?","Words you would use to find this again",
+                                      initialvalue=item["note"],parent=self.app.root)
+        if note is not None:
+            self.library.update_note(item["id"],note)
+            self.refresh(item["id"])
+            self.app.refresh_save_hint()
+
+    def open_original(self):
+        item = self.selected()
+        if not item:
+            return self.app.tell("Select a save first.")
+        try:
+            if item["kind"] == "Link":
+                url, _ = split_link(item["source"])
+                webbrowser.open(url)
+            else:
+                os.startfile(self.library.media / item["source"])
+        except (OSError, ValueError) as exc:
+            self.app.tell(exc)
+
+    def revisit(self):
+        item = self.library.revisit(self.app.j.get("project"))
+        if not item:
+            return self.app.tell("Save a link or screenshot first.")
+        self.show_item(item["id"])
+        self.app.tell("From your current project or the oldest save you haven’t revisited.")
+
+    def set_inbox(self):
+        folder = filedialog.askdirectory(parent=self.app.root,title="Choose a dedicated, synced Pip Inbox folder")
+        if folder:
+            self.app.j.set("saves_inbox",folder)
+            self.inbox_error = ""
+            self.inbox_status()
+            self.next_scan = 0
+            self.poll()
+
+    def inbox_status(self):
+        folder = self.app.j.get("saves_inbox")
+        self.inbox.config(text=self.inbox_error or (f"Watching {folder}" if folder else "iPhone shares can arrive through a synced Pip Inbox folder."))
+
+    def poll(self):
+        if self.scanning or time.monotonic() < self.next_scan:
+            return
+        self.next_scan = time.monotonic()+20
+        folder = self.app.j.get("saves_inbox")
+        if not folder:
+            return
+        self.scanning = True
+        project = self.app.j.get("project")
+        def worker():
+            try:
+                result = self.library.scan(folder,project)
+            except Exception as exc:
+                result = ([], [str(exc)])
+            self.app.events.put(("saves_inbox",folder,result))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def finish_scan(self, folder, result):
+        self.scanning = False
+        if folder != self.app.j.get("saves_inbox"):
+            self.next_scan = 0
+            return
+        items, errors = result
+        self.inbox_error = ("Inbox: " + errors[0]) if errors else ""
+        self.inbox_status()
+        if items:
+            self.refresh()
+            self.app.refresh_save_hint()
+            self.app.react("happy")
+            self.app.tell(f"Received {len(items)} item(s) from your Pip Inbox.")

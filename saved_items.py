@@ -1,0 +1,251 @@
+"""The personal collection of links, screenshots and video files explicitly sent to Pip."""
+from contextlib import closing, contextmanager
+from datetime import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import tempfile
+from urllib.parse import urlsplit, urlunsplit
+
+from memory import now
+
+IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".heic", ".heif"}
+VIDEOS = {".mov", ".mp4", ".m4v", ".webm"}
+SUPPORTED = IMAGES | VIDEOS | {".txt"}
+STOP = set("a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip".split())
+
+
+def split_link(shared):
+    match = re.search(r'https?://[^\s<>"\x00-\x1f]+', shared.strip(), re.I)
+    if not match:
+        raise ValueError("Paste a web link, or use Add files for a screenshot or video.")
+    url = match.group().rstrip(".,;")
+    parts = urlsplit(url)
+    if not parts.hostname or parts.username is not None or "\\" in parts.netloc:
+        raise ValueError("Use a web link starting with https:// or http:// and a host name.")
+    remainder = (shared.strip()[:match.start()] + shared.strip()[match.end():]).strip()
+    return url, remainder
+
+
+def windows_capture(mode, path):
+    args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+            "-File", str(Path(__file__).with_name("capture.ps1")), mode, str(path)]
+    return subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=35,
+                          creationflags=subprocess.CREATE_NO_WINDOW, check=True).stdout.strip()
+
+
+def tokens(text):
+    return {word for word in re.findall(r"\w+", text.casefold()) if word not in STOP}
+
+
+class SavedItems:
+    def __init__(self, home):
+        self.dbpath = Path(home) / "journal.sqlite"
+        self.media = Path(home) / "saved-media"
+        self.media.mkdir(parents=True, exist_ok=True)
+        with self.connection() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS saves (
+                    id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL,
+                    title TEXT NOT NULL, note TEXT NOT NULL, project TEXT NOT NULL,
+                    ocr TEXT NOT NULL, added TEXT NOT NULL, visited TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS inbox_files (
+                    path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified INTEGER NOT NULL
+                );
+            """)
+
+    @contextmanager
+    def connection(self):
+        with closing(sqlite3.connect(self.dbpath, timeout=12)) as db:
+            db.row_factory = sqlite3.Row
+            with db:
+                yield db
+
+    def save_row(self, db, ident, kind, source, title, note, project, ocr="", added=""):
+        old = db.execute("SELECT note,project FROM saves WHERE id=?", (ident,)).fetchone()
+        note = note.strip()
+        if old:
+            notes = old["note"].splitlines()
+            additions = [line for line in note.splitlines() if line and line not in notes]
+            db.execute("UPDATE saves SET note=?,project=? WHERE id=?",
+                       ("\n".join(notes + additions), old["project"] or project, ident))
+        else:
+            db.execute("INSERT INTO saves(id,kind,source,title,note,project,ocr,added) VALUES(?,?,?,?,?,?,?,?)",
+                       (ident,kind,source,title,note,project,ocr,added or now()))
+        return ident
+
+    def store(self, *values):
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            return self.save_row(db,*values)
+
+    def link_info(self, url):
+        parts = urlsplit(url)
+        title = parts.hostname + (parts.path.rstrip("/") if parts.path != "/" else "")
+        # Instagram exports sometimes use /p/ even when the shared URL uses /reel/.
+        post = re.fullmatch(r"/(?:p|reels?|tv)/([A-Za-z0-9_-]+)/?",parts.path)
+        if parts.hostname in {"instagram.com","www.instagram.com","m.instagram.com"} and post:
+            canonical = "https://www.instagram.com/p/" + post[1]
+        else:
+            canonical = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment))
+        ident = hashlib.sha256(canonical.encode()).hexdigest()
+        return ident, title
+
+    def link(self, shared, note="", project=""):
+        url, caption = split_link(shared)
+        ident, title = self.link_info(url)
+        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project)
+
+    def instagram_export(self, path):
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        records = data.get("saved_saved_media") if isinstance(data, dict) else None
+        if not isinstance(records,list):
+            raise ValueError("Choose saved_posts.json from an Instagram Saved items JSON export.")
+        ids, skipped = [], 0
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for row in records:
+                try:
+                    saved = row["string_map_data"]["Saved on"]
+                    url, _ = split_link(saved["href"])
+                    if urlsplit(url).hostname not in {"instagram.com","www.instagram.com","m.instagram.com"}:
+                        raise ValueError("Unknown host")
+                    ident, title = self.link_info(url)
+                except (AttributeError, TypeError, ValueError, KeyError):
+                    skipped += 1
+                    continue
+                creator = row.get("title")
+                note = f"Saved from {creator}" if isinstance(creator,str) and creator.strip() else ""
+                try:
+                    added = datetime.fromtimestamp(int(saved["timestamp"])).astimezone().isoformat(timespec="seconds")
+                except (TypeError,ValueError,KeyError,OSError,OverflowError):
+                    added = ""
+                ids.append(self.save_row(db,ident,"Link",url,title,note,"",added=added))
+        return ids,skipped
+
+    def file(self, path, note="", project="", title=None):
+        path = Path(path)
+        ext = path.suffix.lower()
+        if ext not in SUPPORTED:
+            raise ValueError(f"Unsupported file type for {path.name}.")
+        if ext == ".txt":
+            if path.stat().st_size > 262144:
+                raise ValueError("A shared-link text file must be under 256 KB.")
+            return self.link(path.read_text(encoding="utf-8-sig"), note, project)
+        digest = hashlib.sha256()
+        # Read a single snapshot. Only publish to the library after the full copy succeeds.
+        before = path.stat()
+        if not before.st_size:
+            raise ValueError(f"{path.name} is empty.")
+        temp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=self.media, delete=False, suffix=".part") as out:
+                temp = Path(out.name)
+                with path.open("rb") as source:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                        out.write(chunk)
+            after = path.stat()
+            if (before.st_size,before.st_mtime_ns) != (after.st_size,after.st_mtime_ns):
+                raise OSError(f"{path.name} is still changing. Try again when the transfer finishes.")
+            ident = digest.hexdigest()
+            with self.connection() as db:
+                existing = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
+            dest = self.media / (existing["source"] if existing else ident + ext)
+            if not dest.exists():
+                os.replace(temp, dest)
+            kind = "Image" if ext in IMAGES else "Video"
+            ocr = ""
+            if kind == "Image" and not existing:
+                try:
+                    ocr = windows_capture("OCR", dest)
+                except (subprocess.SubprocessError, OSError):
+                    pass  # The original and its note remain available without an OCR language or compatible codec.
+            return self.store(ident,kind,dest.name,title or path.name,note,project,ocr)
+        finally:
+            if temp:
+                temp.unlink(missing_ok=True)
+
+    def clipboard_image(self, note, project):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "screenshot.png"
+            try:
+                windows_capture("Clipboard", path)
+            except subprocess.SubprocessError as exc:
+                raise ValueError("Copy a screenshot or a web link first.") from exc
+            title = datetime.now().strftime("Screenshot %Y-%m-%d %H.%M.%S.png")
+            return self.file(path, note, project, title)
+
+    def scan(self, folder, project):
+        folder = Path(folder)
+        if not folder.is_dir():
+            raise OSError("The shared folder is unavailable. Check its sync or choose another inbox.")
+        imported, failed = [], []
+        for path in sorted(folder.iterdir()):
+            if path.suffix.lower() not in SUPPORTED or not path.is_file() or path.name.startswith((".", "~")):
+                continue
+            try:
+                stat = path.stat()
+                sig = (str(path),stat.st_size,stat.st_mtime_ns)
+                with self.connection() as db:
+                    if db.execute("SELECT 1 FROM inbox_files WHERE path=? AND size=? AND modified=?", sig).fetchone():
+                        continue
+                ident = self.file(path, project=project)
+                with self.connection() as db:
+                    db.execute("INSERT OR REPLACE INTO inbox_files VALUES(?,?,?)", sig)
+                imported.append(ident)
+            except (OSError, ValueError) as exc:
+                failed.append(f"{path.name}: {exc}")
+        return imported, failed
+
+    def search(self, query="", limit=120):
+        with self.connection() as db:
+            if not query.strip():
+                return [dict(r) for r in db.execute("SELECT * FROM saves ORDER BY added DESC,rowid DESC LIMIT ?", (limit,))]
+            rows = [dict(r) for r in db.execute("SELECT * FROM saves ORDER BY added DESC,rowid DESC")]
+        words = tokens(query)
+        query = query.casefold().strip()
+        matches = []
+        for item in rows:
+            score = 0
+            for field,weight in (("note",5),("title",4),("project",3),("ocr",2),("source",1)):
+                value = item[field].casefold()
+                score += weight * (len(tokens(value) & words) + 2 * int(query in value))
+            if score:
+                matches.append((score, item))
+        matches.sort(key=lambda pair: pair[0], reverse=True)
+        return [r for _,r in matches[:limit]]
+
+    def related(self, query):
+        rows = self.search(query, limit=3)
+        return "\n\n".join(self.describe(r,900) for r in rows)
+
+    def describe(self, item, text_limit=2500):
+        lines = [item["title"]]
+        if item["note"]:
+            lines.append("Why saved: " + item["note"])
+        if item["project"]:
+            lines.append("Project: " + item["project"])
+        if item["ocr"]:
+            lines.append("Text read from image: " + item["ocr"][:text_limit])
+        lines.append(item["source"] if item["kind"] == "Link" else str(self.media / item["source"]))
+        return "\n".join(lines)
+
+    def update_note(self, ident, note):
+        with self.connection() as db:
+            db.execute("UPDATE saves SET note=? WHERE id=?", (note.strip(),ident))
+
+    def revisit(self, project):
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            item = db.execute("""SELECT * FROM saves ORDER BY (project=? AND project!='') DESC,
+                                 visited ASC,added ASC,rowid ASC LIMIT 1""", (project,)).fetchone()
+            if item:
+                db.execute("UPDATE saves SET visited=? WHERE id=?",
+                           (datetime.now().isoformat(timespec="microseconds"), item["id"]))
+                return dict(item)

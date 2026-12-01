@@ -1,0 +1,75 @@
+"""Read foreground context on Windows and accept optional iPhone focus updates."""
+import ctypes
+from ctypes import wintypes
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
+import os
+from pathlib import Path
+import socket
+from threading import Thread
+
+
+def foreground(include_title=False):
+    user = ctypes.windll.user32
+    kernel = ctypes.windll.kernel32
+
+    class LastInput(ctypes.Structure):
+        _fields_ = [("size", wintypes.UINT), ("tick", wintypes.DWORD)]
+    last = LastInput()
+    last.size = ctypes.sizeof(last)
+    if not user.GetLastInputInfo(ctypes.byref(last)) or (kernel.GetTickCount() - last.tick) % 2**32 > 90000:
+        return ""
+    user.GetForegroundWindow.restype = wintypes.HWND
+    hwnd = user.GetForegroundWindow()
+    pid = wintypes.DWORD()
+    user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if not pid.value or pid.value == os.getpid():
+        return ""
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    handle = kernel.OpenProcess(0x1000, False, pid.value)
+    if not handle:
+        return ""
+    path = ctypes.create_unicode_buffer(32768)
+    size = wintypes.DWORD(len(path))
+    try:
+        ok = kernel.QueryFullProcessImageNameW(wintypes.HANDLE(handle), 0, path, ctypes.byref(size))
+    finally:
+        kernel.CloseHandle(wintypes.HANDLE(handle))
+    if not ok:
+        return ""
+    app = Path(path.value).stem
+    if include_title:
+        title = ctypes.create_unicode_buffer(300)
+        user.GetWindowTextW(wintypes.HWND(hwnd), title, len(title))
+        if title.value:
+            app += " · " + title.value
+    return app
+
+
+def lan_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return socket.gethostbyname(socket.gethostname())
+
+
+def phone_bridge(host, port, secret, notify):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *unused):
+            pass
+
+        def do_POST(self):
+            parts = self.path.strip("/").split("/")
+            if (len(parts) != 3 or parts[0] != "focus" or
+                    not hmac.compare_digest(parts[1].encode(), secret.encode()) or parts[2] not in {"on","off"}):
+                self.send_error(404)
+                return
+            notify(parts[2] == "on")
+            self.send_response(202)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+    server = ThreadingHTTPServer((host, port), Handler)
+    Thread(target=server.serve_forever, daemon=True, name="iPhone focus bridge").start()
+    return server

@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pio/
+.env
+*.sqlite*
+saved-media/
+recordings/
+handoffs/
+buddy-context.md
+Pip-Windows.zip
