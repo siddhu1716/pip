@@ -35,7 +35,7 @@ targets:
   PipIsland:
     type: app-extension
     platform: iOS
-    sources: [Island, Shared/FocusState.swift]
+    sources: [Island, Shared/FocusState.swift, App/Assets.xcassets/PipPortrait.imageset/sprout.png]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).island

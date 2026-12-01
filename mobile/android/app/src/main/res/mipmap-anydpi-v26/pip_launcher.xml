@@ -1,0 +1,10 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <solid android:color="#1F3033" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/pip_sprout" android:inset="20%" />
+    </foreground>
+</adaptive-icon>
