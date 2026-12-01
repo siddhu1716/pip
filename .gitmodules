@@ -7,3 +7,6 @@
 [submodule "wearable/board-check"]
 	path = wearable/board-check
 	url = https://github.com/mongonta0716/M5StickS3_Demo.git
+[submodule "upstream/pixel-pets"]
+	path = upstream/pixel-pets
+	url = https://github.com/marceld23/Pixel-Pets.git

@@ -29,7 +29,7 @@ Prices checked 1 December 2026. The three listed parts total **₹3,834 before d
 Use PowerShell from the repository root. These commands install the hardware tools in a project-local environment and compile the firmware. The desktop launcher uses that environment when present.
 
 ```powershell
-git submodule update --init upstream/m5stack-avatar
+git submodule update --init --depth 1 upstream/m5stack-avatar upstream/pixel-pets
 py -3 -m venv .venv
 .\.venv\Scripts\python -m pip install platformio==6.2.0 -r wearable/requirements.txt
 .\.venv\Scripts\pio.exe run -d wearable/pip-stick
@@ -52,10 +52,11 @@ py -3 -m venv .venv
 | Upstream | Integration in this repo |
 | --- | --- |
 | [Stack-chan M5Stack-Avatar](https://github.com/stack-chan/m5stack-avatar) | Pip's USB firmware builds its animated expressions with the pinned v0.10.0 renderer. |
+| [Pixel-Pets](https://github.com/marceld23/Pixel-Pets) | A complete virtual-pet family with a pocket accessory for this exact K150. Pip's firmware uses its pinned v1.0.3 wrist-gesture thresholds. The upstream `pip-s3` target also gives us a reference for battery sleep and wake. |
 | [Xiaozhi ESP32](https://github.com/78/xiaozhi-esp32) | Pinned v2.6.0 source and the matching [StickS3 voice firmware archive](wearable/xiaozhi-v2.6.0_m5stack-stick-s3.zip). Use it as a separate microphone/speaker conversation test on the same K150. |
 | [M5StickS3 Demo](https://github.com/mongonta0716/M5StickS3_Demo) | Independent display, IMU, microphone, speaker, and button diagnostics under `wearable/board-check`. |
 
-To reproduce all three reviewed revisions, run `git submodule update --init --depth 1` from the repo root. On subsequent updates use `git pull --ff-only` followed by the same submodule command. Each dependency keeps its upstream license. The desk app runs without these checkouts.
+To reproduce all four reviewed revisions, run `git submodule update --init --depth 1` from the repo root. On subsequent updates use `git pull --ff-only` followed by the same submodule command. Each dependency keeps its upstream license. The desk app runs without these checkouts.
 
 The K150 runs one firmware image at a time. For a voice experiment, follow Xiaozhi’s [StickS3 instructions](https://github.com/78/xiaozhi-esp32/tree/v2.6.0/main/boards/m5stack/stick-s3) and use the bundled archive. Its SHA-256 is `af72e94d955eb1faa36dad11f00cd6b4d5f75b4fd3e46826ef9fabaaedaeb047`. To return to Pip’s gestures and USB sync, upload the Pip firmware again. A future voice bridge would send push-to-talk audio to Windows and return Pip's answer so the wearable can use the same memory. Meeting notes currently use the Windows microphone or an imported transcript.
 

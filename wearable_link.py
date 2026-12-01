@@ -10,7 +10,9 @@ def available_ports():
         from serial.tools.list_ports import comports
     except ImportError:
         raise ValueError("Install the optional USB dependency with py -m pip install -r wearable/requirements.txt.") from None
-    return [(p.device, p.description) for p in comports()]
+    devices = [p for p in comports() if p.vid is not None or p.hwid.upper().startswith("USB")]
+    devices.sort(key=lambda p: (p.vid != 0x303A,p.device))
+    return [(p.device, p.description) for p in devices]
 
 
 def open_port(name):

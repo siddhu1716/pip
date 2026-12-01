@@ -3,6 +3,7 @@
 #include <M5Unified.h>
 #include <cmath>
 #include <cstring>
+#include "../../../upstream/pixel-pets/src/pip/pip_tuning.h"
 
 using m5avatar::Avatar;
 using m5avatar::Expression;
@@ -25,6 +26,7 @@ const Mood* gestureMood = nullptr;
 const Mood* drawnMood = nullptr;
 uint32_t gestureUntil = 0;
 uint32_t lastShake = 0;
+bool shakeArmed = true;
 uint32_t lastMotionSample = 0;
 
 const Mood* findMood(const char* name) {
@@ -114,10 +116,17 @@ void loop() {
     if (now - lastMotionSample >= 35 && M5.Imu.isEnabled()) {
         lastMotionSample = now;
         float x, y, z;
-        if (M5.Imu.getAccel(&x, &y, &z) &&
-            x * x + y * y + z * z > 2.1f * 2.1f && now - lastShake >= 1200) {
-            lastShake = now;
-            gesture("shake", "dizzy", now);
+        if (M5.Imu.getAccel(&x, &y, &z)) {
+            // Pixel-Pets' StickS3 wrist gesture uses deviation from gravity in any orientation.
+            const float motion = fabsf(sqrtf(x*x + y*y + z*z) - 1.0f);
+            if (motion <= pip::SHAKE_LOW_HYS) shakeArmed = true;
+            if (shakeArmed && motion > pip::SHAKE_PEAK_G) {
+                shakeArmed = false;
+                if (now - lastShake >= pip::SHAKE_COOLDOWN_MS) {
+                    lastShake = now;
+                    gesture("shake", "dizzy", now);
+                }
+            }
         }
     }
     drawMood(now);
