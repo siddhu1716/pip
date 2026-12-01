@@ -18,8 +18,8 @@ enum Bridge {
         guard let url = parts.url else { throw URLError(.badURL) }
         return url
     }
-    static func send(_ action: String, data: Data, type: String = "text/plain", note: String = "") async throws -> String {
-        let url = try endpoint(defaults.string(forKey: "pair") ?? "", action)
+    static func send(_ action: String, data: Data, type: String = "text/plain", note: String = "", pairing: String? = nil) async throws -> String {
+        let url = try endpoint(pairing ?? defaults.string(forKey: "pair") ?? "", action)
         var req = URLRequest(url: url, timeoutInterval: 145)
         req.httpMethod = "POST"; req.setValue(type, forHTTPHeaderField: "Content-Type")
         if !note.isEmpty { req.setValue(Data(note.utf8).base64EncodedString(), forHTTPHeaderField:"X-Pip-Note") }
