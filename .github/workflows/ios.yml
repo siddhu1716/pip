@@ -1,0 +1,30 @@
+name: Build Pip for iOS Simulator
+on:
+  push:
+    paths:
+      - "mobile/ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        working-directory: mobile/ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build app, share extension and Live Activity
+        working-directory: mobile/ios
+        run: xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/pip-sim" CODE_SIGNING_ALLOWED=NO build
+      - name: Package simulator app
+        run: ditto -c -k --keepParent "$RUNNER_TEMP/pip-sim/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/Pip-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pip-iOS-Simulator
+          path: ${{ runner.temp }}/Pip-Simulator.zip
+          retention-days: 7

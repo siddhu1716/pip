@@ -1,0 +1,70 @@
+name: Pip
+options:
+  bundleIdPrefix: app.pip
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    PIP_BUNDLE: app.pip.personal
+    PIP_GROUP: group.$(PIP_BUNDLE)
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  Pip:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE)
+        CODE_SIGN_ENTITLEMENTS: App/Pip.entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Pip
+        UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        PipAppGroup: $(PIP_GROUP)
+        NSLocalNetworkUsageDescription: Send your captures and questions to your paired Pip laptop.
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+    dependencies:
+      - target: PipIsland
+      - target: SendToPip
+  PipIsland:
+    type: app-extension
+    platform: iOS
+    sources: [Island, Shared/FocusState.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).island
+    info:
+      path: Island/Info.plist
+      properties:
+        CFBundleDisplayName: Pip Focus
+        NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
+  SendToPip:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared/Bridge.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).share
+        CODE_SIGN_ENTITLEMENTS: Share/Share.entitlements
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Save to Pip
+        PipAppGroup: $(PIP_GROUP)
+        NSLocalNetworkUsageDescription: Send a shared item to your paired Pip laptop.
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+              NSExtensionActivationSupportsMovieWithMaxCount: 1
