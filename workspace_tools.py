@@ -187,6 +187,7 @@ class WorkspaceTools(tk.Toplevel):
             ttk.Button(
                 row, text="New " + name, command=lambda n=name: self.launch(n)
             ).pack(side="left")
+        ttk.Button(row, text="Link existing", command=self.link_session).pack(side="left")
         ttk.Button(row, text="Resume selected", command=self.resume).pack(side="left")
         ttk.Label(area, text="Connected tools", font=("Segoe UI", 15, "bold")).grid(
             sticky="w", pady=(18, 4)
@@ -380,6 +381,40 @@ class WorkspaceTools(tk.Toplevel):
             self.app.j.set("cli_sessions", json.dumps(self.sessions))
             self.saved["values"] = list(self.sessions)
             self.saved.set(label)
+
+    def link_session(self):
+        dialog=tk.Toplevel(self)
+        dialog.title("Link a coding session")
+        dialog.transient(self)
+        form=ttk.Frame(dialog,padding=16)
+        form.pack(fill="both",expand=True)
+        provider=ttk.Combobox(form,state="readonly",values=("Claude","Copilot"))
+        provider.set("Claude")
+        provider.pack(fill="x")
+        entries=[]
+        for caption in ("Name in Pip","Existing session ID or name"):
+            ttk.Label(form,text=caption).pack(anchor="w",pady=(7,2))
+            entry=ttk.Entry(form,width=40)
+            entry.pack(fill="x")
+            entries.append(entry)
+        message=ttk.Label(form,text="")
+        message.pack(anchor="w")
+        def link():
+            label,ident=(entry.get().strip() for entry in entries)
+            if not label or label in self.sessions:
+                message.config(text="Choose a new name for this session.");return
+            if not re.fullmatch(r"[\w][\w .-]{0,127}",ident):
+                message.config(text="Enter the ID or name from the CLI session picker.");return
+            folder=filedialog.askdirectory(parent=dialog,title="Choose the original project folder")
+            if not folder:return
+            self.sessions[label]=[provider.get(),folder,ident]
+            self.app.j.set("cli_sessions",json.dumps(self.sessions))
+            self.saved["values"]=list(self.sessions)
+            self.saved.set(label)
+            dialog.destroy()
+            self.status.config(text="Session linked. Choose Resume selected to open it.")
+        ttk.Button(form,text="Choose folder and link",command=link).pack(anchor="w",pady=8)
+        entries[0].focus_set()
 
     def resume(self):
         item = self.sessions.get(self.saved.get())
