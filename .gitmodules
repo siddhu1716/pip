@@ -10,3 +10,6 @@
 [submodule "upstream/pixel-pets"]
 	path = upstream/pixel-pets
 	url = https://github.com/marceld23/Pixel-Pets.git
+[submodule "upstream/muse-gadget-sdk"]
+	path = upstream/muse-gadget-sdk
+	url = https://github.com/facebookincubator/muse-gadget-sdk.git

@@ -5,7 +5,6 @@
 #include <cstring>
 #include "../../../upstream/pixel-pets/src/pip/pip_tuning.h"
 
-using m5avatar::Avatar;
 using m5avatar::Expression;
 
 namespace {
@@ -20,10 +19,12 @@ const Mood moods[] = {
     {"listening", Expression::Neutral}, {"thinking", Expression::Doubt},
     {"speaking", Expression::Happy}
 };
-Avatar avatar;
+m5avatar::ColorPalette colors;
+M5Canvas screen(&M5.Display);
+m5avatar::Eye leftEye(21, true), rightEye(21, false);
 const Mood* deskMood = &moods[0];
 const Mood* gestureMood = nullptr;
-const Mood* drawnMood = nullptr;
+uint32_t lastFrame = 0;
 uint32_t gestureUntil = 0;
 uint32_t lastShake = 0;
 bool shakeArmed = true;
@@ -75,18 +76,34 @@ void readDesk() {
 }
 
 void drawMood(uint32_t now) {
+    if (now - lastFrame < 40) return;
+    lastFrame = now;
     if (gestureMood && static_cast<int32_t>(now - gestureUntil) >= 0) gestureMood = nullptr;
     const Mood* current = gestureMood ? gestureMood : deskMood;
-    if (current != drawnMood) {
-        avatar.setExpression(current->expression);
-        drawnMood = current;
+    const int middle = screen.height() / 2;
+    const int left = screen.width() / 3, right = screen.width() - left;
+    screen.fillSprite(colors.get(COLOR_BACKGROUND));
+    if (strcmp(current->name,"dizzy") == 0) {
+        for (int cx : {left,right}) {
+            int x=cx, y=middle;
+            for (int step=1; step<=40; ++step) {
+                const float angle=step*0.28f + now/220.0f;
+                int nx=cx+roundf(cosf(angle)*step*0.52f), ny=middle+roundf(sinf(angle)*step*0.52f);
+                screen.drawWideLine(x,y,nx,ny,3,colors.get(COLOR_PRIMARY));
+                x=nx; y=ny;
+            }
+        }
+    } else {
+        const bool typing=strcmp(current->name,"typing")==0, talking=strcmp(current->name,"speaking")==0;
+        const float openness=now%3900 < 145 ? 0.0f : 1.0f;
+        const int lift=talking ? roundf(sinf(now/100.0f)*3) : typing ? 4 : 0;
+        m5avatar::Gaze gaze(0,typing ? sinf(now/130.0f) : sinf(now/1700.0f));
+        m5avatar::DrawContext frame(current->expression,0,&colors,gaze,openness,gaze,openness,
+            0,"",0,1,16,m5avatar::BatteryIconStatus::invisible,0,nullptr);
+        leftEye.draw(&screen,m5avatar::BoundingRect(middle+lift,left),&frame);
+        rightEye.draw(&screen,m5avatar::BoundingRect(middle+lift,right),&frame);
     }
-    const bool dizzy = strcmp(current->name, "dizzy") == 0;
-    const bool typing = strcmp(current->name, "typing") == 0;
-    avatar.setRotation(dizzy ? 9.0f * sinf(now / 70.0f) : typing ? 2.0f * sinf(now / 105.0f) : 0.0f);
-    const bool speaking = strcmp(current->name, "speaking") == 0;
-    avatar.setMouthOpenRatio(speaking ? 0.25f + 0.65f * fabsf(sinf(now / 95.0f)) :
-                             strcmp(current->name, "listening") == 0 ? 0.25f : 0.0f);
+    screen.pushSprite(0,0);
 }
 }  // namespace
 
@@ -97,14 +114,10 @@ void setup() {
     M5.begin(cfg);
     Serial.begin(115200);
     M5.Display.setRotation(1);
-    m5avatar::ColorPalette colors;
-    colors.set(COLOR_PRIMARY, M5.Display.color565(48, 74, 67));
-    colors.set(COLOR_BACKGROUND, M5.Display.color565(244, 239, 211));
-    avatar.setColorPalette(colors);
-    // The upstream face draws into a 320 x 240 sprite centered on its bounding rectangle.
-    avatar.setPosition((M5.Display.height() - 240) / 2, (M5.Display.width() - 320) / 2);
-    avatar.setScale(fminf(M5.Display.width() / 320.0f, M5.Display.height() / 240.0f));
-    avatar.init();
+    colors.set(COLOR_PRIMARY, M5.Display.color565(180, 242, 201));
+    colors.set(COLOR_BACKGROUND, M5.Display.color565(15, 24, 36));
+    screen.setColorDepth(16);
+    screen.createSprite(M5.Display.width(), M5.Display.height());
 }
 
 void loop() {
