@@ -660,6 +660,9 @@ class App:
             return self.tell("Finish the current question first.")
         if not words.strip():return False
         def received(reply):
+            # Routed retrieval returns its rows for the desktop's Open found original action.
+            if isinstance(reply, list):
+                reply = self.actions.report_search(reply)
             self.answer(reply,aloud,kind="Visual reply" if image is not None else "Reply")
             if notify: notify(reply)
         mode=self.actions.mode()
@@ -676,7 +679,7 @@ class App:
                 return False
         activity=self.track.get()
         semantic=self.j.get("semantic_enabled")=="on"
-        routing=self.j.get("router_enabled")=="on" and mode=="local" and image is None
+        routing=self.actions.routes_locally() and image is None
         checkpoint_text=" · ".join(filter(None,(self.j.get("project"),self.j.get("next"))))
         self.j.add("Visual question" if image is not None else "Question",words);self.refresh_rows()
         if image is not None:
@@ -689,8 +692,7 @@ class App:
                 route=intent(words)
                 if route=="checkpoint" and checkpoint_text:return checkpoint_text
                 if route=="search":
-                    found=self.library.search(words,limit=3,semantic=semantic)
-                    if found:return "\n\n".join(self.library.describe(item,240) for item in found)
+                    return self.library.search(words,limit=3,semantic=semantic)
             p=online_prompt if online_prompt is not None else companion_prompt(self.library,words,include_activity=activity,semantic=semantic)
             if mode=="codex": return ask_codex(p)
             last=0

@@ -1,0 +1,10 @@
+question,expected,baseline_route,updated_route,baseline_first_content_ms,updated_first_content_ms,baseline_final_ms,updated_final_ms,baseline_contains_fact,updated_contains_fact,opened_expected_note
+What had I planned to tackle next when I paused the desk lamp work?,checkpoint,chat,checkpoint,4068,620,5186,624,True,True,
+Remind me of the next step for my lamp project.,checkpoint,chat,checkpoint,3201,642,4435,648,False,True,
+I am back at my workbench. Please bring back the task I left unfinished.,checkpoint,chat,checkpoint,3988,651,7334,655,True,True,
+Do you still have the note I kept about the ceramic cap washer?,search,chat,search,4055,1604,6723,1675,True,True,True
+Pull up my saved copper hinge decision.,search,direct,direct,223,176,260,226,True,True,True
+Show me the note I saved on the foam pad dimensions.,search,direct,direct,189,178,218,242,True,True,True
+What is a countersink?,chat,chat,chat,3805,4323,9093,14504,,,
+Suggest a name for a friendly robot.,chat,chat,chat,4253,4538,5950,6958,,,
+What is the difference between a nut and a washer?,chat,chat,chat,4066,4962,11362,10708,,,

@@ -133,6 +133,14 @@ In a separate run a paired phone created all 200 items again. From the search fi
 .venv\Scripts\python.exe scripts\benchmark_mixed_continuity.py --desktop --output desktop-results.json
 ```
 
+### Asking Sprout to resume work or find a save
+
+With the optional local intent router enabled, Sprout can answer a question about your last checkpoint directly and open the original for a saved-item answer. You can enable the router from **Saves → Memory controls → Set up local intent router**. The Qwen3-0.6B service runs on the laptop. The router selects an answer source and has no tools or write access.
+
+On the published v0.4.7 classifier, the model chose ordinary chat for all 90 English questions. The updated router selected the expected answer source for 36/36 development questions, 33/36 questions used during review and 18/18 separately worded final checks. Three saved-item questions in the review set still went to ordinary chat, including a question about a label in an uploaded photo. These are small, balanced sets of written questions. [Questions, expected routes and actual decisions](validation/router-questions-windows.csv)
+
+A separate Windows test typed nine questions into the floating pet using a temporary profile. It saved a project checkpoint and three distinct workshop notes. Time started at submission and stopped when the first answer text appeared, excluding the thinking indicator. Sprout gave the saved checkpoint for all three requests in **620–651 ms**, compared with **3.2–4.1 s** for the first answer text on v0.4.7. All three searches returned the expected fact, and **Open found original** opened the correct note each time. The three general questions still used the local chat model. The test rejected external socket connections. [Desktop results and timings](validation/router-desktop-windows.csv)
+
 ### From phone focus to visible robot eyes
 
 A paired phone alternated between requesting focus directly and approving a robot request. Timing started before sending the authenticated command. It ended after the laptop committed the change, the phone received its acknowledgement and the simulator mapped the matching focus or idle bitmap.

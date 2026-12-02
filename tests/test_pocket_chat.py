@@ -76,6 +76,27 @@ class PocketChatTest(unittest.TestCase):
         self.assertIn("wood stand",app.pocket_message.get())
         self.assertEqual(self.root.state(),"withdrawn")
 
+    def test_local_recall_opens_the_answered_note_then_clears_a_stale_match(self):
+        app = self.app
+        app.actions.provider.set("local")
+        app.j.set("router_enabled", "on")
+        app.library.message("Dovetail jig clearance is 12 mm.")
+        app.library.message("Vellum cover is 7 mm.")
+        for query, expected in (("/find vellum", "Vellum cover is 7 mm."),
+                                ("Do you have the note I kept about dovetail?", "Dovetail jig clearance is 12 mm.")):
+            app.pocket_draft.set(query)
+            self.panel.submit()
+            self.finish()
+            self.assertIn("Open found original", app.pocket_message.get())
+            self.panel.menu.invoke("Open found original")
+            self.assertEqual(app.pocket_message.get(), expected)
+        app.pocket_draft.set("Do you have the screenshot I saved about zebralight?")
+        self.panel.submit()
+        self.finish()
+        self.assertEqual(app.pocket_message.get(), "No matching saves.")
+        self.panel.menu.invoke("Open found original")
+        self.assertEqual(app.pocket_message.get(), "Find a saved item first.")
+
     def test_voice_stop_cancel_and_clipboard(self):
         app=self.app
         path=Path(self.home.name)/"sample.wav"

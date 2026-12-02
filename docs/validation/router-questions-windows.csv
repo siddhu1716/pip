@@ -1,0 +1,91 @@
+set,question,expected,v0.4.7,updated,v0.4.7_ms,updated_ms
+development,What was the next thing on my list when I stopped yesterday?,checkpoint,chat,checkpoint,434,671
+development,Do you still have the screenshot of the terminal error I kept?,search,chat,search,348,0
+development,What is a countersink?,chat,chat,chat,301,625
+development,I just reopened the lamp project. What should I pick up first?,checkpoint,chat,checkpoint,359,721
+development,Find the note I saved about the ceramic cap.,search,chat,search,306,0
+development,How should I approach a brand new lamp project?,chat,chat,chat,430,0
+development,I forgot where I paused my current work. Can you remind me?,checkpoint,chat,checkpoint,330,756
+development,I bookmarked a link about adhesives. Can you pull it up?,search,chat,search,350,0
+development,Give me three next steps for learning to draw.,chat,chat,chat,322,714
+development,Can we pick up the task I left unfinished?,checkpoint,chat,checkpoint,273,890
+development,Where is my saved photo of the hinge?,search,chat,search,285,0
+development,Save this note about my ceramic lamp.,chat,chat,chat,315,0
+development,Which step did I leave for myself on this project?,checkpoint,chat,checkpoint,324,509
+development,Look in my saves for the old train ticket.,search,chat,search,303,0
+development,Start a new focus session.,chat,chat,chat,280,0
+development,What had I planned to tackle in my next session?,checkpoint,chat,checkpoint,286,435
+development,Bring up the reel I sent you on wheel bearings.,search,chat,search,304,0
+development,Please delete the screenshot I kept.,chat,chat,chat,271,0
+development,Continue from my last work checkpoint.,checkpoint,chat,checkpoint,278,421
+development,What thickness did the foam pad note I saved mention?,search,chat,search,307,0
+development,Draft an email to the printer.,chat,chat,chat,444,0
+development,What was my stopping point on the lamp?,checkpoint,chat,checkpoint,542,462
+development,Did I keep a reference on copper finishes?,search,chat,search,361,0
+development,Explain why my source code won't compile.,chat,chat,chat,557,665
+development,Bring back the next action I wrote for myself.,checkpoint,chat,checkpoint,436,642
+development,Can I see the manual I put in my library?,search,chat,search,384,0
+development,What is the difference between a URL and a bookmark?,chat,chat,chat,377,644
+development,I am back after lunch. Where was I with this project?,checkpoint,chat,checkpoint,369,470
+development,Which link did I save for the printing service?,search,chat,search,366,0
+development,Suggest a name for my robot.,chat,chat,chat,332,0
+development,What did I say I would work on next?,checkpoint,chat,checkpoint,356,390
+development,I need the receipt screenshot I shared with you last week.,search,chat,search,431,0
+development,Make a checklist before I return to work tomorrow.,chat,chat,chat,378,0
+development,Which bit of work was I about to do before the break?,checkpoint,chat,checkpoint,369,468
+development,Retrieve my annotation on the vellum swatch.,search,chat,search,340,421
+development,Resize this picture so I can save it.,chat,chat,chat,318,0
+review,The break ran long. Can you catch me up on where I stopped with the mosaic?,checkpoint,chat,checkpoint,437,557
+review,What piece of work did I promise myself I'd do after yesterday's session?,checkpoint,chat,checkpoint,415,495
+review,What was left unfinished on the radio bench?,checkpoint,chat,checkpoint,380,373
+review,Can I pick up at my last checkpoint?,checkpoint,chat,checkpoint,354,440
+review,Which task had I put on hold when I stopped working?,checkpoint,chat,checkpoint,384,449
+review,"Before I start again, what was the next bit of the kiln job?",checkpoint,chat,checkpoint,394,469
+review,What was the active project and what was I about to do?,checkpoint,chat,checkpoint,384,444
+review,Could you remind me what I was in the middle of?,checkpoint,chat,checkpoint,407,436
+review,What action did I record for when I returned?,checkpoint,chat,checkpoint,364,451
+review,Recover my stopping place on the box design.,checkpoint,chat,checkpoint,355,456
+review,We left the mounting plate halfway done. What did we plan to do next?,checkpoint,chat,checkpoint,463,484
+review,What did I mark as next for this design?,checkpoint,chat,checkpoint,396,422
+review,Show me the old measurement that I sent from my phone.,search,chat,search,371,426
+review,Read the margin note on the proof I put away.,search,chat,chat,345,420
+review,Did I bookmark that episode about finishes?,search,chat,search,321,0
+review,What was the size on the label in my uploaded photo?,search,chat,chat,396,437
+review,I can't locate my saved receipt for the capacitor.,search,chat,search,376,0
+review,Get me the picture of the wiring from my collection.,search,chat,search,390,413
+review,Bring back that acetate guide from my bookmarks.,search,chat,search,369,0
+review,Where did I store the link to the soldering station?,search,chat,chat,416,426
+review,Could you look up the note I filed on insulation?,search,chat,search,371,0
+review,I need the design reel that I sent to Pip.,search,chat,search,361,0
+review,What text was on the sign in the photo I shared?,search,chat,search,419,0
+review,Retrieve the original URL from my tool reference.,search,chat,search,362,380
+review,Write me a shopping list for a mosaic.,chat,chat,chat,348,0
+review,Please move my saved receipt into a new folder.,chat,chat,chat,359,0
+review,How can I save a picture from my phone?,chat,chat,chat,362,0
+review,What's a galvanometer?,chat,chat,chat,310,359
+review,Where should I begin with my very first circuit?,chat,chat,chat,335,413
+review,Find a good way to learn soldering.,chat,chat,chat,327,400
+review,Draft a next-step plan for my new job.,chat,chat,chat,328,0
+review,Turn on focus for half an hour.,chat,chat,chat,321,0
+review,What do users mean by 'project checkpoint'?,chat,chat,chat,318,681
+review,Delete my saved link to the old station.,chat,chat,chat,324,0
+review,How are you today?,chat,chat,chat,283,428
+review,Tell me about the history of enamelware.,chat,chat,chat,313,460
+final-check,Back from dinner. What did I leave for my next shift?,checkpoint,chat,checkpoint,382,500
+final-check,Can you remind me where yesterday's studio session ended?,checkpoint,chat,checkpoint,357,446
+final-check,Which job was in progress when I packed up the tools?,checkpoint,chat,checkpoint,365,431
+final-check,What had I decided to try after I got the receiver working?,checkpoint,chat,checkpoint,355,523
+final-check,Tell me where we stopped with the speaker cabinet.,checkpoint,chat,checkpoint,347,367
+final-check,What's my next move according to the checkpoint?,checkpoint,chat,checkpoint,352,399
+final-check,I sent you a photo of a blue terminal block. Can you show it again?,search,chat,search,450,0
+final-check,What did the calibration note I kept say about offset?,search,chat,search,353,0
+final-check,Is the bookmark to the old manual still in my library?,search,chat,search,352,0
+final-check,Please look for the receipt from my solder order last Tuesday.,search,chat,search,372,433
+final-check,What colour was the dial on the picture I uploaded last spring?,search,chat,search,366,413
+final-check,Can you bring back my saved sketch for the hinge?,search,chat,search,380,0
+final-check,How would you design a lamp from scratch?,chat,chat,chat,353,381
+final-check,Move my archived note to the weekend list.,chat,chat,chat,375,0
+final-check,Could you please write a short welcome message?,chat,chat,chat,351,0
+final-check,What is the capital of Portugal?,chat,chat,chat,358,367
+final-check,Do you think a wooden robot should have eyebrows?,chat,chat,chat,382,379
+final-check,How would a next-generation battery work?,chat,chat,chat,344,369

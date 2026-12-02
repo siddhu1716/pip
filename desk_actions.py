@@ -30,6 +30,9 @@ class DeskActions:
     def mode(self):
         return self.provider.get()
 
+    def routes_locally(self):
+        return self.mode() == "local" and self.app.j.get("router_enabled") == "on"
+
     def provider_menu(self, menu):
         sub = tk.Menu(menu, tearoff=False)
         for value, name in (
@@ -227,6 +230,12 @@ class DeskActions:
         else:
             os.startfile(self.app.library.media / item["source"])
 
+    def report_search(self, items):
+        self.matches = items
+        if not items:
+            return "No matching saves."
+        return self.app.library.describe(items[0], 350) + "\n\n+  ·  Open found original"
+
     def handle(self, words, notify):
         if words.casefold() in (
             "/tools",
@@ -283,24 +292,23 @@ class DeskActions:
             and not re.search("sav|lik|kept", words, re.I)
         ):
             return False
+        if self.region is None and self.routes_locally() and not words.startswith("/"):
+            from local_routing import explicit_search
+            # A broad prefix like "find" or "what was the" can introduce a new question.
+            if not explicit_search(words):
+                return False
         query=words[match.end():].strip(" ?.")
         if self.app.j.get("semantic_enabled")=="on":
-            def found(items):
-                self.matches=items
-                notify(self.app.library.describe(items[0],350)+"\n\n+  ·  Open found original" if items else "No matching saves.")
-            self.app.task("Searching saved items",lambda:self.app.library.search(query,limit=4,semantic=True),found,notify)
+            self.app.task("Searching saved items",lambda:self.app.library.search(query,limit=4,semantic=True),
+                          lambda items: notify(self.report_search(items)),notify)
             return True
-        self.matches = self.app.library.search(query)
+        items = self.app.library.search(query)
         if (
-            self.matches
+            items
             or words.startswith("/find ")
             or re.search(r"\b(save[ds]?|liked|kept|mount I)\b", words, re.I)
         ):
-            notify(
-                self.app.library.describe(self.matches[0], 350)
-                + "\n\n+  ·  Open found original"
-                if self.matches
-                else "No matching saves."
-            )
+            notify(self.report_search(items))
             return True
+        self.matches = []
         return False
