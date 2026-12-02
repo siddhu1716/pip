@@ -36,6 +36,7 @@ class PairingTest(unittest.TestCase):
         from endpoint_robot import DeviceClient
         with tempfile.TemporaryDirectory() as tmp:
             app=App(tk.Tk(),Path(tmp) / "desktop")
+            app.saved.link_previews.set(False)
             server=None
             try:
                 app.open_tab(app.desk)
