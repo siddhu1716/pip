@@ -1,0 +1,38 @@
+name: Windows screen reader
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/g1-private-foundation]
+    paths:
+      - '.github/workflows/screen-reader.yml'
+      - 'accessible_windows.py'
+      - 'native/**'
+      - 'tests/fixtures/nvda_speech_probe.py'
+      - 'scripts/qualify_screen_reader.py'
+permissions:
+  contents: read
+jobs:
+  keyboard:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-desktop.txt
+      - run: python -m pip install -r requirements-desktop.txt
+      - name: Prepare portable NVDA
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP nvda_2026.3.2.exe
+          $portable = Join-Path $env:RUNNER_TEMP pip-test-reader
+          Invoke-WebRequest 'https://download.nvaccess.org/releases/2026.3.2/nvda_2026.3.2.exe' -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne 'daf2abfe6f94ba4cb842d39f1a65224a6c6954ad1cb965332d554b70169bd13e') {
+            throw 'The NVDA download did not match its pinned digest.'
+          }
+          $process = Start-Process $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList "--create-portable-silent --portable-path `"$portable`" --minimal --no-sr-flag --disable-addons"
+          if ($process.ExitCode -ne 0) { throw "Portable setup exited with $($process.ExitCode)." }
+      - name: Read the checkpoint and saved-items controls during keyboard navigation
+        run: python scripts/qualify_screen_reader.py "$env:RUNNER_TEMP/pip-test-reader"
