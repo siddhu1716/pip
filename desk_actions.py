@@ -23,6 +23,7 @@ class DeskActions:
         self.region = None
         self.region_version = 0
         self.selecting = False
+        self.cancel_selection = None
         self.matches = []
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
@@ -76,8 +77,12 @@ class DeskActions:
             return self.app.tell("Capture is paused or this app is excluded.")
         generation = self.app.privacy_generation
 
+        def blocked():
+            return (self.app.capture_paused() or generation != self.app.privacy_generation
+                    or excluded_window(window_context(hwnd), self.app.excluded_apps))
+
         def preview(image):
-            if self.app.capture_paused() or generation != self.app.privacy_generation:
+            if image is None or blocked():
                 return
             self.app.pocket()
             pet = self.app.mini
@@ -86,11 +91,13 @@ class DeskActions:
             self.attach(pet.panel, image, "Window")
 
         def failed(_):
+            if blocked():
+                return
             self.app.pocket()
             self.app.mini.quick_chat(write=True)
             self.app.pocket_message.set("Couldn’t capture this window. Use + → Point at my screen to select an area.")
 
-        self.app.task("Capturing window", lambda: ImageGrab.grab(window=hwnd), preview, failed)
+        self.app.task("Capturing window", lambda: None if blocked() else ImageGrab.grab(window=hwnd), preview, failed)
 
     def attach(self, panel, image, label):
         self.region_version += 1
@@ -123,6 +130,7 @@ class DeskActions:
 
         def restore(image):
             self.selecting = False
+            self.cancel_selection = None
             panel.pet.deiconify()
             panel.show()
             panel.write()
@@ -131,12 +139,28 @@ class DeskActions:
 
         def begin():
             try:
-                select_region(self.app.root, restore, circle=circle)
+                if (self.app.capture_paused() or self.app.privacy_generation != generation
+                        or visible_exclusion(self.app.excluded_apps)):
+                    restore(None)
+                    self.app.pocket_message.set("Screen selection cancelled by capture settings.")
+                    return
+                self.cancel_selection = select_region(self.app.root, restore, circle=circle)
             except Exception as error:
                 restore(None)
                 self.app.pocket_message.set(str(error))
 
-        self.app.root.after(180, begin)
+        timer = self.app.root.after(180, begin)
+        def cancel_pending():
+            self.app.root.after_cancel(timer)
+            restore(None)
+        self.cancel_selection = cancel_pending
+
+    def clear_screen_capture(self):
+        if self.cancel_selection:
+            self.cancel_selection()
+        self.drop_region()
+        if self.app.mini and self.app.mini.panel and self.app.mini.panel.visible:
+            self.app.mini.panel.render()
 
     def read_region(self, notify):
         from saved_items import windows_capture

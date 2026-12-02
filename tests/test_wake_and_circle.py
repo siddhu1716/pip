@@ -1,6 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
+import time
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,45 @@ class WakeAndCircleTest(unittest.TestCase):
         self.addCleanup(home.cleanup)
         self.app = App(tk.Tk(), Path(home.name))
         self.addCleanup(self.app.close)
+
+    def test_privacy_stops_pending_and_visible_screen_selection(self):
+        app = self.app
+        app.pocket()
+        app.mini.quick_chat(write=True)
+        panel = app.mini.panel
+        image = Image.new("RGB", (160, 100), "green")
+        def wait_for(condition):
+            end = time.monotonic() + 4
+            while not condition() and time.monotonic() < end:
+                app.root.update()
+                time.sleep(.01)
+            self.assertTrue(condition())
+
+        with patch("devices.visible_exclusion", return_value=False) as excluded, patch(
+                "screen_region.ImageGrab.grab", return_value=image) as grab:
+            panel.menu.invoke("Circle something…")
+            app.toggle_capture_pause()
+            self.assertFalse(app.actions.selecting)
+            app.toggle_capture_pause()
+            panel.menu.invoke("Point at my screen…")
+            excluded.return_value = True
+            wait_for(lambda: not app.actions.selecting)
+            grab.assert_not_called()
+            excluded.return_value = False
+            panel.menu.invoke("Circle something…")
+            wait_for(lambda: grab.call_count == 1)
+            overlay = app.root.grab_current()
+            self.assertIsNotNone(overlay)
+            app.toggle_capture_pause()
+            self.assertFalse(overlay.winfo_exists())
+            self.assertIsNone(app.actions.region)
+            self.assertFalse(app.actions.selecting)
+            app.toggle_capture_pause()
+            app.actions.attach(panel, image, "Window")
+            self.assertIsNotNone(panel.thumb)
+            app.toggle_capture_pause()
+            self.assertIsNone(panel.thumb)
+            self.assertEqual(panel.canvas.itemcget(panel.preview_window,"state"), "hidden")
 
     def test_wake_question_uses_attached_crop_and_stale_events_are_ignored(self):
         app = self.app

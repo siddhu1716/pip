@@ -86,3 +86,4 @@ def select_region(parent, callback, circle=False):
     user.SetWindowPos(hwnd, -1, left, top, width, height, 0x0040)
     overlay.focus_force()
     overlay.grab_set()
+    return finish

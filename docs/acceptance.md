@@ -58,3 +58,9 @@ On December 3, the secure phone controller passed the following journeys in both
 | Start focus, forget the phone, then reload | The laptop applied focus and the phone returned to the pairing screen after reload. |
 
 These checks cover the web controller. iPhone Safari, installation on a phone and trust of the laptop certificate still need a physical device.
+
+## Desktop capture controls
+
+On December 3 a fresh profile received a labelled 16 kHz question through the desktop dictation button. The capture worker streamed WAV bytes to Windows speech, which put “Where did I leave off” in the text field. Pausing immediately after submitting the same audio as a voice question discarded the resulting transcript. Dismissing Sprout, pausing an open recording and closing Pip each released the question worker. The synthetic profile contained zero WAVs and zero recording journal entries after these checks.
+
+In the screen picker, pausing during its opening delay prevented the screenshot. An excluded window becoming visible during that delay also prevented capture. Pausing an open selection closed the overlay and pausing an attached selection cleared its thumbnail. These checks supplied fixture pixels and audio at the capture boundary.

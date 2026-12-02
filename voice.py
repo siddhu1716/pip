@@ -12,11 +12,11 @@ def powershell(script, text="", extra_env=None, timeout=180):
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     prefix = "[Console]::InputEncoding=[Text.UTF8Encoding]::new($false); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $ErrorActionPreference='Stop'; "
     proc = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", prefix+script],
-                          input=text, capture_output=True, encoding="utf-8", errors="replace",
+                          input=text if isinstance(text, bytes) else text.encode("utf-8"), capture_output=True,
                           env={**os.environ, **(extra_env or {})}, creationflags=flags, timeout=timeout)
     if proc.returncode:
         raise RuntimeError("Windows speech failed. Check the installed speech language and default audio device.")
-    return proc.stdout.strip()
+    return proc.stdout.decode("utf-8", errors="replace").strip()
 
 
 def speak(text):
@@ -37,7 +37,7 @@ def spoken_wave(text, directory):
     return path.read_bytes()
 
 
-def transcribe(path):
+def transcribe(source):
     result = powershell("""
     Add-Type -AssemblyName System.Speech
     $r=$null
@@ -50,7 +50,13 @@ def transcribe(path):
     $inputWave=$null
     try {
       $r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
-      $inputWave=[IO.File]::OpenRead($env:BUDDY_WAVE)
+      if ($env:BUDDY_WAVE) {
+        $inputWave=[IO.File]::OpenRead($env:BUDDY_WAVE)
+      } else {
+        $inputWave=[IO.MemoryStream]::new()
+        [Console]::OpenStandardInput().CopyTo($inputWave)
+        $inputWave.Position=0
+      }
       $r.SetInputToWaveStream($inputWave)
       while ($true) {
         try { $phrase=$r.Recognize() }
@@ -64,9 +70,10 @@ def transcribe(path):
         [Console]::WriteLine($phrase.Text)
       }
     } finally { $r.Dispose(); if ($inputWave) { $inputWave.Dispose() } }
-    """, extra_env={"BUDDY_WAVE": str(path)}, timeout=1800)
+    """, text=source if isinstance(source, bytes) else "",
+         extra_env={"BUDDY_WAVE": "" if isinstance(source, bytes) else str(source)}, timeout=1800)
     if not result:
-        raise ValueError("Windows found no speech. Your WAV is saved. You can also paste a meeting transcript.")
+        raise ValueError("Windows found no speech. Try again or type your words.")
     return result
 
 
@@ -74,6 +81,11 @@ class Recorder:
     def __init__(self):
         self.path = None
         self.alias = "deskbuddymeeting"
+        self.question = None
+
+    @property
+    def active(self):
+        return self.question is not None or self.path is not None
 
     def command(self, text):
         win = ctypes.windll.winmm
@@ -84,8 +96,12 @@ class Recorder:
             raise RuntimeError(error.value or f"Windows audio error {code}")
 
     def start(self, folder):
-        if self.path:
+        if self.active:
             raise ValueError("A recording is already open.")
+        if folder is None:
+            from question_audio import launch
+            self.question = launch()
+            return
         folder.mkdir(exist_ok=True)
         self.command("open new type waveaudio alias " + self.alias)
         try:
@@ -97,6 +113,18 @@ class Recorder:
         self.path = folder / datetime.now().strftime("meeting-%Y%m%d-%H%M%S-%f.wav")
 
     def stop(self):
+        if self.question is not None:
+            process = self.question
+            try:
+                data, _ = process.communicate(b"stop\n", timeout=8)
+                if process.returncode or not data.startswith(b"RIFF"):
+                    raise RuntimeError("The microphone disconnected before Pip received the question.")
+                return data
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()
+                self.question = None
         path = self.path
         if not path:
             return None
@@ -107,6 +135,10 @@ class Recorder:
         return path
 
     def cancel(self):
+        if self.question is not None:
+            self.question.kill()
+            self.question.communicate()
+            self.question = None
         if self.path:
             self.command("close " + self.alias)
             self.path = None

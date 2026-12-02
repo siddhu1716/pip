@@ -112,7 +112,7 @@ class MicrophoneCheck(tk.Toplevel):
         if self.app.capture_paused():
             self.status.set("Capture is paused. Resume capture to run the check.")
             return
-        if self.app.rec.path or self.app.actions.selecting or self.app.busy & {"Speaking", "Transcribing question", "Thinking"}:
+        if self.app.rec.active or self.app.actions.selecting or self.app.busy & {"Speaking", "Transcribing question", "Thinking"}:
             self.status.set("Finish the current capture or voice turn, then start the check.")
             return
         if not keyword.installed():

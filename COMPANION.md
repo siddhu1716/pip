@@ -28,6 +28,8 @@ The phone controller saves notes, links and photos, searches local memory and re
 
 **Capture a window.** While another app is in front, press **Ctrl+Alt+Space** to attach one snapshot to the compact composer. Review the preview and send your question, save it with **+ → Remember selected area**, or dismiss it with Esc. Each successful visual question consumes its attachment. If Windows has assigned the shortcut to another app, Pip’s right-click menu shows its status.
 
+**Question audio and meeting recordings.** **Dictate**, **Ask aloud**, and Sprout’s voice button send audio from memory to Windows speech on this laptop. Dismissing an active voice question or pausing capture discards it. In the **Meetings** tab, **Start microphone** and **Stop and transcribe** create a WAV you can reopen. Earlier versions also saved voice-question WAVs in the recordings folder. You can review those under **Open recordings**.
+
 **Hands-free questions.** Right-click Sprout and turn on **Listen for Hey Pip or Hello Pip**, or enable it in the **Talk** tab. Say “Hey Pip” or “Hello Pip” and pause. When Sprout shows the listening prompt, ask your question. Windows recognizes both stages locally with the default microphone and an installed English speech language. Wake listening starts off, remembers your choice and pauses during recording and spoken replies. Wake audio stays in memory. Your chosen reply provider handles the question.
 
 **Circle a picture.** Choose **+ → Circle something** or say “Hey Pip”, pause, then “circle something”. Draw around a detail and release. Pip attaches the rectangle enclosing your stroke, with a little padding. Type your question or use the wake phrase again to ask it aloud. Esc cancels the selection.

@@ -247,7 +247,7 @@ class App:
             self.saved.show_item(self.hint_id)
 
     def expression(self):
-        if self.rec.path or self.awaiting_voice:return "listening"
+        if self.rec.active or self.awaiting_voice:return "listening"
         if "Speaking" in self.busy:return "speaking"
         if self.busy & {"Thinking","Drafting notes","Transcribing locally","Transcribing question"}:return "thinking"
         return "focus" if self.active else "idle"
@@ -430,9 +430,12 @@ class App:
         self.privacy_generation += 1
         if not was_paused:
             self.pause_wake()
-            if self.rec.path:
-                path = self.rec.stop()
-                self.j.add("Recording", str(path))
+            if self.rec.active:
+                if self.mic_mode == "meeting":
+                    path = self.rec.stop()
+                    self.j.add("Recording", str(path))
+                else:
+                    self.rec.cancel()
                 self.mic_mode = ""
                 if self.mini and self.mini.panel and self.mini.panel.listening:
                     self.mini.panel.listening = False
@@ -441,7 +444,7 @@ class App:
                 self.rec_button.config(text="Start microphone")
                 self.dict_button.config(text="Dictate")
                 self.aloud_button.config(text="Ask aloud")
-            self.actions.drop_region()
+            self.actions.clear_screen_capture()
         self.tell("Capture resumed." if was_paused else "Audio and screen capture paused for 15 minutes.")
 
     def edit_exclusions(self):
@@ -451,6 +454,7 @@ class App:
             self.excluded_apps = {name.strip().casefold().removesuffix(".exe") for name in names.split(",") if name.strip()}
             self.j.set("excluded_apps", ",".join(sorted(self.excluded_apps)))
             self.privacy_generation += 1
+            self.actions.clear_screen_capture()
 
     def pause_wake(self):
         if self.mic_check is not None and self.mic_check.process is not None:
@@ -465,7 +469,7 @@ class App:
             return
         if not self.wake_enabled.get() or self.closed:
             return
-        if self.capture_paused() or self.actions.selecting or self.rec.path or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
+        if self.capture_paused() or self.actions.selecting or self.rec.active or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
             self.pause_wake()
         elif self.wake.process is None:
             self.wake_status.set("Starting the local microphone…")
@@ -529,15 +533,22 @@ class App:
             if notify: notify(str(text))
         mode="ask" if aloud else "dictate"
         control=self.aloud_button if aloud else self.dict_button
-        if self.rec.path and self.mic_mode!=mode:
+        if self.rec.active and self.mic_mode!=mode:
             return notice("Finish the current microphone recording first.")
         if self.busy & {"Thinking","Transcribing question","Speaking"}:
             return notice("Let Pip finish the current turn first.")
         try:
-            if self.rec.path:
-                path=self.rec.stop();self.mic_mode="";self.record_flag.config(text="")
-                control.config(text="Ask aloud" if aloud else "Dictate")
+            if self.rec.active:
+                try:
+                    audio = self.rec.stop()
+                finally:
+                    self.mic_mode = ""
+                    self.record_flag.config(text="")
+                    control.config(text="Ask aloud" if aloud else "Dictate")
+                generation = self.privacy_generation
                 def got(text):
+                    if generation != self.privacy_generation or self.capture_paused():
+                        return
                     if aloud:
                         return self.spoken_question(text, notify)
                     if self.question.get().strip(): self.question.insert("end"," ")
@@ -545,10 +556,10 @@ class App:
                     self.redraw()
                     self.tell("Review your words, then choose Ask Pip or Ask my dot.")
                 if notify: notify("Transcribing…")
-                self.task("Transcribing question",lambda:transcribe(path),got,notify)
+                self.task("Transcribing question",lambda:transcribe(audio),got,notify)
             else:
                 self.pause_wake()
-                self.rec.start(self.j.home/"recordings");self.mic_mode=mode
+                self.rec.start(None);self.mic_mode=mode
                 stop="Stop & ask" if aloud else "Stop dictating"
                 control.config(text=stop);self.record_flag.config(text="●  MIC ON")
                 self.tell("Speak into your Windows microphone, then press "+stop+".")
@@ -709,9 +720,9 @@ class App:
     def record(self):
         if self.capture_paused():
             return self.tell("Audio and screen capture is paused.")
-        if self.rec.path and self.mic_mode!="meeting":return self.tell("Stop dictation in Talk first.")
+        if self.rec.active and self.mic_mode!="meeting":return self.tell("Stop dictation in Talk first.")
         try:
-            if self.rec.path:
+            if self.rec.active:
                 p=self.rec.stop();self.mic_mode="";self.rec_button.config(text="Start microphone");self.record_flag.config(text="")
                 self.j.add("Recording",str(p));self.refresh_rows();self.run_transcribe(p)
             else:
@@ -956,7 +967,7 @@ class App:
                         if notify: notify(error)
                     else:
                         fn,result=value;fn(result)
-            if not self.indexing and not self.busy and not self.rec.path and time.monotonic()>=self.next_analysis:
+            if not self.indexing and not self.busy and not self.rec.active and time.monotonic()>=self.next_analysis:
                 self.next_analysis=time.monotonic()+8
                 self.saved.index_next()
             self.sync_wake()
@@ -972,7 +983,7 @@ class App:
                         finally:self.events.put(("embedding_done","",count))
                     threading.Thread(target=index_saves,daemon=True).start()
             checking_mic = self.mic_check is not None and self.mic_check.process is not None
-            state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.path or self.wake.process or checking_mic
+            state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.active or self.wake.process or checking_mic
                      else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
             if state != self.privacy_state:
                 self.privacy_state = state
@@ -1008,12 +1019,16 @@ class App:
             server.shutdown();server.server_close();self.endpoint_service=None
 
     def close(self):
-        if self.rec.path:
-            try:self.rec.stop()
-            except Exception as e:
-                messagebox.showerror("Recording still open",str(e));return
         if self.busy and not messagebox.askyesno("Close Pip?","A background task is running. Close Pip and leave its result unsaved?"):
             return
+        if self.rec.active:
+            try:
+                if self.mic_mode == "meeting":
+                    self.rec.stop()
+                else:
+                    self.rec.cancel()
+            except Exception as e:
+                messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
         if self.mic_check is not None:
             self.mic_check.close()

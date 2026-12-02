@@ -114,7 +114,7 @@ class PocketChat(tk.Toplevel):
     def dismiss(self,_event=None):
         if self.app.awaiting_voice:
             self.app.pause_wake()
-        if self.listening and self.app.rec.path:
+        if self.listening and self.app.rec.active:
             try:
                 self.app.rec.cancel()
             except Exception as error:
@@ -137,13 +137,13 @@ class PocketChat(tk.Toplevel):
         self.entry.focus_force()
 
     def voice(self):
-        if not self.listening and self.app.rec.path:
+        if not self.listening and self.app.rec.active:
             self.mode="write"
             self.app.pocket_message.set("Finish the current recording first.")
             return
         self.mode="voice"
         self.app.record_question(aloud=True, notify=self.app.pocket_message.set)
-        self.listening=self.app.mic_mode=="ask" and bool(self.app.rec.path)
+        self.listening=self.app.mic_mode=="ask" and bool(self.app.rec.active)
         if not self.listening:
             self.mode="write"
         self.render()
@@ -235,7 +235,8 @@ class PocketChat(tk.Toplevel):
             self.canvas.coords(self.preview_window,(width-thumb.width)//2,reply_height+6)
             self.canvas.tag_raise(self.preview_window)
         else:
-            self.canvas.itemconfigure(self.preview_window,state="hidden")
+            self.canvas.itemconfigure(self.preview_window,image="",state="hidden")
+            self.thumb = None
         reply_height+=preview_h
         self.height=reply_height+bar_height
         self.width=width
