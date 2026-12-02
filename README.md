@@ -8,7 +8,7 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 ## How Pip works
 
-The optional local wake detector listens for **Hey Pip** and **Hello Pip**. In recorded tests it detected 183 of 200 synthetic wake phrases and triggered on zero of 400 negative clips. Two-microphone acoustic testing is still open. [Wake setup and test results](docs/wake-validation.md)
+The optional local wake detector listens for **Hey Pip** and **Hello Pip**. It recognized 183/200 synthetic wake phrases and had zero false wakes in 10.75 hours of recorded human speech. The live check missed both phrases on the wired and built-in microphones. You can click Sprout to ask a question or use **Check microphone…** to see what the selected input hears. [Wake setup and measurements](docs/wake-validation.md)
 
 Save a link, note or screenshot from a paired phone, then find it by its content or the reason you kept it. Right-click Sprout and choose **Resume project** to see the last checkpoint. **Desk → iPhone → Pair and manage devices** opens the HTTPS phone controller and virtual robot setup. The controller runs in a phone browser. The downloadable native mobile previews use the earlier Wi-Fi receiver. [Pairing guide](COMPANION.md) · [Windows acceptance results](docs/acceptance.md)
 

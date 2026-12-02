@@ -64,3 +64,32 @@ Right-click Sprout and choose **Check microphone…**. Opening the window leaves
 The desktop acceptance test opens this panel through Sprout’s menu and supplies labelled WAVs at the audio input. It checks a recognized phrase, a similar-sounding non-command, silence, the time limit, manual stop, privacy pause, window close and the user's previous wake preference. These file-driven checks do not contribute to the physical accuracy or latency measurements above.
 
 [Upstream English model and keyword spotting documentation](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html) · [Per-clip results](validation/wake-windows.csv)
+
+## False wakes during recorded human speech
+
+Pip processed all 5,559 recordings in the LibriSpeech test-clean and test-other sets. Their transcripts contained zero instances of either wake phrase. The released keyword detector produced **zero false wakes in 10.75 hours of unique recorded speech**. It also produced zero when each subset played as one continuous input with a quarter-second gap between recordings. This second pass contained the same speech and lasted 11.13 hours including gaps. [Dataset and authors](https://www.openslr.org/12/) · [Publisher checksums](https://www.openslr.org/resources/12/md5sum.txt) · [Measured durations and detector hashes](validation/wake-audiobooks-windows.json)
+
+For that recorded-speech condition, zero events in 10.75 hours gives a one-sided 95% upper bound of 0.28 false wakes per hour under a constant-rate Poisson model. Real rooms, laptop speakers, meetings and microphones have different acoustics. The two-microphone results above remain the evidence for live use.
+
+To reproduce, download the original two test archives from OpenSLR. The optional benchmark uses SoundFile to decode their FLAC audio. Install it in the test environment, then run the commands below for each archive. The individual-recording mode can resume from its trial log.
+
+```powershell
+.venv\Scripts\python.exe -m pip install soundfile==0.13.1
+.venv\Scripts\python.exe scripts\benchmark_wake_speech.py .\test-clean.tar.gz --results .\speech-results
+.venv\Scripts\python.exe scripts\benchmark_wake_speech.py .\test-clean.tar.gz --results .\speech-results --continuous
+```
+
+## Time until Sprout shows the question prompt
+
+The desktop replayed the 200 labelled positive WAVs at their original pace. After recognizing a phrase, Pip handed the turn to Windows dictation with a recorded follow-up question. The timer stopped when Sprout’s listening prompt was mapped in the desktop event loop. These timings include model lookahead, the worker handoff and the UI update. Audio hardware and physical display refresh were outside the measurement.
+
+| Successful phrase timings | v0.4.6 median / p95 | Updated desktop median / p95 |
+| --- | --- | --- |
+| Labelled phrase end to visible prompt | 622 / 766 ms | 588 / 742 ms |
+| Detector decision to visible prompt | 106 / 151 ms | 65 / 95 ms |
+
+Both runs detected the same 183/200 phrases. The updated laptop app checks the wake queue every 20 ms while wake listening is active. In four one-minute runs with a silent, paced test input, the desktop used 5.0% and 5.7% of one CPU core with the previous queue and 6.2% and 6.5% with the faster checks. These figures exclude the separate detector and dictation processes. The 742 ms end-to-prompt p95 still exceeds the 700 ms target even with file input. [Matched per-phrase measurements](validation/wake-prompt-windows.csv)
+
+```powershell
+.venv\Scripts\python.exe scripts\benchmark_wake_prompt.py run .\wake-fixtures\manifest.csv --output .\wake-prompt.jsonl
+```

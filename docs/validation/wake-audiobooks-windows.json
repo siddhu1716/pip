@@ -1,0 +1,39 @@
+{
+  "dataset": "LibriSpeech ASR corpus, OpenSLR 12",
+  "dataset_url": "https://www.openslr.org/12/",
+  "recorded_input": "16 kHz mono PCM, default published English keyword model and phrase list",
+  "detector_sha256": {
+    "wake_keyword.py": "521349744890904dcf0b0cbe10b46f06b8cdaa9305c22971b71e39bdc409d112",
+    "wake_keywords.txt": "fd2ac67372e7de5a34381af5e077bc25c17ac2a4f931cdc0d954a4bcd42f9c20",
+    "tokens.txt": "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53",
+    "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx": "1e721676515bcd42a186979733981213c66c80db680e1cc582dfedf3be76e678",
+    "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx": "e40ff43297abe815e8898494c17e71bba2152d9d40fa3eb803f75d0f7533329a",
+    "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx": "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c"
+  },
+  "recordings": 5559,
+  "unique_speech_hours": 10.74501409722222,
+  "upper_95_false_wakes_per_speech_hour_if_poisson": 0.27880207940615376,
+  "continuous_hours_with_250_ms_gaps": 11.130916875,
+  "subsets": [
+    {
+      "subset": "test-clean",
+      "archive_md5": "32fa31d27d2e1cad72775fee3f4849a9",
+      "utterances": 2620,
+      "target_transcripts_excluded": 0,
+      "speech_hours": 5.403466840277778,
+      "individual_false_wakes": 0,
+      "continuous_hours": 5.585341840277778,
+      "continuous_false_wakes": 0
+    },
+    {
+      "subset": "test-other",
+      "archive_md5": "fb5a50374b501bb3bac4815ee91d3135",
+      "utterances": 2939,
+      "target_transcripts_excluded": 0,
+      "speech_hours": 5.341547256944444,
+      "individual_false_wakes": 0,
+      "continuous_hours": 5.545575034722222,
+      "continuous_false_wakes": 0
+    }
+  ]
+}

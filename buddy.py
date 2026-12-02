@@ -85,7 +85,9 @@ class App:
         self.rec = Recorder()
         self.mic_mode = ""
         self.busy = set()
-        self.wake = WakeListener(self.events)
+        self.wake_events = queue.SimpleQueue()
+        self.wake = WakeListener(self.wake_events)
+        self.wake_poll_id = None
         self.mic_check = None
         self.wake_enabled = tk.BooleanVar(root, value=self.j.get("wake_listening") == "on")
         self.wake_status = tk.StringVar(root, value="Wake listening is off.")
@@ -470,6 +472,9 @@ class App:
             self.actions.clear_screen_capture()
 
     def pause_wake(self):
+        if self.wake_poll_id is not None:
+            self.root.after_cancel(self.wake_poll_id)
+            self.wake_poll_id = None
         if self.mic_check is not None and self.mic_check.process is not None:
             self.mic_check.stop()
         if self.wake.process is not None or self.awaiting_voice:
@@ -484,9 +489,20 @@ class App:
             return
         if self.capture_paused() or self.actions.selecting or self.rec.active or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
             self.pause_wake()
-        elif self.wake.process is None:
-            self.wake_status.set("Starting the local microphone…")
-            self.wake.start()
+        else:
+            if self.wake.process is None:
+                self.wake_status.set("Starting the local microphone…")
+                self.wake.start()
+            if self.wake_poll_id is None:
+                self.poll_wake()
+
+    def poll_wake(self):
+        self.wake_poll_id = None
+        while not self.wake_events.empty():
+            _, generation, event = self.wake_events.get_nowait()
+            self.wake_event(generation, event)
+        if not self.closed and self.wake.process is not None and self.wake_enabled.get():
+            self.wake_poll_id = self.root.after(20, self.poll_wake)
 
     def wake_event(self, generation, event):
         if generation != self.wake.generation or not self.wake_enabled.get():
@@ -939,6 +955,9 @@ class App:
         try:
             self.accessibility.poll()
             self.window_shortcut.dispatch()
+            # A cancelled worker can deliver a final event after fast polling stops.
+            if self.wake_poll_id is None and not self.wake_events.empty():
+                self.poll_wake()
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
                 if kind=="paired_focus":
@@ -1050,7 +1069,7 @@ class App:
             self.question_speech.cancel()
         if self.mic_check is not None:
             self.mic_check.close()
-        self.wake.stop()
+        self.pause_wake()
         self.window_shortcut.close()
         self.stop_endpoint()
         self.disconnect_stick()

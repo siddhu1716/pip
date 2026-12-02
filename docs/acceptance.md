@@ -75,6 +75,8 @@ Twelve consecutive open-and-close cycles visited both Desk and Saves in a single
 
 A repeated pairing test exposed a Windows stall while an HTTP worker tried to release old Tk images and variables. Pip now releases sprite images when their windows close and collects the previous desktop’s unreachable objects on the UI thread when reopening. The same HTTPS capture, search, approval, server restart and revocation sequence then passed 15 consecutive times.
 
+A two-hour run against the published v0.4.4 package timed out on the phone search immediately after the second hourly reopen. SQLite integrity and foreign-key checks passed, and all 25 synthetic saves were present. A separate accelerated run reproduced the timeout on the old package after 20 successful cycles. Its phone search worker was finalizing a Tk image while the UI thread waited for the HTTPS response. The same 30-cycle accelerated run passed all 30 on v0.4.6. The test also reopened a backup of the overnight profile with v0.4.6, retrieved the interrupted save over HTTPS and successfully repeated the failed cycle.
+
 ### Foreground keyboard walkthrough
 
 A later foreground keyboard check used portable NVDA 2026.3.2 and a disposable GitHub-hosted Windows desktop. Pip initially saved the checkpoint while NVDA missed the project and next-action announcements. After a change to Windows focus notifications, the screen reader announced both fields and the save button as Tab moved through the form. Space saved the checkpoint. [First failing run](https://github.com/siddhu1716/pip/actions/runs/46976921241) · [Passing keyboard walkthrough](https://github.com/siddhu1716/pip/actions/runs/46979087493)

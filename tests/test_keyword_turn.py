@@ -63,3 +63,36 @@ class KeywordTurnTest(unittest.TestCase):
                 self.assertIsNotNone(dictation.poll())
             finally:
                 listener.stop()
+
+    def test_privacy_pause_cancels_desktop_wake_notifications(self):
+        import time
+        import tkinter as tk
+        from unittest.mock import patch
+        from buddy import App
+
+        with tempfile.TemporaryDirectory() as folder:
+            app = App(tk.Tk(), Path(folder))
+            try:
+                start = app.wake.start
+                with patch.object(app.wake, "start", side_effect=lambda: start(
+                    wake_wave=SAMPLES / "hey-pip.wav", question_wave=SAMPLES / "question.wav"
+                )):
+                    app.wake_enabled.set(True)
+                    app.configure_wake()
+                    detector, question = app.wake.process, app.wake.question_process
+                    self.assertIsNotNone(app.wake_poll_id)
+                    app.toggle_capture_pause()
+                    until = time.monotonic() + 1
+                    while time.monotonic() < until:
+                        app.root.update()
+                        time.sleep(.01)
+                    self.assertTrue(app.capture_paused())
+                    self.assertIsNone(app.wake_poll_id)
+                    self.assertTrue(app.wake_events.empty())
+                    self.assertIsNotNone(detector.poll())
+                    self.assertIsNotNone(question.poll())
+                    self.assertFalse(app.awaiting_voice)
+                    self.assertNotIn("I’m listening", app.pocket_message.get())
+                    self.assertFalse(list(Path(folder).rglob("*.wav")))
+            finally:
+                app.close()
