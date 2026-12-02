@@ -29,6 +29,7 @@ class SavesPanel:
         label(frame,"Saved for later",17,bold=True).pack(anchor="w")
         label(frame,"Why keep this? A few words now will help you find it later.").pack(anchor="w")
         self.note = field(frame)
+        self.note.accessibility_label = "Why keep this save?"
         bar = row(frame)
         button(bar,"Paste link or screenshot",self.paste,True).pack(side="left")
         button(bar,"Add files…",self.add_files).pack(side="left",padx=5)
@@ -38,6 +39,7 @@ class SavesPanel:
         self.inbox_status()
         label(frame,"Find a save by words, project or screenshot text").pack(anchor="w",pady=(9,0))
         self.query = field(frame)
+        self.query.accessibility_label = "Search saved items"
         self.query.bind("<KeyRelease>",lambda _: self.refresh())
         filters = row(frame)
         for name,var,width,options in (
@@ -49,9 +51,11 @@ class SavesPanel:
             widget=(ttk.Combobox(filters,textvariable=var,values=options,state="readonly",width=width)
                     if options else ttk.Entry(filters,textvariable=var,width=width))
             widget.pack(side="left",padx=(2,5))
+            widget.accessibility_label = name
             widget.bind("<<ComboboxSelected>>" if options else "<KeyRelease>",lambda _:self.refresh())
         ttk.Label(frame,textvariable=self.search_status).pack(anchor="w")
         self.tree = ttk.Treeview(frame,columns=("kind","title","note"),show="headings",height=4,selectmode="browse")
+        self.tree.accessibility_label = "Saved items"
         for key,title,width in (("kind","Type",60),("title","Original",220),("note","Why I saved it",270)):
             self.tree.column(key,width=width,stretch=key!="kind")
             self.tree.heading(key,text=title)

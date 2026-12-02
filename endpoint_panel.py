@@ -23,8 +23,10 @@ class EndpointPanel(tk.Toplevel):
         ttk.Button(content,text="Show public certificate",command=self.certificate).pack(anchor="w")
         ttk.Label(content,text="New device name").pack(anchor="w",pady=(9,0))
         self.name=ttk.Entry(content);self.name.pack(fill="x")
+        self.name.accessibility_label="New device name"
         row=ttk.Frame(content);row.pack(fill="x",pady=4)
         self.role=ttk.Combobox(row,values=["phone","robot"],state="readonly",width=10);self.role.set("phone");self.role.pack(side="left")
+        self.role.accessibility_label="Device role"
         ttk.Button(row,text="Create 5-minute pairing code",command=self.invite).pack(side="left",padx=4)
         self.code=tk.StringVar();self.link=""
         ttk.Entry(content,textvariable=self.code,state="readonly").pack(fill="x")

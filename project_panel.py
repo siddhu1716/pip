@@ -31,6 +31,7 @@ class ProjectPanel(tk.Toplevel):
         ttk.Label(content,text="Resume a project").pack(anchor="w")
         projects = app.j.projects()
         self.project = ttk.Combobox(content,values=projects)
+        self.project.accessibility_label = "Choose a project to resume"
         self.project.pack(fill="x")
         self.project.set(app.project.get() or app.j.get("project"))
         self.project.bind("<<ComboboxSelected>>",lambda _:self.load())
@@ -39,6 +40,7 @@ class ProjectPanel(tk.Toplevel):
         for key,label in (*DETAILS,("next_step","Next action")):
             ttk.Label(content,text=label).pack(anchor="w",pady=(3,0))
             self.fields[key]=ttk.Entry(content)
+            self.fields[key].accessibility_label = label
             self.fields[key].pack(fill="x")
         buttons=ttk.Frame(content);buttons.pack(fill="x",pady=6)
         ttk.Button(buttons,text="Save checkpoint",command=self.save).pack(side="left")

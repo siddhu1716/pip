@@ -15,6 +15,8 @@ Tested December 2, 2026 on a plugged-in Windows laptop using fresh profiles. The
 | Idle and keyboard entry | Over 30 s the visible desktop process used 3.38% of one CPU core and 62.9 MiB working set in a fresh profile. This excludes separate inference servers. The registered **Ctrl+Alt+P** shortcut opened the desk and focused the project field. A full screen-reader walkthrough remains open. |
 | Web layout | The landing page passed 16 viewport sizes plus reduced motion, keyboard interaction and image-loading checks. The three phone profiles had no horizontal overflow. |
 
+The v0.4.1 accessibility follow-up exposed the Project name, Next action, Save checkpoint and Quick note names in the Windows UI Automation tree. A keyboard regression test opened the desk, advanced through the checkpoint form with Tab, and saved with Space. The generic Tk provider still reported zero keyboard-focusable nodes to UI Automation in this snapshot while the form accepted the Tab and Space keys in the end-to-end test. Full Narrator navigation and announcement of changes remain unqualified.
+
 ## Search results by question type
 
 The frozen corpus contains near-duplicate notes with different decisions, alternatives, questions and tests. Each query has one designated correct source. The v0.3 baseline found 26 of 50 in the top five, with MRR 0.361. The optional English search pack uses BGE-small, indexed keywords and a MiniLM cross-encoder on five candidates. The Qwen embedding experiment reached 45 of 50 with p95 above 700 ms here. These results describe this corpus and laptop. A heterogeneous personal library and multilingual queries have yet to be evaluated.

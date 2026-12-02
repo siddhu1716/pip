@@ -36,7 +36,8 @@ def label(parent, text, size=10, color=INK, bold=False, wrap=0):
 def button(parent, title, action, primary=False):
     return tk.Button(parent, text=title, command=action, bg=OUT if primary else "#e5eadf",
                      fg="white" if primary else INK, activebackground="#c6d7bd", activeforeground=INK,
-                     relief="flat", borderwidth=0, cursor="hand2", padx=12, pady=6, font=(SANS, 10))
+                     relief="flat", borderwidth=0, cursor="hand2", padx=12, pady=6, font=(SANS, 10),
+                     takefocus=True, highlightthickness=2, highlightcolor="#225f4e", highlightbackground=PAPER)
 
 
 def row(parent):
@@ -145,6 +146,12 @@ class App:
         self.conn_ui()
         self.redraw()
         from window_shortcut import WindowShortcut
+        from accessible_windows import install
+        for widget, name in ((self.project,"Project name"), (self.next_step,"Next action"),
+                             (self.quick,"Quick note"), (self.question,"Ask Pip"),
+                             (self.find,"Search journal"), (self.tree,"Journal entries")):
+            widget.accessibility_label = name
+        install(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
@@ -206,6 +213,8 @@ class App:
         self.project=field(right,self.j.get("project"))
         label(right,"Next step").pack(anchor="w")
         self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5)
+        from accessible_windows import tab_moves_focus
+        tab_moves_focus(self.next_step)
         self.next_step.pack(fill="x",pady=(3,6)); self.next_step.insert("1.0",self.j.get("next"))
         button(right,"Save checkpoint",self.checkpoint,True).pack(anchor="w")
         button(right,"Project checkpoints…",self.project_panel).pack(anchor="w",pady=(3,0))
