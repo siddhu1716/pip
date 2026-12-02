@@ -57,4 +57,10 @@ A later two-clip replay on the array compared standard and Windows raw capture a
 
 The earlier synthetic results still describe file input. The live samples leave sensitivity, false activations per hour and p95 trigger latency unqualified. The 600-clip physical run is pending a repeatable acoustic path.
 
+## Checking the input beside Sprout
+
+Right-click Sprout and choose **Check microphone…**. Opening the window leaves the check off. **Start 15-second check** opens the Windows default input and displays its name. The meter shows the level of the same mono audio blocks the local detector receives. A moving meter shows that sound reached Pip. The separate phrase result shows whether the model recognized a wake command. The check stores neither audio nor a transcript.
+
+The desktop acceptance test opens this panel through Sprout’s menu and supplies labelled WAVs at the audio input. It checks a recognized phrase, a similar-sounding non-command, silence, the time limit, manual stop, privacy pause, window close and the user's previous wake preference. These file-driven checks do not contribute to the physical accuracy or latency measurements above.
+
 [Upstream English model and keyword spotting documentation](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html) · [Per-clip results](validation/wake-windows.csv)

@@ -82,6 +82,7 @@ class App:
         self.mic_mode = ""
         self.busy = set()
         self.wake = WakeListener(self.events)
+        self.mic_check = None
         self.wake_enabled = tk.BooleanVar(root, value=self.j.get("wake_listening") == "on")
         self.wake_status = tk.StringVar(root, value="Wake listening is off.")
         self.awaiting_voice = False
@@ -394,6 +395,7 @@ class App:
         self.auto_voice=tk.BooleanVar(value=False)
         self.check(self.chat,"Speak new replies aloud",self.auto_voice,lambda:None)
         self.check(self.chat, "Listen locally for “Hey Pip” or “Hello Pip”", self.wake_enabled, self.configure_wake)
+        button(self.chat, "Check microphone…", self.open_mic_check).pack(anchor="w")
         tk.Label(self.chat, textvariable=self.wake_status, bg=PAPER, fg=MUTED, anchor="w").pack(fill="x")
         label(self.chat,"Offline commands include /find spring hinge, /focus, /finish, /resume and /remember your note.",10,MUTED).pack(anchor="w")
 
@@ -411,6 +413,12 @@ class App:
             self.sync_wake()
         else:
             self.wake_status.set("Wake listening is off.")
+
+    def open_mic_check(self):
+        if self.mic_check is None:
+            from mic_check import MicrophoneCheck
+            self.mic_check = MicrophoneCheck(self)
+        self.mic_check.lift()
 
     def capture_paused(self):
         return time.time() < self.capture_resume_at
@@ -445,12 +453,16 @@ class App:
             self.privacy_generation += 1
 
     def pause_wake(self):
+        if self.mic_check is not None and self.mic_check.process is not None:
+            self.mic_check.stop()
         if self.wake.process is not None or self.awaiting_voice:
             self.wake.stop()
             self.awaiting_voice = False
             self.wake_status.set("Wake listening is paused.")
 
     def sync_wake(self):
+        if self.mic_check is not None and self.mic_check.process is not None:
+            return
         if not self.wake_enabled.get() or self.closed:
             return
         if self.capture_paused() or self.actions.selecting or self.rec.path or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
@@ -959,7 +971,8 @@ class App:
                             count=index_batch(self.library)
                         finally:self.events.put(("embedding_done","",count))
                     threading.Thread(target=index_saves,daemon=True).start()
-            state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.path or self.wake.process
+            checking_mic = self.mic_check is not None and self.mic_check.process is not None
+            state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.path or self.wake.process or checking_mic
                      else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
             if state != self.privacy_state:
                 self.privacy_state = state
@@ -1002,6 +1015,8 @@ class App:
         if self.busy and not messagebox.askyesno("Close Pip?","A background task is running. Close Pip and leave its result unsaved?"):
             return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        if self.mic_check is not None:
+            self.mic_check.close()
         self.wake.stop()
         self.window_shortcut.close()
         self.stop_endpoint()

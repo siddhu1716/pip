@@ -2,6 +2,8 @@
 
 **Local wake pack.** Run **Set up Pip.cmd** to install the English keyword detector. Then enable **Listen for Hey Pip or Hello Pip** in Sprout’s menu. The keyword model processes short audio blocks on the laptop. Once you see the listening prompt, ask one question. Windows speech provides the fallback for installations without the wake pack. [Recorded results and microphone qualification](docs/wake-validation.md)
 
+**Test your microphone.** Right-click Sprout and choose **Check microphone… → Start 15-second check**. Wait for the input name and level meter, then say “Hey Pip” or “Hello Pip.” The result shows whether Pip detected a wake phrase and the highest input level. The check ends on detection or after 15 seconds of audio. **Stop check**, closing the window, and pausing capture also release the input. No recording or transcript is saved. **Sound settings** opens the Windows input selector. After changing inputs, start a new check.
+
 Press **Ctrl+Alt+P** to open the desk from the keyboard and focus the project field. Use **Tab** to reach the remaining inputs and buttons. To work entirely offline with the local library, clear **Saves → Memory controls → Fetch public link previews**, use the local reply provider and leave external connectors disconnected. Your saved URLs and notes remain searchable.
 
 To save a checkpoint from the keyboard, type a project name, press **Tab**, type the next action, then press **Tab** and **Space**. **Shift+Tab** moves back from the next-action field.
