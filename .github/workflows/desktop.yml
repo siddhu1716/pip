@@ -2,7 +2,7 @@ name: Windows desktop acceptance
 on:
   push:
     branches: [main, 'codex/g*']
-    paths: ['*.py', '*.ps1', 'scripts/**', 'tests/**', 'requirements-desktop.txt', '.github/workflows/desktop.yml']
+    paths: ['*.py', '*.ps1', 'scripts/**', 'tests/**', 'phone_web/**', 'requirements-desktop.txt', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read

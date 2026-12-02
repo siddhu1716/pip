@@ -265,7 +265,7 @@ class DesktopPet(tk.Toplevel):
             colors = {"Microphone on":"#f9a749", "Capture paused":"#a8afaf", "Cloud provider":"#849cfa", "Selecting screen":"#75dfa1"}
             self.face.itemconfigure(self.privacy_dot, state="normal" if state in colors else "hidden", fill=colors.get(state,"#a8afaf"))
 
-    def popup(self, event):
+    def populate_menu(self):
         menu = self.menu
         menu.delete(0,"end")
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
@@ -273,7 +273,8 @@ class DesktopPet(tk.Toplevel):
         menu.add_command(label="Circle something…",command=lambda:self.select_screen(circle=True))
         menu.add_command(label="Active window: Ctrl+Alt+Space" if self.app.window_shortcut.enabled else "Window shortcut in use by another app",state="disabled")
         menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
-        menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
+        menu.add_command(label="Open desk", accelerator="Ctrl+Alt+P" if self.app.window_shortcut.desk_enabled else "",
+                         command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
         projects=self.app.j.projects()
         if projects:
             resume=self.resume_menu
@@ -297,6 +298,10 @@ class DesktopPet(tk.Toplevel):
             menu.add_command(label="Keyboard input unavailable", state="disabled")
         menu.add_separator()
         menu.add_command(label="Quit Pip", command=lambda:self.after_idle(self.app.close))
+
+    def popup(self, event):
+        self.populate_menu()
+        menu = self.menu
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:

@@ -5,6 +5,7 @@ __pycache__/
 .env
 *.sqlite*
 *.dpapi
+endpoint-identity.json
 client_secret_*.json
 saved-media/
 recordings/

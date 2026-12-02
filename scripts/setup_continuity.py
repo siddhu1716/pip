@@ -17,18 +17,38 @@ MODELS = {
 }
 
 
+FAST_MODEL = "bge-small-en-v1.5-q8_0.gguf"
+FAST_BASE = "https://huggingface.co/ggml-org/bge-small-en-v1.5-Q8_0-GGUF/resolve/f2068edd9b54f2a369549ccc71f70ed273a2a801/"
+RANK_BASE = "https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/resolve/233902d25c440f23af6f7d6e94d2946bac0bee0a/"
+FAST_ASSETS = {FAST_MODEL:(FAST_BASE,36685152,"f046db1dc724cf4f6f0a0c5917e922823b73eb1d27b8f9a9c2797f7866974804")}
+RANK_ASSETS = {
+    "model_quint8_avx2.onnx":(RANK_BASE+"onnx/",23200716,"c80a8b34256ea453093d612e3ac48d3d965a0c0a48c7906709af8b8e28461bf9"),
+    "tokenizer.json":(RANK_BASE,711396,"d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66")}
+
 def start(role, install=False):
     root=data_dir();name,rev,size,sha,port=MODELS[role]
     model=name+"-Q8_0.gguf"
     binary=executable(root)
     if not binary:
         raise RuntimeError("Run Set up Pip.cmd first.")
-    if install:
+    alias="pip-"+role
+    fast = role=="embedding" and (install or (root/"search-ranker"/"model_quint8_avx2.onnx").is_file())
+    if fast:
+        model=FAST_MODEL
+        size=FAST_ASSETS[model][1]
+        port=8100
+        alias="pip-bge-small-en-v1.5"
+        if install:
+            download(root,model,FAST_ASSETS)
+            rank_dir=root/"search-ranker"
+            rank_dir.mkdir(exist_ok=True)
+            for filename in RANK_ASSETS:
+                download(rank_dir,filename,RANK_ASSETS)
+    elif install:
         base=f"https://huggingface.co/Qwen/{name}-GGUF/resolve/{rev}/"
         download(root,model,{model:(base,size,sha)})
     if not (root/model).is_file() or (root/model).stat().st_size!=size:
         raise RuntimeError("Install this model from the Saves tab first.")
-    alias="pip-"+role
     opener=build_opener(ProxyHandler({}))
     def ready():
         try:
@@ -46,8 +66,8 @@ def start(role, install=False):
              "-c","4096","-b","512","-ub","512","-t",str(min(6,os.cpu_count() or 1)),
              "--parallel","1","--no-webui","--offline","--log-disable"]
     if role=="embedding":
-        threads=str(min(8,os.cpu_count() or 1))
-        command += ["--threads",threads,"--threads-batch",threads,"--flash-attn","on","--embedding","--pooling","last"]
+        threads=str(min(4 if fast else 8,os.cpu_count() or 1))
+        command += ["--threads",threads,"--threads-batch",threads,"--flash-attn","on","--embedding","--pooling","cls" if fast else "last"]
     else:
         command += ["--threads-batch",str(min(6,os.cpu_count() or 1)),"--no-repack","--flash-attn","off","--reasoning","off"]
     with (root/(role+"-startup.log")).open("wb") as log:

@@ -8,6 +8,8 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 ## How Pip works
 
+Save a link, note or screenshot from a paired phone, then find it by its content or the reason you kept it. Right-click Sprout and choose **Resume project** to see the last checkpoint. **Desk → iPhone → Pair and manage devices** opens the HTTPS phone controller and virtual robot setup. The controller runs in a phone browser. The downloadable native mobile previews use the earlier Wi-Fi receiver. [Pairing guide](COMPANION.md) · [Windows acceptance results](docs/acceptance.md)
+
 Sprout is the face of a desktop app on your Windows laptop. SQLite stores the journal and saved media references, llama.cpp answers local questions, and Piper speaks replies. Your paired phone and optional ESP32 device use the laptop over a private connection.
 
 | Try this | What happens |

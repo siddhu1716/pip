@@ -1,0 +1,43 @@
+# Pip v0.4 Windows acceptance
+
+Tested December 2, 2026 on a plugged-in Windows laptop using fresh profiles. The phone and robot tests ran against the desktop process over HTTPS. All saved content in the tests was synthetic.
+
+| Journey | Observed result |
+| --- | --- |
+| Preserve and remove saves | 50 notes, links and media fixtures survived export and import. Importing twice created no duplicates. Deleting all 50 removed their database records, local originals and work queue entries. Separate checks covered index and embedding deletion and migration of a legacy SQLite profile. |
+| Find a save by meaning | 45 of 50 questions found their designated source in the first five results across 200 saved notes. Mean reciprocal rank was 0.726. p95 was 315.1 ms from search invocation to ranked records after indexing. The first search, which loaded the ranker, took 1.39 s. |
+| Create and resume | Automated entry and save of a checkpoint took 21 ms. From Sprout’s menu, selecting the project restored its next step. Twenty menu dispatches gave a p95 card-render time of 158 ms. Human typing and menu navigation time are additional. |
+| Use Pip offline | With public link previews switched off, an audit hook rejected external socket connections in the desktop test process. The save, search, screenshot OCR, checkpoint and paired-device flows completed with zero external socket attempts. Local HTTPS and installed models were available. |
+| Inspect a cloud request | A real desktop preview showed the typed question with zero saves selected. Choosing **Keep local** dismissed it. The payload assembly test checked that only explicitly selected context was included. |
+| Pair phones and approve robot actions | Three isolated Chromium profiles at 390, 360 and 768 pixels paired through the actual controller. A phone saved a link with a reason and a screenshot. Another found the link. Windows OCR read the screenshot. The eyes reflected the approved focus state. Revocation, expiring and consumed codes, secure cookies and reconnect were checked. |
+| Restart and reconnect | The simulator reopened with the same protected credential and defaulted to muted. Restarting the receiver on the same address preserved the laptop checkpoint, active focus and paired identities. The robot could not read the phone search endpoint. |
+| Voice | A recorded 16 kHz question reached the paired robot endpoint and returned audible-format WAV data. In the standard Tk event loop, five warm checkpoint turns returned complete audio 0.21–0.47 s after transcription, 1.24–1.57 s end to end. In a mixed browser and GUI automation run the same path took 4.10 s after transcription. These are receipt times. Physical speaker onset, long generated answers and actual Wi-Fi latency remain unmeasured. |
+| Idle and keyboard entry | Over 30 s the visible desktop process used 3.38% of one CPU core and 62.9 MiB working set in a fresh profile. This excludes separate inference servers. The registered **Ctrl+Alt+P** shortcut opened the desk and focused the project field. A full screen-reader walkthrough remains open. |
+| Web layout | The landing page passed 16 viewport sizes plus reduced motion, keyboard interaction and image-loading checks. The three phone profiles had no horizontal overflow. |
+
+## Search results by question type
+
+The frozen corpus contains near-duplicate notes with different decisions, alternatives, questions and tests. Each query has one designated correct source. The v0.3 baseline found 26 of 50 in the top five, with MRR 0.361. The optional English search pack uses BGE-small, indexed keywords and a MiniLM cross-encoder on five candidates. The Qwen embedding experiment reached 45 of 50 with p95 above 700 ms here. These results describe this corpus and laptop. A heterogeneous personal library and multilingual queries have yet to be evaluated.
+
+| Question type | In top five | MRR | Missed source IDs |
+| --- | --- | --- | --- |
+| Literal | 17 / 17 | 1.000 | None |
+| Partial paraphrase | 14 / 17 | 0.59 | P112, P128, P171 |
+| Full paraphrase | 14 / 16 | 0.58 | P043, P160 |
+
+[Per-query ranks, timings and top five results](validation/continuity-windows.json) · [Benchmark runner](../scripts/benchmark_continuity.py) · [Frozen collection](../tests/fixtures/continuity_corpus.py)
+
+## Reproduce the software checks
+
+Use Python 3.12 with Tk on Windows and install the desktop requirements. The test suite uses temporary data. To rerun semantic retrieval, first install the optional search pack from **Saves → Memory controls → Set up local semantic search**.
+
+```powershell
+python -m unittest discover -s tests -v
+python scripts/benchmark_continuity.py --semantic --output results.json
+```
+
+## Physical and account checks
+
+The initial speaker-to-built-in-microphone trials missed both wake phrases. There is one physical microphone available here. Qualifying wake accuracy needs 200 labelled positives and 400 negatives or noise clips across two microphones. Sensitivity, false activations per hour and p95 trigger latency are open. No live room recording was used for the unattended run. [Wake qualification harness](../scripts/qualify_wake.py)
+
+The simulator’s 30 authenticated state reads had a loopback p95 of 29.8 ms. The phone-browser, radio, microphone, camera shutter, speaker and display have separate physical acceptance checks. A real iPhone needs a certificate it trusts for the laptop’s address. Native app blocking and physical NFC were outside this release. The Gmail connector was exercised with fixtures only. Live OAuth and the contents of a personal inbox were outside the test.

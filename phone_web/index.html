@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eff5e7"><title>My Pip</title><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/phone.css"><link rel="icon" href="/sprout.png">
+<script defer src="/phone.js"></script></head>
+<body><main><header><img src="/sprout.png" width="70" height="70" alt="Sprout"><div><h1>My Pip</h1><p id="connection" role="status">Connect to your laptop</p></div></header>
+<section id="pair"><h2>Pair this phone</h2><form id="pair-form"><label>One-time code<input name="code" required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button>Pair with Pip</button></form></section>
+<div id="desk" hidden><section><h2 id="project">Current project</h2><p id="next"></p><button id="focus">Start focus</button></section>
+<section><h2>Save to Pip</h2><form id="save-form"><label>Link or note<textarea name="text" rows="2"></textarea></label><label>Screenshot or photo<input name="file" type="file" accept="image/png,image/jpeg"></label><label>Why keep it?<input name="reason"></label><button>Save</button></form></section>
+<section><h2>Find a save</h2><form id="search-form"><label>Search words<input name="query" type="search" required></label><button>Search</button></form><p id="result" aria-live="polite"></p></section>
+<section><h2>Approvals</h2><div id="approvals"></div><button id="refresh" class="secondary">Refresh</button></section>
+<button id="forget" class="secondary">Forget this pairing on this phone</button></div>
+<p id="notice" role="status" aria-live="polite"></p></main></body></html>

@@ -19,6 +19,7 @@ class SavesPanel:
         self.search_status = tk.StringVar(frame)
         self.filter_project = tk.StringVar(frame)
         self.filter_type = tk.StringVar(frame)
+        self.filter_origin = tk.StringVar(frame)
         self.filter_since = tk.StringVar(frame)
         self.frame = frame
         self.scanning = False
@@ -42,6 +43,7 @@ class SavesPanel:
         for name,var,width,options in (
                 ("Project",self.filter_project,13,None),
                 ("Type",self.filter_type,8,("", "Note","Link","Image","Video")),
+                ("Source",self.filter_origin,7,("","Pip","Phone")),
                 ("Since YYYY-MM-DD",self.filter_since,12,None)):
             ttk.Label(filters,text=name).pack(side="left")
             widget=(ttk.Combobox(filters,textvariable=var,values=options,state="readonly",width=width)
@@ -75,6 +77,9 @@ class SavesPanel:
         self.memory_menu.add_command(label="Set up local intent router…", command=lambda:self.setup_model("router"))
         self.memory_menu.add_command(label="Turn off intent routing", command=lambda:self.app.j.set("router_enabled","off"))
         self.memory_menu.add_command(label="Pause local semantic search", command=self.pause_search)
+        self.link_previews=tk.BooleanVar(self.frame,value=self.app.j.get("public_link_previews")!="off")
+        self.memory_menu.add_checkbutton(label="Fetch public link previews",variable=self.link_previews,
+            command=lambda:self.app.j.set("public_link_previews","on" if self.link_previews.get() else "off"))
         controls.bind("<Return>", lambda _: self.memory_menu.tk_popup(controls.winfo_rootx(), controls.winfo_rooty()+25))
         self.refresh()
 
@@ -116,7 +121,8 @@ class SavesPanel:
             self.frame.after_cancel(self.search_timer)
             self.search_timer = None
         q = self.query.get().strip()
-        filters = dict(project=self.filter_project.get().strip(),kind=self.filter_type.get(),since=self.filter_since.get().strip())
+        filters = dict(project=self.filter_project.get().strip(),kind=self.filter_type.get(),since=self.filter_since.get().strip(),
+                       origin=self.filter_origin.get())
         self.render_results(self.library.search(q, **filters),ident)
         self.search_status.set("")
         if q and self.app.j.get("semantic_enabled")=="on":
@@ -157,7 +163,8 @@ class SavesPanel:
 
     def setup_model(self, role, install=True):
         import subprocess, sys
-        if install and not messagebox.askyesno("Set up local model?", f"Install the 639 MB Qwen {role} model on this laptop?",
+        size = "61 MB English search models" if role == "embedding" else "639 MB Qwen routing model"
+        if install and not messagebox.askyesno("Set up local model?", f"Install the {size} on this laptop?",
                                               parent=self.frame):
             return
         def work():
@@ -265,8 +272,8 @@ class SavesPanel:
     def index_next(self):
         from media_context import analyze
         with self.library.connection() as db:
-            row=db.execute("SELECT s.* FROM media_queue q JOIN saves s ON s.id=q.id WHERE q.next_try<=? ORDER BY q.attempts,s.added LIMIT 1",
-                           (time.time(),)).fetchone()
+            row=db.execute("SELECT s.* FROM media_queue q JOIN saves s ON s.id=q.id WHERE q.next_try<=? AND (s.kind!='Link' OR ?)"
+                           " ORDER BY q.attempts,s.added LIMIT 1",(time.time(),self.link_previews.get())).fetchone()
         if not row:return
         item=dict(row)
         self.app.indexing=True

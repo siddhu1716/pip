@@ -66,6 +66,10 @@ class App:
         self.root.withdraw()
         self.j = Journal(home or default_home())
         self.library = SavedItems(self.j.home)
+        from endpoint_store import Endpoints
+        self.endpoints = Endpoints(self.j.home)
+        self.endpoints.apply_focus(self.j)
+        self.endpoint_service = None
         self.active = bool(self.j.get("focus_since"))
         self.events = queue.Queue()
         self.inbox = PhoneInbox(self)
@@ -141,7 +145,7 @@ class App:
         self.conn_ui()
         self.redraw()
         from window_shortcut import WindowShortcut
-        self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window)
+        self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
 
@@ -285,6 +289,10 @@ class App:
     def open_tab(self, tab):
         self.restore()
         self.book.select(tab)
+
+    def keyboard_desk(self):
+        self.open_tab(self.desk)
+        self.project.focus_set()
 
     def log_ui(self):
         label(self.log,"Memory journal",17,bold=True).pack(anchor="w")
@@ -723,6 +731,8 @@ class App:
 
     def phone_ui(self):
         label(self.phone,"Send to Pip",17,bold=True).pack(anchor="w")
+        from endpoint_panel import EndpointPanel
+        button(self.phone,"Pair and manage devices…",lambda:EndpointPanel(self),True).pack(anchor="w")
         label(self.phone,"Forward a screenshot, message or reel to your private Telegram bot. Pip receives it while the pet is running.",
               10,MUTED,wrap=690).pack(anchor="w")
         b=row(self.phone)
@@ -881,9 +891,13 @@ class App:
 
     def tick(self):
         try:
+            self.window_shortcut.dispatch()
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
-                if kind=="semantic_results":
+                if kind=="paired_focus":
+                    if self.endpoints.apply_focus(self.j):
+                        self.active=bool(self.j.get("focus_since"));self.redraw()
+                elif kind=="semantic_results":
                     self.saved.finish_search(name,value)
                 elif kind=="embedding_done":
                     self.embedding_busy=False
@@ -966,6 +980,11 @@ class App:
         finally:
             if not self.closed:self.tick_id=self.root.after(100,self.tick)
 
+    def stop_endpoint(self):
+        if self.endpoint_service:
+            server,_=self.endpoint_service
+            server.shutdown();server.server_close();self.endpoint_service=None
+
     def close(self):
         if self.rec.path:
             try:self.rec.stop()
@@ -976,6 +995,7 @@ class App:
         self.closed=True;self.root.after_cancel(self.tick_id)
         self.wake.stop()
         self.window_shortcut.close()
+        self.stop_endpoint()
         self.disconnect_stick()
         if self.bridge:self.bridge.shutdown();self.bridge.server_close()
         self.j.db.close();self.root.destroy()
