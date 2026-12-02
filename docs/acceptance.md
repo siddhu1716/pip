@@ -132,3 +132,20 @@ In a separate run a paired phone created all 200 items again. From the search fi
 ```powershell
 .venv\Scripts\python.exe scripts\benchmark_mixed_continuity.py --desktop --output desktop-results.json
 ```
+
+### From phone focus to visible robot eyes
+
+A paired phone alternated between requesting focus directly and approving a robot request. Timing started before sending the authenticated command. It ended after the laptop committed the change, the phone received its acknowledgement and the simulator mapped the matching focus or idle bitmap.
+
+| Windows loopback run | Commands | Median | p95 |
+| --- | ---: | ---: | ---: |
+| v0.4.7 | 30 | 589 ms | 919 ms |
+| Updated desktop and simulator | 60 | 96 ms | 118 ms |
+
+All 60 updated commands produced the expected frame. The slowest took 124 ms. In two 45-second idle samples, v0.4.7 made 45 and 44 state requests and used 12.3% of one CPU core in each run. The updated desktop and simulator made 11 display requests in each sample and used 10.4% and 9.7% of one core. These measurements exclude physical Wi-Fi, board firmware and LCD scanout. [Per-command timings](validation/robot-display-windows.csv) · [Paired simulator with focus active](validation/paired-robot-focus.png)
+
+The updated simulator also paired with a published v0.4.7 receiver. When that receiver stopped, the simulator displayed a connection error. It reconnected to the updated receiver on the same port with its existing credential. The phone could still find its saved note and checkpoint. The simulator then displayed the approved focus state and returned to idle when the phone ended focus.
+
+```powershell
+.venv\Scripts\python.exe scripts\benchmark_robot_display.py --trials 60 --output display-results.json
+```
