@@ -46,7 +46,7 @@ class SavesPanel:
         for name,var,width,options in (
                 ("Project",self.filter_project,13,None),
                 ("Type",self.filter_type,8,("", "Note","Link","Image","Video")),
-                ("Source",self.filter_origin,7,("","Pip","Phone")),
+                ("Source",self.filter_origin,12,("","Pip","Phone","Robot","Telegram","Shared folder","Instagram export")),
                 ("Since YYYY-MM-DD",self.filter_since,12,None)):
             ttk.Label(filters,text=name).pack(side="left")
             widget=(ttk.Combobox(filters,textvariable=var,values=options,state="readonly",width=width)

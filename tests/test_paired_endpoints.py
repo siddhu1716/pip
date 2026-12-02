@@ -35,7 +35,7 @@ class PairingTest(unittest.TestCase):
         from endpoint_server import serve
         from endpoint_robot import DeviceClient
         with tempfile.TemporaryDirectory() as tmp:
-            app=App(tk.Tk(),tmp)
+            app=App(tk.Tk(),Path(tmp) / "desktop")
             server=None
             try:
                 app.open_tab(app.desk)
@@ -53,6 +53,7 @@ class PairingTest(unittest.TestCase):
                 one.request("save",{"text":"https://example.org/hinge","reason":"magnetic bracket"})
                 self.assertIn("magnetic bracket",two.request("search",{"query":"bracket"})["result"])
                 self.assertEqual(len(app.library.search("bracket",origin="Phone")),1)
+                self.assertEqual(app.library.search("bracket", origin="Pip"), [])
                 original = "Cut the brass collar to twelve millimetres."
                 for reason in ("Use the caliper.", "Compare with https://example.org/drawing"):
                     one.request("save", {"text": original, "reason": reason})
@@ -63,6 +64,17 @@ class PairingTest(unittest.TestCase):
                     "Use the caliper.", "Compare with https://example.org/drawing",
                 ])
                 self.assertIn("Why saved: Use the caliper.", two.request("search", {"query": "caliper"})["result"])
+                from memory_archive import export_library, import_library
+                from saved_items import SavedItems
+                archive = Path(tmp) / "sources.zip"
+                export_library(app.library, archive)
+                restored = SavedItems(Path(tmp) / "restored")
+                import_library(restored, archive)
+                self.assertEqual(len(restored.search("caliper", origin="Phone")), 1)
+                self.assertEqual(restored.search("caliper", origin="Pip"), [])
+                restored.message(original, note="Checked at the desk")
+                for origin in ("Phone", "Pip"):
+                    self.assertEqual(len(restored.search("caliper", origin=origin)), 1)
                 self.assertEqual(three.request("state")["next"],"Measure the hinge.")
                 self.assertEqual(app.load_project("Fit study").splitlines()[-1],"Next: Measure the hinge.")
                 with self.assertRaises(HTTPError) as denied:robot.request("search",{"query":"hinge"})

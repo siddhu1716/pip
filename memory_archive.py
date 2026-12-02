@@ -120,6 +120,7 @@ def import_library(lib, source):
                             raise ValueError("Invalid source history.")
                         db.execute("INSERT OR IGNORE INTO source_event VALUES(?,?,?)",
                                    (entry["artefact"], entry["origin"], entry["recorded_at"]))
+                    lib.fill_missing_origins(db)
                     db.commit()
                 except BaseException:
                     for path in added:

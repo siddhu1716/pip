@@ -66,11 +66,9 @@ class SavedItems:
             db.execute("""CREATE TABLE IF NOT EXISTS source_event(
                 artefact TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
                 origin TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY(artefact,origin))""")
-            db.execute("""CREATE TRIGGER IF NOT EXISTS save_source AFTER INSERT ON saves
-                BEGIN INSERT INTO source_event VALUES(new.id,'Pip',new.added); END""")
-            db.execute("""INSERT OR IGNORE INTO source_event
-                SELECT id,'Pip',added FROM saves WHERE NOT EXISTS
-                (SELECT 1 FROM source_event WHERE artefact=saves.id)""")
+            # Old versions assigned every new save to the desktop, including phone saves.
+            db.execute("DROP TRIGGER IF EXISTS save_source")
+            self.fill_missing_origins(db)
             from memory_archive import recover_deletions
             recover_deletions(self, db)
             from retrieval import setup
@@ -85,8 +83,15 @@ class SavedItems:
             with db:
                 yield db
 
-    def save_row(self, db, ident, kind, source, title, note, project, ocr="", added=""):
+    @staticmethod
+    def fill_missing_origins(db):
+        db.execute("""INSERT INTO source_event(artefact,origin,recorded_at)
+            SELECT id,'Pip',added FROM saves WHERE NOT EXISTS
+            (SELECT 1 FROM source_event WHERE artefact=saves.id)""")
+
+    def save_row(self, db, ident, kind, source, title, note, project, ocr="", added="", *, origin="Pip"):
         old = db.execute("SELECT note,project FROM saves WHERE id=?", (ident,)).fetchone()
+        recorded_at = added or now()
         note = note.strip()
         if old:
             notes = old["note"].splitlines()
@@ -95,15 +100,17 @@ class SavedItems:
                        ("\n".join(notes + additions), old["project"] or project, ident))
         else:
             db.execute("INSERT INTO saves(id,kind,source,title,note,project,ocr,added) VALUES(?,?,?,?,?,?,?,?)",
-                       (ident,kind,source,title,note,project,ocr,added or now()))
+                       (ident,kind,source,title,note,project,ocr,recorded_at))
             if kind in ("Image","Video","Link"):
                 db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
+        db.execute("INSERT OR IGNORE INTO source_event(artefact,origin,recorded_at) VALUES(?,?,?)",
+                   (ident, origin, recorded_at))
         return ident
 
-    def store(self, *values):
+    def store(self, *values, origin="Pip"):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            return self.save_row(db,*values)
+            return self.save_row(db,*values,origin=origin)
 
     def link_info(self, url):
         parts = urlsplit(url)
@@ -117,19 +124,19 @@ class SavedItems:
         ident = hashlib.sha256(canonical.encode()).hexdigest()
         return ident, title
 
-    def link(self, shared, note="", project=""):
+    def link(self, shared, note="", project="", *, origin="Pip"):
         url, caption = split_link(shared)
         ident, title = self.link_info(url)
-        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project)
+        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project, origin=origin)
 
-    def message(self, text, project="", *, note=""):
+    def message(self, text, project="", *, note="", origin="Pip"):
         text = text.strip()
         if not text or len(text) > 65536:
             raise ValueError("Send a message of 1 to 65,536 characters.")
         if re.search(r"https?://", text, re.I):
-            return self.link(text, note=note, project=project)
+            return self.link(text, note=note, project=project, origin=origin)
         ident = hashlib.sha256(("note\0" + text).encode()).hexdigest()
-        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project)
+        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin)
 
     def instagram_export(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -155,10 +162,10 @@ class SavedItems:
                     added = datetime.fromtimestamp(int(saved["timestamp"])).astimezone().isoformat(timespec="seconds")
                 except (TypeError,ValueError,KeyError,OSError,OverflowError):
                     added = ""
-                ids.append(self.save_row(db,ident,"Link",url,title,note,"",added=added))
+                ids.append(self.save_row(db,ident,"Link",url,title,note,"",added=added,origin="Instagram export"))
         return ids,skipped
 
-    def file(self, path, note="", project="", title=None):
+    def file(self, path, note="", project="", title=None, *, origin="Pip"):
         path = Path(path)
         ext = path.suffix.lower()
         if ext not in SUPPORTED:
@@ -166,7 +173,7 @@ class SavedItems:
         if ext == ".txt":
             if path.stat().st_size > 262144:
                 raise ValueError("A shared-link text file must be under 256 KB.")
-            return self.link(path.read_text(encoding="utf-8-sig"), note, project)
+            return self.link(path.read_text(encoding="utf-8-sig"), note, project, origin=origin)
         digest = hashlib.sha256()
         # Read a single snapshot. Only publish to the library after the full copy succeeds.
         before = path.stat()
@@ -199,7 +206,7 @@ class SavedItems:
                 dest = self.media / (row["source"] if row else ident + ext)
                 if not dest.exists():
                     os.replace(temp, dest)
-                self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr)
+                self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr, origin=origin)
             return ident
         finally:
             if temp:
@@ -229,7 +236,7 @@ class SavedItems:
                 with self.connection() as db:
                     if db.execute("SELECT 1 FROM inbox_files WHERE path=? AND size=? AND modified=?", sig).fetchone():
                         continue
-                ident = self.file(path, project=project)
+                ident = self.file(path, project=project, origin="Shared folder")
                 with self.connection() as db:
                     db.execute("INSERT OR REPLACE INTO inbox_files VALUES(?,?,?)", sig)
                 imported.append(ident)

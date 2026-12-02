@@ -80,6 +80,8 @@ class PhoneCaptureTest(unittest.TestCase):
         with patch("saved_items.windows_capture",return_value="board diagram"):
             inbox.poll("Wearable")
         self.assertEqual(self.lib.search("diagram")[0]["note"],"blue clip")
+        self.assertEqual(self.lib.search("diagram", origin="Pip"), [])
+        self.assertEqual(len(self.lib.search("diagram", origin="Telegram")), 1)
         self.assertFalse(self.lib.search("other user"))
         self.assertEqual(inbox.state()["cursor"],7)
 

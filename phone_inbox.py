@@ -115,7 +115,7 @@ class PhoneInbox:
         self.app.react("happy")
         self.app.tell("Received from your phone and saved locally.")
 
-    def respond(self, action, body):
+    def respond(self, action, body, *, origin="Phone"):
         from brain import stream_reply
         from voice import transcribe, spoken_wave
         from pathlib import Path
@@ -149,7 +149,7 @@ class PhoneInbox:
                 except (wave.Error, EOFError) as error:
                     raise ValueError("Invalid WAV") from error
                 words=transcribe(wav)
-                return spoken_wave(self.respond("ask",words.encode("utf-8")),directory)
+                return spoken_wave(self.respond("ask",words.encode("utf-8"),origin=origin),directory)
         words=body.decode("utf-8").strip()
         if not words: raise ValueError("Enter a question.")
         lib=self.app.library
@@ -173,7 +173,7 @@ class PhoneInbox:
         project = context.get("project", "")
         capture = chat_capture(words)
         if capture:
-            ident = lib.message(capture, project)
+            ident = lib.message(capture, project, origin=origin)
             self.app.events.put(("phone_save", "", ident))
             answer = "Saved that link in Pip."
         else:
@@ -186,7 +186,7 @@ class PhoneInbox:
             setting=db.execute("SELECT value FROM settings WHERE key='project'").fetchone()
         project=setting[0] if setting else ""
         if path.suffix==".txt":
-            ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project,note=note)
+            ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project,note=note,origin="Phone")
         else:
             with path.open("rb") as stream:
                 head=stream.read(12)
@@ -195,8 +195,5 @@ class PhoneInbox:
                 raise ValueError("Share a PNG or JPEG image.")
             if path.suffix in (".mp4",".mov") and head[4:8]!=b"ftyp":
                 raise ValueError("Share an MP4 video.")
-            ident=self.app.library.file(path,note=note,project=project,title="Phone capture"+path.suffix)
-        with self.app.library.connection() as db:
-            db.execute("""INSERT OR IGNORE INTO source_event
-                          SELECT id,'Phone',CURRENT_TIMESTAMP FROM saves WHERE id=?""", (ident,))
+            ident=self.app.library.file(path,note=note,project=project,title="Phone capture"+path.suffix,origin="Phone")
         self.app.events.put(("phone_save","",ident))

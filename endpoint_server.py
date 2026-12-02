@@ -100,7 +100,7 @@ def serve(home,host,port,store,inbox,focus_changed):
                     if pause and float(pause[0])>time.time():
                         return self.respond(409,{"error":"Voice capture is paused on the laptop."})
                     if not inference.acquire(blocking=False):return self.respond(429,{"error":"Pip is answering another question."})
-                    try:audio=inbox.respond("voice",raw)
+                    try:audio=inbox.respond("voice",raw,origin="Robot" if role=="robot" else "Phone")
                     finally:inference.release()
                     if not store.authenticate(token):return self.respond(401,{"error":"Device has been unpaired."})
                     return self.respond(200,audio,"audio/wav")

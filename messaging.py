@@ -92,12 +92,12 @@ class TelegramInbox:
             text=message.get("text","").strip()
             if not text or text.startswith("/"):
                 return None
-            return self.lib.message(text,project)
+            return self.lib.message(text,project,origin="Telegram")
         if media.get("file_size",0)>MAX_FILE:
             raise ValueError("Attachment exceeds the 20 MB inbox limit.")
         with tempfile.TemporaryDirectory() as tmp:
             path=self.client.download(media["file_id"],Path(tmp),suffix)
-            return self.lib.file(path,message.get("caption",""),project,title=title)
+            return self.lib.file(path,message.get("caption",""),project,title=title,origin="Telegram")
 
     def poll(self,project):
         state=self.state()
