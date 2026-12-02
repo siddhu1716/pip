@@ -58,8 +58,9 @@ class Control:
         widget = self.widget
         name = getattr(widget, "accessibility_label", None) or str(widget.cget("text"))
         mode = str(widget.cget("state"))
-        flags = 0 if mode == "disabled" else ENABLED
-        if mode in ("disabled", "readonly"):
+        read_only = getattr(widget, "accessibility_read_only", False)
+        flags = ENABLED if read_only or mode != "disabled" else 0
+        if read_only or mode in ("disabled", "readonly"):
             flags |= READ_ONLY
         if flags & ENABLED and str(widget.cget("takefocus")) != "0":
             flags |= FOCUSABLE
@@ -79,7 +80,7 @@ class Control:
         widget = self.widget
         if self.button:
             widget.after_idle(widget.invoke)
-        elif str(widget.cget("state")) not in ("readonly", "disabled"):
+        elif not getattr(widget, "accessibility_read_only", False) and str(widget.cget("state")) not in ("readonly", "disabled"):
             start = "1.0" if self.multiline else 0
             widget.delete(start, "end")
             widget.insert(start, value)
@@ -178,3 +179,8 @@ def tab_moves_focus(widget):
 
     widget.bind("<Tab>", move)
     widget.bind("<Shift-Tab>", move)
+    # A Tk Text control otherwise consumes Ctrl+Tab before the notebook sees it.
+    for sequence in ("<Control-Tab>", "<Control-Shift-Tab>"):
+        traversal = widget.winfo_toplevel().bind(sequence)
+        if traversal:
+            widget.bind(sequence, traversal)

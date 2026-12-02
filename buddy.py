@@ -49,6 +49,7 @@ def row(parent):
 
 def field(parent, value="", secret=False):
     e = tk.Entry(parent, relief="solid", bd=1, font=(SANS,11), bg="#fffef8", fg=INK,
+                 highlightthickness=2, highlightcolor="#225f4e", highlightbackground=PAPER,
                  show="*" if secret else "")
     e.insert(0, value)
     e.pack(fill="x", ipady=4, pady=(3, 6))
@@ -131,6 +132,7 @@ class App:
         self.privacy_label = tk.Label(header,bg="#203a35",fg="white",font=(SANS,10))
         self.privacy_label.pack(side="right",padx=8)
         self.book = ttk.Notebook(root)
+        self.book.enable_traversal()
         self.book.pack(fill="both", expand=True, padx=18)
         self.desk, self.saves, self.log, self.chat, self.meet, self.phone, self.conn = [
             self.tab(t) for t in ("Desk","Saves","Journal","Talk","Meetings","iPhone","Connections")]
@@ -220,7 +222,8 @@ class App:
         label(right,"Project").pack(anchor="w",pady=(8,0))
         self.project=field(right,self.j.get("project"))
         label(right,"Next step").pack(anchor="w")
-        self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5)
+        self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5,
+                               highlightthickness=2,highlightcolor="#225f4e",highlightbackground=PAPER)
         from accessible_windows import tab_moves_focus
         tab_moves_focus(self.next_step)
         self.next_step.pack(fill="x",pady=(3,6)); self.next_step.insert("1.0",self.j.get("next"))

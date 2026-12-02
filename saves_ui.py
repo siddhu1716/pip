@@ -64,10 +64,16 @@ class SavesPanel:
             self.tree.heading(key,text=title)
         self.tree.pack(fill="both",expand=True)
         self.tree.bind("<<TreeviewSelect>>",lambda _: self.details())
+        self.tree.bind("<FocusIn>",lambda _: self.focus_first_result())
         self.tree.bind("<Double-1>",lambda _: self.open_original())
         self.tree.bind("<Return>",lambda _: self.open_original())
-        self.detail = tk.Text(frame,height=3,wrap="word",font=("Segoe UI",10),bd=0,bg="#f8f6ef",fg="#344d41",state="disabled")
+        self.detail = tk.Text(frame,height=3,wrap="word",font=("Segoe UI",10),bd=0,bg="#f8f6ef",fg="#344d41",
+                              state="disabled",takefocus=True,highlightthickness=2,highlightcolor="#225f4e",
+                              highlightbackground="#f8f6ef")
         self.detail.accessibility_label = "Selected save details"
+        self.detail.accessibility_read_only = True
+        from accessible_windows import tab_moves_focus
+        tab_moves_focus(self.detail)
         self.detail.pack(fill="x",pady=(5,0))
         bar = row(frame)
         button(bar,"Open original",self.open_original).pack(side="left")
@@ -165,9 +171,20 @@ class SavesPanel:
         for r in rows:
             self.tree.insert("","end",iid=r["id"],values=(r["kind"],r["title"],r["note"].replace("\n"," ")))
         if ident in self.found:
+            self.tree.focus(ident)
             self.tree.selection_set(ident)
             self.tree.see(ident)
+        elif self.tree.focus_get() is self.tree:
+            self.focus_first_result()
         self.details()
+
+    def focus_first_result(self):
+        if self.tree.selection() or not self.found:
+            return
+        ident = next(iter(self.found))
+        self.tree.focus(ident)
+        self.tree.selection_set(ident)
+        self.tree.see(ident)
 
     def setup_model(self, role, install=True):
         import subprocess, sys

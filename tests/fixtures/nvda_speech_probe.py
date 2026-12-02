@@ -10,7 +10,8 @@ from speech.extensions import pre_speech
 
 REPORT = Path(os.environ["PIP_READER_EVENTS"])
 PID = int(os.environ["PIP_READER_PID"])
-LABELS = ("Project name", "Next action", "Save checkpoint", "Quick note", "Search saved items")
+LABELS = ("Project name", "Next action", "Save checkpoint", "Quick note", "Search saved items",
+          "Selected save details", "Pause / resume capture", "copper bracket")
 
 
 def record(event, value):

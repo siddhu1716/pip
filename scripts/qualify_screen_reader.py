@@ -69,12 +69,24 @@ def run(portable, home):
             app.root.update()
             time.sleep(.012)
 
-    def key(virtual_key):
+    def key(virtual_key, *, control=False, settle=1.1):
         if foreground_pid() != os.getpid():
             raise RuntimeError("Pip lost the foreground before the test key.")
+        if control:
+            user.keybd_event(0x11, 0, 0, 0)
         user.keybd_event(virtual_key, 0, 0, 0)
         user.keybd_event(virtual_key, 0, 2, 0)
-        pump(1.1)
+        if control:
+            user.keybd_event(0x11, 0, 2, 0)
+        pump(settle)
+
+    def tab_to(predicate):
+        for _ in range(32):
+            if predicate(app.root.focus_get()):
+                pump(1.2)
+                return
+            key(0x09, settle=.25)
+        raise RuntimeError("Tab could not reach the requested control.")
 
     try:
         env = dict(os.environ, PIP_READER_PID=str(os.getpid()), PIP_READER_EVENTS=str(events))
@@ -88,6 +100,8 @@ def run(portable, home):
             pump(.15)
         if not events.exists():
             raise RuntimeError("NVDA did not finish startup.")
+        app.library.message("Fit a copper bracket to the hinge.", project="Lamp")
+        app.saved.refresh()
         app.keyboard_desk()
         pump(1.2)
         app.quick.focus_force()
@@ -103,9 +117,30 @@ def run(portable, home):
         key(0x20)  # Space activates the focused save button.
         if app.j.get("next") != "Check the hinge.":
             raise RuntimeError("The keyboard journey did not save the checkpoint.")
-        app.open_tab(app.saves)
-        app.saved.query.focus_force()
-        pump(2.0)
+        key(0x09, control=True)
+        if app.book.select() != str(app.saves):
+            raise RuntimeError("Ctrl+Tab did not open Saves.")
+        tab_to(lambda widget: widget is app.saved.query)
+        for character in "bracket":
+            key(ord(character.upper()), settle=.08)
+        if app.saved.query.get() != "bracket" or len(app.saved.found) != 1:
+            raise RuntimeError("The keyboard search did not find the saved source.")
+        tab_to(lambda widget: widget is app.saved.tree)
+        key(0x28)  # Down selects the first search result.
+        tab_to(lambda widget: widget is app.saved.detail)
+        if "copper bracket" not in app.saved.detail.get("1.0", "end"):
+            raise RuntimeError("The keyboard did not expose the selected save.")
+        for _ in range(len(app.book.tabs())):
+            if app.book.select() == str(app.conn):
+                break
+            key(0x09, control=True, settle=.3)
+        tab_to(lambda w: isinstance(w, tk.Button) and w.cget("text") == "Pause / resume capture")
+        key(0x20)
+        if not app.capture_paused():
+            raise RuntimeError("Space did not pause capture.")
+        key(0x20)
+        if app.capture_paused():
+            raise RuntimeError("Space did not resume capture.")
     finally:
         if reader and reader.poll() is None:
             reader.terminate()
@@ -115,7 +150,8 @@ def run(portable, home):
             print(events.read_text(encoding="utf-8"), flush=True)
     observed = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()]
     spoken = {value for event, value in observed if event == "spoken"}
-    missing = {"Project name", "Next action", "Save checkpoint", "Search saved items"} - spoken
+    missing = {"Project name", "Next action", "Save checkpoint", "Search saved items",
+               "Selected save details", "Pause / resume capture"} - spoken
     if missing:
         for line in (home / "reader.log").read_text(encoding="utf-8", errors="replace").splitlines():
             if any(word in line.lower() for word in ("handlefocuschanged", "ignoring for non native", "ignoring duplicate")):
