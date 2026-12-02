@@ -246,7 +246,8 @@ class App:
     def refresh_save_hint(self):
         project=self.j.get("project")
         step=self.j.get("next")
-        matches=self.library.search(" ".join(filter(None,(project,step))),limit=1) if project or step else []
+        query = " ".join(filter(None, (project, step)))
+        matches = self.library.search(query, limit=1, project=project) if query else []
         if not matches:
             self.save_hint.pack_forget()
             self.hint_id=None

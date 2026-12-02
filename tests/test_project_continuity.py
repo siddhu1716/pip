@@ -1,10 +1,52 @@
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 from memory import Journal
 
 
 class ProjectContinuityTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Sprout uses Windows input")
+    def test_resumed_project_opens_its_own_phone_save(self):
+        import tkinter as tk
+        from buddy import App
+        from endpoint_robot import DeviceClient
+
+        with tempfile.TemporaryDirectory() as folder:
+            app = App(tk.Tk(), Path(folder))
+            try:
+                server, cert = app.start_endpoint("127.0.0.1", 0)
+                phone = DeviceClient(f"https://127.0.0.1:{server.server_port}", cert)
+                phone.pair(app.endpoints.invite("Workbench phone", "phone"))
+                step = "Measure the copper mounting sleeve against the six calibration marks."
+                for project, note in (
+                    ("Orchard", "The orchard jig uses a brass ruler."),
+                    ("Tidepool", step),
+                    ("Windmill", None),
+                ):
+                    app.project.delete(0, "end")
+                    app.project.insert(0, project)
+                    app.next_step.delete("1.0", "end")
+                    app.next_step.insert("1.0", step)
+                    app.checkpoint()
+                    if note:
+                        phone.request("save", {"text": note})
+                app.mini.populate_menu()
+                app.mini.resume_menu.invoke("Orchard")
+                app.root.update()
+                self.assertIn(step, app.pocket_message.get())
+                self.assertIsNotNone(app.hint_id)
+                app.open_save_hint()
+                selected = app.saved.selected()
+                self.assertEqual(selected["project"], "Orchard")
+                self.assertEqual(selected["source"], "The orchard jig uses a brass ruler.")
+                app.mini.resume_menu.invoke("Windmill")
+                app.root.update()
+                self.assertIsNone(app.hint_id)
+                self.assertFalse(app.save_hint.winfo_ismapped())
+            finally:
+                app.close()
+
     def test_switch_projects_and_keep_version_history(self):
         with tempfile.TemporaryDirectory() as folder:
             j = Journal(Path(folder))

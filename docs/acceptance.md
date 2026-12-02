@@ -135,6 +135,8 @@ In a separate run a paired phone created all 200 items again. From the search fi
 
 ### Asking Sprout to resume work or find a save
 
+A two-project phone capture test gave both projects the same next step. One project's saved note matched that step word for word. When the other project was resumed from Sprout's menu on v0.4.8, its **View saved item** button opened the wrong project's note. The desk now looks up a checkpoint's suggested save within its own project. The regression test opens the correct phone note and confirms that a third project with no saves shows no suggestion.
+
 With the optional local intent router enabled, Sprout can answer a question about your last checkpoint directly and open the original for a saved-item answer. You can enable the router from **Saves → Memory controls → Set up local intent router**. The Qwen3-0.6B service runs on the laptop. The router selects an answer source and has no tools or write access.
 
 On the published v0.4.7 classifier, the model chose ordinary chat for all 90 English questions. The updated router selected the expected answer source for 36/36 development questions, 33/36 questions used during review and 18/18 separately worded final checks. Three saved-item questions in the review set still went to ordinary chat, including a question about a label in an uploaded photo. These are small, balanced sets of written questions. [Questions, expected routes and actual decisions](validation/router-questions-windows.csv)
