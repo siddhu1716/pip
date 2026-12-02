@@ -37,6 +37,20 @@ class Journal:
         """)
         if not self.get("pair"):
             self.set("pair", secrets.token_urlsafe(24))
+        self.db.executescript("""CREATE TABLE IF NOT EXISTS project_checkpoint(
+            id TEXT PRIMARY KEY, project TEXT NOT NULL, created_at TEXT NOT NULL, goal TEXT NOT NULL,
+            state TEXT NOT NULL, blocker TEXT NOT NULL, resources TEXT NOT NULL, next_step TEXT NOT NULL,
+            supersedes_id TEXT);
+            CREATE INDEX IF NOT EXISTS project_checkpoint_project ON project_checkpoint(project);
+        """)
+        if not self.get("checkpoint_schema"):
+            with self.db:
+                for event in self.db.execute("SELECT * FROM events WHERE kind='Checkpoint' ORDER BY seq"):
+                    self._checkpoint_version(event["uid"],event["project"],event["time"],event["body"])
+                project, step = self.get("project"), self.get("next")
+                if project and step and not self.checkpoints(project):
+                    self._checkpoint_version(uuid.uuid4().hex, project, now(), step)
+                self.db.execute("INSERT OR REPLACE INTO settings VALUES('checkpoint_schema','1')")
         self.export()
 
     def get(self, key):
@@ -59,7 +73,28 @@ class Journal:
             self._event(kind, body, self.get("project"))
         self.export()
 
-    def checkpoint(self, project, next_step):
+    def checkpoints(self, project):
+        return self.db.execute("SELECT * FROM project_checkpoint WHERE project=? ORDER BY rowid DESC", (project,)).fetchall()
+
+    def projects(self):
+        return [row[0] for row in self.db.execute("SELECT project FROM project_checkpoint GROUP BY project ORDER BY max(rowid) DESC")]
+
+    def _checkpoint_version(self, uid, project, stamp, step, goal="", state="", blocker="", resources=""):
+        previous = self.db.execute("SELECT id FROM project_checkpoint WHERE project=? ORDER BY rowid DESC LIMIT 1", (project,)).fetchone()
+        self.db.execute("INSERT INTO project_checkpoint VALUES(?,?,?,?,?,?,?,?,?)",
+                        (uid,project,stamp,goal,state,blocker,resources,step,previous[0] if previous else None))
+
+    def resume_project(self, project):
+        rows = self.checkpoints(project)
+        if not rows:
+            raise ValueError("This project has no checkpoint.")
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO settings VALUES(?,?)",
+                                (("project",project),("next",rows[0]["next_step"])))
+        self.export()
+        return rows[0]
+
+    def checkpoint(self, project, next_step, *, goal="", state="", blocker="", resources=""):
         project, next_step = project.strip(), next_step.strip()
         if not project or not next_step:
             raise ValueError("Add both a project and a next step.")
@@ -67,6 +102,7 @@ class Journal:
             for key, value in (("project", project), ("next", next_step)):
                 self.db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, value))
             self._event("Checkpoint", next_step, project)
+            self._checkpoint_version(uuid.uuid4().hex, project, now(), next_step, goal, state, blocker, resources)
         self.export()
 
     def focus(self, active, source):

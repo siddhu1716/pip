@@ -259,7 +259,14 @@ class DeskActions:
             and not re.search("sav|lik|kept", words, re.I)
         ):
             return False
-        self.matches = self.app.library.search(words[match.end() :].strip(" ?."))
+        query=words[match.end():].strip(" ?.")
+        if self.app.j.get("semantic_enabled")=="on":
+            def found(items):
+                self.matches=items
+                notify(self.app.library.describe(items[0],350)+"\n\n+  ·  Open found original" if items else "No matching saves.")
+            self.app.task("Searching saved items",lambda:self.app.library.search(query,limit=4,semantic=True),found,notify)
+            return True
+        self.matches = self.app.library.search(query)
         if (
             self.matches
             or words.startswith("/find ")

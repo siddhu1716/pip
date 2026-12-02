@@ -81,7 +81,7 @@ class Buddy(tk.Canvas):
             return mood
         if now < self.until:
             mood = self.mood
-        elif mood in ("idle","focus"):
+        elif mood == "idle":
             if now < self.clicked_until: mood = "curious"
             elif now < self.typing_until: mood = "typing"
         return mood

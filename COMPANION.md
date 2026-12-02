@@ -1,5 +1,11 @@
 # Using Pip
 
+**Resume a project.** Open **Desk → Project checkpoints** to save the goal, current state, blocker, files or links and next action. Every save creates a version. Pick a project to see what changed since its previous checkpoint, then choose **Resume project**. Sprout’s right-click menu also lets you resume a named project directly.
+
+**Search saved material.** The Saves screen searches indexed keywords and offers project, type and date filters. Each result identifies the matching terms or semantic evidence and shows its date and source. For paraphrases, **Memory controls → Set up local semantic search** installs the pinned Qwen3-Embedding-0.6B model (639 MB) and builds a local vector index. Keyword results appear immediately while meaning-based results load. Semantic indexing also supports searches from a paired device. An optional 639 MB Qwen text router handles read-only search and resume intents. The local chat model handles other questions. On lower-memory PCs use keyword search and the deterministic commands.
+
+**Online questions.** Choosing OpenAI or Codex opens a review of the exact question. You can add individual saves, review the selected crop for OpenAI and see an approximate input-token count. Choose **Keep local** to cancel or explicitly send the displayed material.
+
 **Memory controls.** Open **Desk → Saves → Memory controls** to export or import a ZIP of saved items, including original files, reasons and source history. Repeat imports preserve existing records. Select a save to delete its local original, derived text and indexing job. The archive contains personal material in readable form. Journal entries and preferences can be edited or deleted on **Journal**. Backups you made earlier remain available.
 
 **Capture privacy.** Right-click Sprout to pause screen and microphone capture and foreground journaling for 15 minutes. Open **Connections → Exclude apps** to set excluded Windows executable names. Selection is unavailable while an excluded app or a recognized private browser window is visible. Sprout shows an amber dot while the microphone is active, a grey dot while capture is paused and a blue dot for a cloud provider. The full desk labels these states in text.

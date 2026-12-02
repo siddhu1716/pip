@@ -153,8 +153,11 @@ class PhoneInbox:
         words=body.decode("utf-8").strip()
         if not words: raise ValueError("Enter a question.")
         lib=self.app.library
+        with lib.connection() as db:
+            setting=db.execute("SELECT value FROM settings WHERE key='semantic_enabled'").fetchone()
+        semantic=bool(setting and setting[0]=="on")
         if action=="search":
-            return "\n\n".join(lib.describe(item,400) for item in lib.search(words,limit=4)) or "No matching saves."
+            return "\n\n".join(lib.describe(item,400) for item in lib.search(words,limit=4,semantic=semantic)) or "No matching saves."
         from mail_brief import intent, render
         if mode := intent(words):
             try:
@@ -174,7 +177,7 @@ class PhoneInbox:
             self.app.events.put(("phone_save", "", ident))
             answer = "Saved that link in Pip."
         else:
-            answer = greeting(words) or checkpoint_reply(words, project, context.get("next", "")) or stream_reply(companion_prompt(lib, words))
+            answer = greeting(words) or checkpoint_reply(words, project, context.get("next", "")) or stream_reply(companion_prompt(lib, words,semantic=semantic))
         self.app.events.put(("remote_turn",words,answer))
         return answer
 

@@ -18,6 +18,11 @@ class PocketChatTest(unittest.TestCase):
         self.app=App(self.root,Path(self.home.name))
         self.addCleanup(self.app.close)
         self.app.actions.provider.set("codex")
+        from cloud_review import payload
+        preview = patch("buddy.review_cloud_request", side_effect=lambda parent,mode,q,image,lib:
+                        payload(q,[lib.describe(item) for item in lib.search(q,limit=2)]))
+        preview.start()
+        self.addCleanup(preview.stop)
         self.pet=self.app.mini
         self.pet.quick_chat()
         self.panel=self.pet.panel

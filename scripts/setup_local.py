@@ -63,8 +63,8 @@ def _digest(file):
     return digest.hexdigest()
 
 
-def download(root, name):
-    base, size, expected = ASSETS[name]
+def download(root, name, assets=ASSETS):
+    base, size, expected = assets[name]
     target = root / name
     if (
         target.is_file()

@@ -46,7 +46,7 @@ def chat_capture(words):
     return match.group(1) if match else None
 
 
-def companion_prompt(library, question, *, include_activity=False):
+def companion_prompt(library, question, *, include_activity=False, semantic=False):
     with library.connection() as db:
         settings = dict(
             db.execute("SELECT key,value FROM settings WHERE key IN ('project','next')")
@@ -79,7 +79,7 @@ def companion_prompt(library, question, *, include_activity=False):
         lines.append("Preference: " + pref[0][:160])
     for kind, body in reversed(history):
         lines.append(kind + ": " + body[:260])
-    for item in library.search(question, limit=2):
+    for item in library.search(question, limit=2, semantic=semantic):
         snippet = [
             item["title"][:100],
             item["note"][:180],

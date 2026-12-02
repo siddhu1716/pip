@@ -113,6 +113,7 @@ class DesktopPet(tk.Toplevel):
         self.last_privacy = ""
         self.privacy_dot = self.face.create_oval(101, 10, 113, 22, fill="#d98739", outline="#233429", state="hidden")
         self.menu = tk.Menu(self, tearoff=False)
+        self.resume_menu = tk.Menu(self.menu, tearoff=False)
         self.start_xy = self.origin = None
         self.dragged = False
         self.pulse = None
@@ -273,6 +274,13 @@ class DesktopPet(tk.Toplevel):
         menu.add_command(label="Active window: Ctrl+Alt+Space" if self.app.window_shortcut.enabled else "Window shortcut in use by another app",state="disabled")
         menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
+        projects=self.app.j.projects()
+        if projects:
+            resume=self.resume_menu
+            resume.delete(0,"end")
+            for name in projects:
+                resume.add_command(label=name,command=lambda p=name:self.after_idle(lambda:self.resume_project(p)))
+            menu.add_cascade(label="Resume project",menu=resume)
         menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
         menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)))
         menu.add_command(label="Inbox and applications…",command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.mail_tab)))
@@ -293,6 +301,11 @@ class DesktopPet(tk.Toplevel):
             menu.tk_popup(event.x_root, event.y_root)
         finally:
             menu.grab_release()
+
+    def resume_project(self, project):
+        self.dock.reveal()
+        self.quick_chat(write=True)
+        self.app.load_project(project)
 
     def destroy(self):
         if getattr(self,'dock',None):self.dock.destroy()

@@ -21,6 +21,7 @@ from wearable_link import StickLink, available_ports, open_port
 from phone_inbox import PhoneInbox
 from voice import ask_codex, Recorder, transcribe, speak
 from wake_voice import WakeListener
+from cloud_review import review as review_cloud_request
 
 PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
 SANS, MONO = "Segoe UI", "Consolas"
@@ -92,6 +93,8 @@ class App:
         self.next_sample = 0
         self.next_analysis = time.monotonic()+10
         self.indexing = False
+        self.next_embedding = 0
+        self.embedding_busy = False
         self.closed = False
         self.active_dot = self.j.get("dot_request")
         self.root.title("Pip • Desk Buddy")
@@ -126,6 +129,9 @@ class App:
                  anchor="w",wraplength=780,padx=20,pady=6).pack(fill="x")
         self.desk_ui()
         self.saved = SavesPanel(self,self.saves,label,field,button,row)
+        for setting,role in (("semantic_enabled","embedding"),("router_enabled","router")):
+            if self.j.get(setting)=="on":
+                self.root.after_idle(lambda r=role:self.saved.setup_model(r,install=False))
         self.log_ui()
         self.chat_ui()
         self.meet_ui()
@@ -198,6 +204,7 @@ class App:
         self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5)
         self.next_step.pack(fill="x",pady=(3,6)); self.next_step.insert("1.0",self.j.get("next"))
         button(right,"Save checkpoint",self.checkpoint,True).pack(anchor="w")
+        button(right,"Project checkpoints…",self.project_panel).pack(anchor="w",pady=(3,0))
         label(right,"Quick memory",12,bold=True).pack(anchor="w",pady=(16,0))
         self.quick=field(right)
         self.quick.bind("<Return>",lambda e:self.save_note())
@@ -232,9 +239,27 @@ class App:
         return "focus" if self.active else "idle"
 
     def checkpoint(self):
-        try: self.j.checkpoint(self.project.get(),self.next_step.get("1.0","end"))
+        project = self.project.get().strip()
+        rows = self.j.checkpoints(project)
+        details = {k:rows[0][k] for k in ("goal","state","blocker","resources")} if rows else {}
+        try: self.j.checkpoint(project,self.next_step.get("1.0","end"),**details)
         except ValueError as e: return self.tell(e)
         self.react("happy"); self.redraw(); self.tell("Checkpoint saved.")
+
+    def project_panel(self):
+        from project_panel import ProjectPanel
+        return ProjectPanel(self)
+
+    def load_project(self, project):
+        record=self.j.resume_project(project)
+        self.project.delete(0,"end");self.project.insert(0,project)
+        self.next_step.delete("1.0","end");self.next_step.insert("1.0",record["next_step"])
+        self.redraw()
+        from project_panel import checkpoint_card
+        card=checkpoint_card(self.j.checkpoints(project))
+        self.tell("Resumed "+project+".")
+        self.pocket_message.set(card)
+        return card
 
     def save_note(self):
         try: self.j.add("Note",self.quick.get())
@@ -555,8 +580,7 @@ class App:
         if "Thinking" in self.busy or (not aloud and (self.mic_mode=="ask" or "Transcribing question" in self.busy)):
             if notify: notify("Finish the current question first.")
             return self.tell("Finish the current question first.")
-        try: p=self.prompt(words)
-        except ValueError as e:return self.tell(e)
+        if not words.strip():return False
         def received(reply):
             self.answer(reply,aloud,kind="Visual reply" if image is not None else "Reply")
             if notify: notify(reply)
@@ -566,15 +590,30 @@ class App:
         if image is not None and mode=="codex":
             if notify: notify("Choose local AI or OpenAI for an image question.")
             return False
-        if image is not None and mode=="openai" and not messagebox.askyesno("Send selection to OpenAI?",
-                "Send the selected crop and matching context for this question?",parent=self.root):
-            if notify: notify("Selection kept on your laptop.")
-            return False
+        online_prompt=None
+        if mode in ("openai","codex"):
+            online_prompt=review_cloud_request(self.root, mode, words, image, self.library)
+            if online_prompt is None:
+                (notify or self.tell)("Question kept on your laptop.")
+                return False
+        activity=self.track.get()
+        semantic=self.j.get("semantic_enabled")=="on"
+        routing=self.j.get("router_enabled")=="on" and mode=="local" and image is None
+        checkpoint_text=" · ".join(filter(None,(self.j.get("project"),self.j.get("next"))))
         self.j.add("Visual question" if image is not None else "Question",words);self.refresh_rows()
         if image is not None:
             self.actions.region = None
         if notify: notify("Thinking…")
         def work():
+            from conversation import companion_prompt
+            if routing:
+                from local_routing import intent
+                route=intent(words)
+                if route=="checkpoint" and checkpoint_text:return checkpoint_text
+                if route=="search":
+                    found=self.library.search(words,limit=3,semantic=semantic)
+                    if found:return "\n\n".join(self.library.describe(item,240) for item in found)
+            p=online_prompt if online_prompt is not None else companion_prompt(self.library,words,include_activity=activity,semantic=semantic)
             if mode=="codex": return ask_codex(p)
             last=0
             def partial(text):
@@ -844,7 +883,12 @@ class App:
         try:
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
-                if kind=="wake_voice":
+                if kind=="semantic_results":
+                    self.saved.finish_search(name,value)
+                elif kind=="embedding_done":
+                    self.embedding_busy=False
+                    self.next_embedding=time.monotonic()+(1 if value else 30)
+                elif kind=="wake_voice":
                     self.wake_event(name, value)
                 elif kind=="partial":
                     notify, chunk=value
@@ -881,6 +925,17 @@ class App:
                 self.next_analysis=time.monotonic()+8
                 self.saved.index_next()
             self.sync_wake()
+            if not self.embedding_busy and time.monotonic()>=self.next_embedding and not self.busy:
+                self.next_embedding=time.monotonic()+30
+                if self.j.get("semantic_enabled")=="on":
+                    self.embedding_busy=True
+                    def index_saves():
+                        count=0
+                        try:
+                            from retrieval import index_batch
+                            count=index_batch(self.library)
+                        finally:self.events.put(("embedding_done","",count))
+                    threading.Thread(target=index_saves,daemon=True).start()
             state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.path or self.wake.process
                      else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
             if state != self.privacy_state:

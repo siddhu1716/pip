@@ -14,6 +14,12 @@ class SavesPanel:
     def __init__(self, app, frame, label, field, button, row):
         self.app = app
         self.library = app.library
+        self.search_epoch = 0
+        self.search_timer = None
+        self.search_status = tk.StringVar(frame)
+        self.filter_project = tk.StringVar(frame)
+        self.filter_type = tk.StringVar(frame)
+        self.filter_since = tk.StringVar(frame)
         self.frame = frame
         self.scanning = False
         self.next_scan = 0
@@ -32,6 +38,17 @@ class SavesPanel:
         label(frame,"Find a save by words, project or screenshot text").pack(anchor="w",pady=(9,0))
         self.query = field(frame)
         self.query.bind("<KeyRelease>",lambda _: self.refresh())
+        filters = row(frame)
+        for name,var,width,options in (
+                ("Project",self.filter_project,13,None),
+                ("Type",self.filter_type,8,("", "Note","Link","Image","Video")),
+                ("Since YYYY-MM-DD",self.filter_since,12,None)):
+            ttk.Label(filters,text=name).pack(side="left")
+            widget=(ttk.Combobox(filters,textvariable=var,values=options,state="readonly",width=width)
+                    if options else ttk.Entry(filters,textvariable=var,width=width))
+            widget.pack(side="left",padx=(2,5))
+            widget.bind("<<ComboboxSelected>>" if options else "<KeyRelease>",lambda _:self.refresh())
+        ttk.Label(frame,textvariable=self.search_status).pack(anchor="w")
         self.tree = ttk.Treeview(frame,columns=("kind","title","note"),show="headings",height=4,selectmode="browse")
         for key,title,width in (("kind","Type",60),("title","Original",220),("note","Why I saved it",270)):
             self.tree.column(key,width=width,stretch=key!="kind")
@@ -54,6 +71,10 @@ class SavesPanel:
         self.memory_menu.add_command(label="Export saved library…", command=self.export_library)
         self.memory_menu.add_command(label="Import saved library…", command=self.import_library)
         self.memory_menu.add_command(label="Delete selected save…", command=self.delete_selected)
+        self.memory_menu.add_command(label="Set up local semantic search…", command=lambda:self.setup_model("embedding"))
+        self.memory_menu.add_command(label="Set up local intent router…", command=lambda:self.setup_model("router"))
+        self.memory_menu.add_command(label="Turn off intent routing", command=lambda:self.app.j.set("router_enabled","off"))
+        self.memory_menu.add_command(label="Pause local semantic search", command=self.pause_search)
         controls.bind("<Return>", lambda _: self.memory_menu.tk_popup(controls.winfo_rootx(), controls.winfo_rooty()+25))
         self.refresh()
 
@@ -90,9 +111,41 @@ class SavesPanel:
             self.app.task("Deleting save", lambda: delete_save(self.library, item["id"]), done)
 
     def refresh(self, ident=None):
+        self.search_epoch += 1
+        if self.search_timer is not None:
+            self.frame.after_cancel(self.search_timer)
+            self.search_timer = None
+        q = self.query.get().strip()
+        filters = dict(project=self.filter_project.get().strip(),kind=self.filter_type.get(),since=self.filter_since.get().strip())
+        self.render_results(self.library.search(q, **filters),ident)
+        self.search_status.set("")
+        if q and self.app.j.get("semantic_enabled")=="on":
+            self.search_status.set("Finding related saves…")
+            epoch = self.search_epoch
+            self.search_timer=self.frame.after(180,lambda:self.semantic_results(q,filters,epoch,ident))
+
+    def semantic_results(self, query, filters, epoch, ident):
+        self.search_timer=None
+        def work():
+            try:
+                from retrieval import available
+                active = available()
+                rows=self.library.search(query,semantic=active,**filters)
+                self.app.events.put(("semantic_results",epoch,(rows,ident,active)))
+            except (OSError,ValueError) as error:
+                self.app.events.put(("semantic_results",epoch,(None,str(error),False)))
+        threading.Thread(target=work,daemon=True).start()
+
+    def finish_search(self, epoch, payload):
+        if epoch!=self.search_epoch:return
+        rows,ident,active=payload
+        if rows is not None:self.render_results(rows,ident)
+        self.search_status.set(("Local meaning and keyword search" if active else "Keyword search · semantic model unavailable")
+                               if rows is not None else str(ident))
+
+    def render_results(self, rows, ident=None):
         selected = self.tree.selection()
         ident = ident or (selected[0] if selected else None)
-        rows = self.library.search(self.query.get())
         self.found = {r["id"]:r for r in rows}
         self.tree.delete(*self.tree.get_children())
         for r in rows:
@@ -101,6 +154,27 @@ class SavesPanel:
             self.tree.selection_set(ident)
             self.tree.see(ident)
         self.details()
+
+    def setup_model(self, role, install=True):
+        import subprocess, sys
+        if install and not messagebox.askyesno("Set up local model?", f"Install the 639 MB Qwen {role} model on this laptop?",
+                                              parent=self.frame):
+            return
+        def work():
+            args=[sys.executable,str(Path(__file__).parent/"scripts"/"setup_continuity.py"),role]
+            if install:args.append("--install")
+            subprocess.run(args,
+                           check=True,creationflags=subprocess.CREATE_NO_WINDOW)
+        def ready(_):
+            if install:self.app.j.set("semantic_enabled" if role=="embedding" else "router_enabled","on")
+            self.app.next_embedding=0;self.refresh()
+            self.app.tell(f"Local {role} model ready.")
+        self.app.task("Preparing local "+role,work,ready)
+
+    def pause_search(self):
+        self.app.j.set("semantic_enabled","off")
+        self.refresh()
+        self.app.tell("Local semantic indexing paused.")
 
     def selected(self):
         ids = self.tree.selection()

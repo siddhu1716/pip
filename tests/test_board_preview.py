@@ -88,6 +88,10 @@ class BoardPreviewTest(unittest.TestCase):
     def test_ask_aloud_uses_saves_and_keeps_typed_draft(self):
         app = self.app
         app.actions.provider.set("codex")
+        from cloud_review import payload
+        consent=patch("buddy.review_cloud_request",side_effect=lambda parent,mode,q,image,lib:
+                      payload(q,[lib.describe(item) for item in lib.search(q,limit=2)]))
+        consent.start();self.addCleanup(consent.stop)
         app.library.message("Workshop hinge finish: saffron enamel.")
         app.question.insert(0, "unsent draft")
         path = Path("test-question.wav")

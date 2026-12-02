@@ -73,6 +73,8 @@ class SavedItems:
                 (SELECT 1 FROM source_event WHERE artefact=saves.id)""")
             from memory_archive import recover_deletions
             recover_deletions(self, db)
+            from retrieval import setup
+            setup(db)
 
     @contextmanager
     def connection(self):
@@ -235,23 +237,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120):
-        with self.connection() as db:
-            if not query.strip():
-                return [dict(r) for r in db.execute("SELECT * FROM saves ORDER BY added DESC,rowid DESC LIMIT ?", (limit,))]
-            rows = [dict(r) for r in db.execute("SELECT * FROM saves ORDER BY added DESC,rowid DESC")]
-        words = tokens(query)
-        query = query.casefold().strip()
-        matches = []
-        for item in rows:
-            score = 0
-            for field,weight in (("note",5),("title",4),("project",3),("ocr",2),("analysis",3),("source",1)):
-                value = item[field].casefold()
-                score += weight * (len(tokens(value) & words) + 2 * int(query in value))
-            if score:
-                matches.append((score, item))
-        matches.sort(key=lambda pair: pair[0], reverse=True)
-        return [r for _,r in matches[:limit]]
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False):
+        from retrieval import search
+        return search(self, query, limit, project, kind, since, semantic)
 
     def related(self, query):
         rows = self.search(query, limit=3)
@@ -259,6 +247,10 @@ class SavedItems:
 
     def describe(self, item, text_limit=2500):
         lines = [item["title"]]
+        if item.get("why_matched"):
+            lines.append("Matched by " + item["why_matched"] + ".")
+        if item.get("added"):
+            lines.append("Saved " + item["added"][:10])
         if item["note"]:
             lines.append("Why saved: " + item["note"])
         if item["project"]:
