@@ -82,7 +82,7 @@ Connections can record foreground app changes every five seconds while Pip is ru
 Window titles are a separate switch. Idle time over 90 seconds is skipped. Choose
 Capture Git context for a local snapshot of repository, branch and changed-path count.
 Journal search searches the full local history and displays up to 200 matching entries.
-The Markdown handoff includes the current checkpoint and the 40 most recent entries.
+The local Markdown journal snapshot includes the current checkpoint and up to 40 recent entries.
 Use Open data folder to find recordings, the database and your handoffs.
 
 ASK AND HEAR A REPLY
@@ -92,13 +92,16 @@ ASK AND HEAR A REPLY
 2. Ask aloud starts a voice question. Press Stop & ask to have Pip transcribe
    it, use the matching saves, and speak the model's answer through Windows.
    Dictate records your microphone on demand. Stop dictating, review the text and ask.
-   Dictation audio and meeting audio are saved in the local recordings folder.
+   Dictation and voice questions process audio in memory. Meeting mode saves recordings
+   to the local recordings folder when you choose Start microphone and then stop it.
    Speak reply reads the last answer in Pip’s offline US-English voice. Enable Speak new
    replies aloud to hear answers automatically. The PC speaker or headset is used.
 3. For your actual ChatGPT Work chat or dot, connect this PC through that product
    and permit local file access. In Pip, type the request and click Ask my dot.
-   Paste the copied prompt into that connected chat. It specifies the request,
-   context and reply file. Pip picks up the written reply and can read it aloud.
+   Review the request. Select any matching saves or the current checkpoint you want
+   to include, then choose Copy handoff. Paste the instructions into the connected
+   chat. They identify the reviewed request file and the file where Pip expects the reply.
+   Pip picks up the written reply and can read it aloud.
    One handoff can be outstanding at a time. The pending handoff survives a restart.
    For a new request instead, click Reset pending dot handoff under Connections.
    Keep the PC online and the signed-in ChatGPT desktop app running for this path.
