@@ -113,3 +113,22 @@ To repeat the mixed benchmark, start the local English search pack and run the f
 ```powershell
 .venv\Scripts\python.exe scripts\benchmark_mixed_continuity.py --output mixed-results.json
 ```
+
+### From entering a question to seeing a result
+
+The Saves tab shows keyword matches immediately and updates them when the local ranking finishes. While a ranking is running, Pip keeps only the latest pending query. Clearing the field, pausing semantic search or closing the desktop cancels the pending screen update.
+
+On the same indexed 200-item library, we measured 50 queries four times in this order. Each timing starts when the search field receives the edit and ends after the ranking appears in the visible results list.
+
+| Windows run | p95 to final results |
+| --- | ---: |
+| v0.4.7, first pass | 519 ms |
+| Updated desktop, first pass | 369 ms |
+| Updated desktop, second pass | 355 ms |
+| v0.4.7, second pass | 573 ms |
+
+In a separate run a paired phone created all 200 items again. From the search field's key release, the updated desktop showed keyword results in 34 ms at p95 and the final ranking in 446 ms at p95. All five runs returned the same top five for each question. The intended source appeared in those five for 47/50 questions, with MRR 0.752. The fresh capture and search run recorded zero external socket attempts in the benchmark process. [Per-question timings](validation/search-screen-windows.csv)
+
+```powershell
+.venv\Scripts\python.exe scripts\benchmark_mixed_continuity.py --desktop --output desktop-results.json
+```

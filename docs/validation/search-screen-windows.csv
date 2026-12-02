@@ -1,0 +1,51 @@
+target,question,rank,v047_first_ms,updated_first_ms,updated_second_ms,v047_second_ms,new_phone_captures_ms,new_phone_captures_keyword_ms
+P001,What did I pick for the brass knuckle on my folding lamp?,1,3006.4,2697.3,2977.0,2917.4,2610.4,22.2
+P006,What was my backup for the cord covering on my folding lamp?,5,400.2,261.4,348.6,501.3,363.6,24.8
+P011,What was I waiting to find out about the shell on my folding light?,2,519.4,309.5,335.4,494.8,364.6,23.9
+P016,How did I plan to check the USB dimmer on my folding lamp?,1,404.7,311.0,291.9,537.8,366.2,15.2
+P017,What did I pick for the spacer on my folding lamp?,2,517.4,305.5,303.7,530.1,359.3,24.4
+P022,What was my backup for the shoulder strap on my travel camera?,1,404.3,274.1,329.5,500.7,331.6,24.0
+P027,What was I waiting to find out about the warm glass on my holiday camera?,1,447.4,301.6,287.8,395.7,309.9,24.1
+P032,How did I plan to check the silent shutter on my travel camera?,1,407.2,299.2,305.0,498.7,328.7,25.7
+P033,What did I pick for the backup battery on my travel camera?,6,416.8,327.7,308.9,502.4,313.9,17.5
+P038,What was my backup for the bag partition on my holiday camera?,1,390.0,354.3,313.8,495.4,348.0,22.6
+P043,What was I waiting to find out about the pot material on my patio plants?,3,400.5,305.9,303.5,494.1,329.5,14.8
+P048,How did I plan to check the drip nozzle on my balcony garden?,1,409.0,301.8,317.3,414.7,326.7,23.8
+P049,What did I pick for the liner on my balcony garden?,5,437.4,263.6,316.5,403.3,305.9,18.0
+P054,What was my backup for the seedlings on my patio plants?,1,380.0,298.1,321.8,400.3,321.4,20.4
+P059,What was I waiting to find out about the shade cloth on my balcony garden?,1,510.7,326.9,324.3,402.8,325.5,25.4
+P064,How did I plan to check the through bolt on my bike rack?,2,503.6,305.1,298.8,395.0,308.3,14.9
+P065,What did I pick for the bracket on my bike rack?,5,423.5,317.6,307.4,403.7,322.8,31.6
+P070,What was my backup for the padded support on my cycle carrier?,1,495.4,337.7,305.6,390.3,306.5,20.1
+P075,What was I waiting to find out about the locking pin on my bike rack?,1,500.1,317.5,334.7,400.7,350.3,14.5
+P080,How did I plan to check the visibility strip on my bike rack?,1,508.8,308.6,318.5,500.5,355.2,26.6
+P081,What did I pick for the wood base on my espresso station?,1,496.9,315.9,284.0,537.6,375.9,29.4
+P086,What was my backup for the grinder ring on my coffee corner?,1,402.2,303.9,238.2,572.9,387.5,23.4
+P091,What was I waiting to find out about the steam wand on my espresso station?,1,504.3,336.6,288.9,519.1,445.5,27.4
+P096,How did I plan to check the pressure meter on my espresso station?,1,506.2,368.9,303.6,643.3,370.3,18.2
+P097,What did I pick for the grounds bin on my coffee corner?,1,399.4,289.3,281.4,499.3,346.0,17.5
+P102,What was my backup for the seat pad on my book corner?,1,652.1,307.5,338.5,492.8,332.7,33.5
+P107,What was I waiting to find out about the task lamp on my reading nook?,1,507.4,323.0,325.9,501.1,316.0,19.7
+P112,How did I plan to check the shelf on my reading nook?,3,502.2,342.8,350.7,414.2,310.1,21.6
+P113,What did I pick for the sound panel on my book corner?,2,490.3,281.0,316.8,520.3,351.0,9.5
+P118,What was my backup for the linen curtain on my reading nook?,1,405.0,317.4,300.8,503.6,312.2,23.4
+P123,What was I waiting to find out about the foam windscreen on my field recorder?,1,394.4,309.1,292.7,503.6,299.6,21.3
+P128,How did I plan to check the stand on my field recorder?,13,406.1,330.6,297.6,401.3,300.1,35.1
+P129,What did I pick for the clip microphone on my outdoor audio kit?,4,409.9,270.5,319.7,498.7,290.3,8.3
+P134,What was my backup for the stereo cable on my field recorder?,1,495.4,295.2,347.1,406.3,333.9,15.1
+P139,What was I waiting to find out about the carry case on my field recorder?,1,497.9,260.6,281.6,493.7,316.0,19.5
+P144,How did I plan to check the detachable bracket on my desktop robot?,4,408.7,294.8,355.4,396.6,328.6,20.0
+P145,What did I pick for the eye display on my desk companion?,2,494.9,391.6,253.0,444.3,311.4,11.9
+P150,What was my backup for the mute switch on my desktop robot?,1,400.4,264.5,315.9,495.3,350.3,17.0
+P155,What was I waiting to find out about the rubber pads on my desktop robot?,1,488.9,293.9,302.1,390.9,333.5,18.0
+P160,How did I plan to check the recording indicator on my desk companion?,57,432.2,302.2,296.6,401.6,318.7,11.6
+P161,What did I pick for the needle sizes on my stitching table?,1,475.9,342.3,332.6,411.8,334.1,20.2
+P166,What was my backup for the thread rack on my sewing bench?,1,504.6,254.0,311.6,521.4,309.8,37.3
+P171,What was I waiting to find out about the thread reel on my sewing bench?,4,502.4,325.0,358.1,405.7,321.4,29.3
+P176,How did I plan to check the cutter cover on my stitching table?,2,400.5,284.7,300.3,501.6,342.6,14.5
+P177,What did I pick for the seam guide on my sewing bench?,1,490.6,321.6,338.4,508.0,631.1,26.0
+P182,What was my backup for the switch plate on my keyboard case?,1,509.2,263.7,309.1,396.4,387.3,19.5
+P187,What was I waiting to find out about the seal on my keyboard case?,3,409.0,295.1,266.6,409.0,415.1,22.1
+P192,How did I plan to check the volume knob on my typing enclosure?,1,513.4,298.1,340.2,411.1,393.2,20.3
+P193,What did I pick for the damping foam on my keyboard case?,1,406.4,314.5,276.9,500.5,349.2,24.4
+P198,What was my backup for the woven lead on my keyboard case?,1,399.1,318.3,319.5,506.9,343.5,19.1

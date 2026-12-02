@@ -963,8 +963,6 @@ class App:
                 if kind=="paired_focus":
                     if self.endpoints.apply_focus(self.j):
                         self.active=bool(self.j.get("focus_since"));self.redraw()
-                elif kind=="semantic_results":
-                    self.saved.finish_search(name,value)
                 elif kind=="embedding_done":
                     self.embedding_busy=False
                     self.next_embedding=time.monotonic()+(1 if value else 30)
@@ -1064,6 +1062,7 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        self.saved.cancel_search()
         self.accessibility.close()
         if self.question_speech is not None:
             self.question_speech.cancel()

@@ -1,6 +1,7 @@
 """Capture, search and revisit things explicitly shared with the desktop buddy."""
 import os
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import threading
 import time
 import tkinter as tk
@@ -14,8 +15,8 @@ class SavesPanel:
     def __init__(self, app, frame, label, field, button, row):
         self.app = app
         self.library = app.library
-        self.search_epoch = 0
         self.search_timer = None
+        self.search_worker = None
         self.search_status = tk.StringVar(frame)
         self.filter_project = tk.StringVar(frame)
         self.filter_type = tk.StringVar(frame)
@@ -129,11 +130,13 @@ class SavesPanel:
                 self.app.tell("Deleted the local save.")
             self.app.task("Deleting save", lambda: delete_save(self.library, item["id"]), done)
 
-    def refresh(self, ident=None):
-        self.search_epoch += 1
+    def cancel_search(self):
         if self.search_timer is not None:
             self.frame.after_cancel(self.search_timer)
             self.search_timer = None
+
+    def refresh(self, ident=None):
+        self.cancel_search()
         q = self.query.get().strip()
         filters = dict(project=self.filter_project.get().strip(),kind=self.filter_type.get(),since=self.filter_since.get().strip(),
                        origin=self.filter_origin.get())
@@ -141,27 +144,38 @@ class SavesPanel:
         self.search_status.set("")
         if q and self.app.j.get("semantic_enabled")=="on":
             self.search_status.set("Finding related saves…")
-            epoch = self.search_epoch
-            self.search_timer=self.frame.after(180,lambda:self.semantic_results(q,filters,epoch,ident))
+            self.search_timer = self.frame.after(60, self.semantic_results, q, filters, ident)
 
-    def semantic_results(self, query, filters, epoch, ident):
-        self.search_timer=None
+    def semantic_results(self, query, filters, ident):
+        if self.search_worker is not None and self.search_worker.is_alive():
+            self.search_timer = self.frame.after(20, self.semantic_results, query, filters, ident)
+            return
+        # A new edit cancels the callback that would display this request's results.
+        results = SimpleQueue()
+        library = self.library
         def work():
             try:
                 from retrieval import available
                 active = available()
-                rows=self.library.search(query,semantic=active,**filters)
-                self.app.events.put(("semantic_results",epoch,(rows,ident,active)))
-            except (OSError,ValueError) as error:
-                self.app.events.put(("semantic_results",epoch,(None,str(error),False)))
-        threading.Thread(target=work,daemon=True).start()
+                rows = library.search(query, semantic=active, **filters)
+                status = "Local meaning and keyword search" if active else "Keyword search · semantic model unavailable"
+                results.put((rows, status))
+            except Exception as error:
+                results.put((None, str(error)))
+        self.search_worker = threading.Thread(target=work, daemon=True)
+        self.search_worker.start()
+        self.finish_search(results, ident)
 
-    def finish_search(self, epoch, payload):
-        if epoch!=self.search_epoch:return
-        rows,ident,active=payload
-        if rows is not None:self.render_results(rows,ident)
-        self.search_status.set(("Local meaning and keyword search" if active else "Keyword search · semantic model unavailable")
-                               if rows is not None else str(ident))
+    def finish_search(self, results, ident):
+        try:
+            rows, status = results.get_nowait()
+        except Empty:
+            self.search_timer = self.frame.after(20, self.finish_search, results, ident)
+            return
+        self.search_timer = None
+        if rows is not None:
+            self.render_results(rows, ident)
+        self.search_status.set(status)
 
     def render_results(self, rows, ident=None):
         selected = self.tree.selection()

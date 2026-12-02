@@ -52,3 +52,64 @@ class ContinuitySearchTest(unittest.TestCase):
             lib.message("Print IMG_9721.png once.", "Kitchen")
             self.assertEqual(lib.search("img_9721.PNG", project="Kitchen")[0]["id"], target)
             self.assertFalse(lib.search("IMG_9721.png", kind="Link"))
+
+    def test_only_latest_search_reaches_the_saves_screen(self):
+        import threading
+        import time
+        import tkinter as tk
+        from unittest.mock import patch
+        from buddy import App
+
+        with tempfile.TemporaryDirectory() as folder:
+            app = App(tk.Tk(), Path(folder))
+            app.open_tab(app.saves)
+            panel = app.saved
+            app.j.set("semantic_enabled", "on")
+            first = app.library.message("copper bracket", "Workshop")
+            second = app.library.message("maple shelf", "Workshop")
+            search = app.library.search
+            started, release = threading.Event(), threading.Event()
+            ranked = []
+
+            def controlled_search(query, **options):
+                if options.pop("semantic", False):
+                    ranked.append(query)
+                    if query == "copper":
+                        started.set()
+                        release.wait(8)
+                return search(query, **options)
+
+            def enter(text):
+                panel.query.delete(0, "end")
+                panel.query.insert(0, text)
+                panel.query.event_generate("<<PipValueChanged>>")
+
+            def pump_until(condition, seconds=4):
+                deadline = time.monotonic() + seconds
+                while not condition() and time.monotonic() < deadline:
+                    app.root.update()
+                    time.sleep(.005)
+                self.assertTrue(condition())
+
+            try:
+                app.root.update()
+                with patch.object(app.library, "search", side_effect=controlled_search), patch("retrieval.available", return_value=True):
+                    enter("copper")
+                    pump_until(started.is_set)
+                    self.assertEqual(panel.tree.get_children(), (first,))
+                    enter("bracket")
+                    until = time.monotonic() + .35
+                    pump_until(lambda: time.monotonic() >= until)
+                    enter("maple")
+                    self.assertEqual(panel.tree.get_children(), (second,))
+                    release.set()
+                    pump_until(lambda: panel.search_status.get() == "Local meaning and keyword search")
+                    self.assertEqual(ranked, ["copper", "maple"])
+                    self.assertEqual(panel.tree.get_children(), (second,))
+                    enter("copper")
+                    panel.pause_search()
+                    self.assertEqual(panel.search_status.get(), "")
+                    self.assertEqual(panel.tree.get_children(), (first,))
+            finally:
+                release.set()
+                app.close()

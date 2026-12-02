@@ -82,7 +82,53 @@ def metrics(results):
     }
 
 
-def score(library, records, queries):
+def library_queries(library, queries):
+    for group, question, target in queries:
+        start = time.perf_counter()
+        candidates = library.search(question, semantic=True)
+        elapsed = round((time.perf_counter() - start) * 1000, 1)
+        yield group, question, target, [r["id"] for r in candidates], {"ms": elapsed}
+
+
+def desktop_queries(library, queries):
+    import tkinter as tk
+    from buddy import App
+
+    # Freeze background media enrichment while timing the same disposable, indexed corpus.
+    with library.connection() as db:
+        db.execute("UPDATE media_queue SET next_try=?", (time.time() + 86400,))
+    app = App(tk.Tk(), library.dbpath.parent)
+    try:
+        app.j.set("semantic_enabled", "on")
+        app.saved.link_previews.set(False)
+        app.open_tab(app.saves)
+        app.root.update()
+        panel = app.saved
+        for group, question, target in queries:
+            panel.query.focus_set()
+            panel.query.delete(0, "end")
+            panel.query.insert(0, question)
+            start = time.perf_counter()
+            panel.query.event_generate("<KeyRelease>", keysym="space")
+            app.root.update_idletasks()
+            first = round((time.perf_counter() - start) * 1000, 1)
+            if panel.search_status.get() != "Finding related saves…":
+                raise RuntimeError("The Saves tab did not start searching.")
+            while panel.search_status.get() == "Finding related saves…":
+                app.root.update()
+                if time.perf_counter() - start > 20:
+                    raise TimeoutError("The Saves tab did not finish searching.")
+                time.sleep(.003)
+            app.root.update_idletasks()
+            if not panel.tree.winfo_ismapped() or panel.search_status.get() != "Local meaning and keyword search":
+                raise RuntimeError("The Saves tab did not display a local ranking.")
+            elapsed = round((time.perf_counter() - start) * 1000, 1)
+            yield group, question, target, panel.tree.get_children(), {"ms": elapsed, "keyword_ms": first}
+    finally:
+        app.close()
+
+
+def score(library, records, queries, *, desktop=False):
     if backend() != FAST:
         raise RuntimeError("Start the local English semantic search pack before running the benchmark.")
     while index_batch(library):
@@ -92,14 +138,12 @@ def score(library, records, queries):
             raise RuntimeError("Indexing did not cover the complete collection.")
     targets = {r["code"]: r for r in records.values()}
     results = []
-    for group, question, target in queries:
-        start = time.perf_counter()
-        candidates = library.search(question, semantic=True)
-        elapsed = round((time.perf_counter() - start) * 1000, 1)
-        ids = [records[r["id"]]["code"] for r in candidates]
+    measure = desktop_queries if desktop else library_queries
+    for group, question, target, candidates, timings in measure(library, queries):
+        ids = [records[ident]["code"] for ident in candidates]
         results.append({
             "group": group, "query": question, "target": target, "kind": targets[target]["kind"],
-            "rank": ids.index(target) + 1 if target in ids else 0, "top5": ids[:5], "ms": elapsed,
+            "rank": ids.index(target) + 1 if target in ids else 0, "top5": ids[:5], **timings,
         })
     counts = Counter(r["kind"] for r in records.values())
     return {
@@ -112,6 +156,7 @@ def score(library, records, queries):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="Destination for per-query ranks and timings")
+    parser.add_argument("--desktop", action="store_true", help="Time entry in the Saves tab through the visible ranked results")
     args = parser.parse_args()
     external_attempts = []
 
@@ -126,7 +171,7 @@ if __name__ == "__main__":
         profile = Path(folder)
         library = SavedItems(profile)
         rows, queries = corpus()
-        result = score(library, capture(profile, library, rows), queries)
+        result = score(library, capture(profile, library, rows), queries, desktop=args.desktop)
     result["external_attempts"] = len(external_attempts)
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "results"}, indent=2))
