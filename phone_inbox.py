@@ -118,7 +118,7 @@ class PhoneInbox:
     def respond(self, action, body, *, origin="Phone"):
         from brain import stream_reply
         from voice import transcribe, spoken_wave
-        from pathlib import Path
+        from io import BytesIO
         from tempfile import TemporaryDirectory
         import wave
         if action=="overview":
@@ -140,15 +140,13 @@ class PhoneInbox:
             return "focus" if row and row[0] else getattr(self.app,"device_expression","idle")
         if action=="voice":
             with TemporaryDirectory() as directory:
-                wav=Path(directory)/"ask.wav"
-                wav.write_bytes(body)
                 try:
-                    with wave.open(str(wav),"rb") as audio:
+                    with wave.open(BytesIO(body),"rb") as audio:
                         if audio.getnchannels()!=1 or audio.getframerate()!=16000 or audio.getsampwidth()!=2:
                             raise ValueError("Expected 16 kHz mono PCM")
                 except (wave.Error, EOFError) as error:
                     raise ValueError("Invalid WAV") from error
-                words=transcribe(wav)
+                words=transcribe(body)
                 return spoken_wave(self.respond("ask",words.encode("utf-8"),origin=origin),directory)
         words=body.decode("utf-8").strip()
         if not words: raise ValueError("Enter a question.")

@@ -1,10 +1,7 @@
 """An eyes-only simulator using the same paired HTTPS endpoint as a physical robot."""
 import json
-from pathlib import Path
 import queue
 import ssl
-import subprocess
-import tempfile
 import threading
 import tkinter as tk
 from tkinter import ttk
@@ -54,9 +51,8 @@ class VirtualRobot(tk.Toplevel):
         self.mute_button=ttk.Button(controls,text="Unmute microphone",command=self.toggle_mute);self.mute_button.pack(fill="x")
         self.ptt=ttk.Button(controls,text="Start voice question",command=self.voice,state="disabled");self.ptt.pack(fill="x")
         ttk.Button(controls,text="Request focus change",command=self.request_focus).pack(fill="x")
-        self.rec=Recorder();self.rec.alias="pipvirtual"+uuid.uuid4().hex
+        self.rec=Recorder()
         self.app=parent.app
-        self.folder=tempfile.TemporaryDirectory()
         self.next_poll=0;self.closed=False
         self.protocol("WM_DELETE_WINDOW",self.destroy);self.timer=self.after(10,self.draw)
 
@@ -76,7 +72,10 @@ class VirtualRobot(tk.Toplevel):
     def toggle_mute(self):
         if self.busy:return
         wanted=not self.muted
-        if wanted and self.rec.path:self.rec.cancel()
+        if wanted and self.rec.active:
+            self.rec.cancel()
+            self.sensor.set("Mic enabled · Camera closed")
+            self.ptt.config(text="Start voice question")
         def done(_):
             self.muted=wanted
             self.sensor.set(("Mic muted" if wanted else "Mic enabled")+" · Camera closed")
@@ -91,43 +90,61 @@ class VirtualRobot(tk.Toplevel):
     def voice(self):
         if self.busy or self.muted:return
         if self.app.capture_paused():
-            if self.rec.path:self.rec.cancel()
+            if self.rec.active:self.rec.cancel()
+            self.sensor.set("Mic paused · Camera closed")
+            self.ptt.config(text="Start voice question")
             self.status.set("Capture is paused on the laptop.")
             return
-        if not self.rec.path:
-            try:self.rec.start(Path(self.folder.name))
+        if not self.rec.active:
+            try:self.rec.start(None)
             except Exception as err:self.status.set(str(err));return
             self.sensor.set("Mic recording · Camera closed")
             self.ptt.config(text="Stop and ask");return
-        wav=self.rec.stop();self.sensor.set("Mic enabled · Camera closed");self.ptt.config(text="Start voice question")
+        try:
+            audio = self.rec.stop()
+        except (OSError, RuntimeError) as error:
+            self.status.set(str(error))
+            return
+        finally:
+            self.sensor.set("Mic enabled · Camera closed")
+            self.ptt.config(text="Start voice question")
+        generation = self.app.privacy_generation
         def send():
-            import imageio_ffmpeg, winsound
-            converted=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-loglevel","error","-i",str(wav),
-                "-ac","1","-ar","16000","-f","wav","pipe:1"],capture_output=True,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
-            try:
-                result=self.client.request("voice",raw=converted.stdout,timeout=150)
+            import winsound
+            result=self.client.request("voice",raw=audio,timeout=150)
+            if not self.closed and generation == self.app.privacy_generation:
                 winsound.PlaySound(result,winsound.SND_MEMORY|winsound.SND_NODEFAULT)
-            finally:wav.unlink(missing_ok=True)
         self.run(send,lambda _:self.status.set("Spoken reply received."))
 
     def draw(self):
         import time
-        if self.app.capture_paused() and self.rec.path:
+        paused = self.app.capture_paused()
+        if paused and self.rec.active:
             self.rec.cancel()
-            self.sensor.set("Mic paused · Camera closed");self.ptt.config(text="Start voice question")
+            self.ptt.config(text="Start voice question")
+        mic = "enabled"
+        if self.muted:
+            mic = "muted"
+        elif paused:
+            mic = "paused"
+        elif self.rec.active:
+            mic = "recording"
+        sensors = f"Mic {mic} · Camera closed"
+        if self.sensor.get() != sensors:
+            self.sensor.set(sensors)
         while not self.queue.empty():
             done,result,error=self.queue.get_nowait();self.busy=False
             if error:self.status.set("Connection or device error · "+error)
             else:done(result)
         now=time.monotonic()
-        if not self.busy and now>=self.next_poll and not self.rec.path:
+        if not self.busy and now>=self.next_poll and not self.rec.active:
             self.next_poll=now+1.0
             def state(data):
                 self.focus=data["focus"];self.mood="focus" if self.focus else data["mood"]
                 if self.status.get().startswith("Connection or device error"):
                     self.status.set("Reconnected")
             self.run(lambda:self.client.request("state",timeout=2),state)
-        mood="listening" if self.rec.path else "happy" if now<self.gesture_until else self.mood
+        mood="listening" if self.rec.active else "happy" if now<self.gesture_until else self.mood
         self.frame.itemconfigure(self.sprite,image=self.eyes.at(mood,now))
         self.timer=self.after(55,self.draw)
 
@@ -135,7 +152,5 @@ class VirtualRobot(tk.Toplevel):
         if self.closed:return
         self.closed=True
         self.after_cancel(self.timer)
-        if self.rec.path:self.rec.cancel()
-        try:self.folder.cleanup()
-        except OSError:pass
+        if self.rec.active:self.rec.cancel()
         super().destroy()
