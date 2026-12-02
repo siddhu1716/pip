@@ -1,4 +1,4 @@
-"""CPU reranking of the five closest English saved items. All inputs stay on the laptop."""
+"""CPU reranking of candidate saved items. All inputs stay on the laptop."""
 from functools import lru_cache
 import os
 from pathlib import Path

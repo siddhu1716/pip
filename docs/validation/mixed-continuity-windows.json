@@ -1,0 +1,791 @@
+{
+  "collection": {
+    "Note": 67,
+    "Link": 66,
+    "Image": 67
+  },
+  "images_with_ocr": 67,
+  "metrics": {
+    "n": 50,
+    "top5": 47,
+    "recall_at_5": 0.94,
+    "mrr": 0.7522,
+    "p95_ms": 215.2
+  },
+  "by_kind": {
+    "Note": {
+      "n": 18,
+      "top5": 17,
+      "recall_at_5": 0.9444444444444444,
+      "mrr": 0.7362,
+      "p95_ms": 958.9
+    },
+    "Link": {
+      "n": 16,
+      "top5": 15,
+      "recall_at_5": 0.9375,
+      "mrr": 0.7708,
+      "p95_ms": 200.7
+    },
+    "Image": {
+      "n": 16,
+      "top5": 15,
+      "recall_at_5": 0.9375,
+      "mrr": 0.7517,
+      "p95_ms": 208.5
+    }
+  },
+  "results": [
+    {
+      "group": "literal",
+      "query": "What did I pick for the brass knuckle on my folding lamp?",
+      "target": "P001",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P001",
+        "P003",
+        "P004",
+        "P002",
+        "P009"
+      ],
+      "ms": 958.9
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was my backup for the cord covering on my folding lamp?",
+      "target": "P006",
+      "kind": "Note",
+      "rank": 5,
+      "top5": [
+        "P010",
+        "P014",
+        "P018",
+        "P002",
+        "P006"
+      ],
+      "ms": 144.4
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was I waiting to find out about the shell on my folding light?",
+      "target": "P011",
+      "kind": "Note",
+      "rank": 2,
+      "top5": [
+        "P003",
+        "P011",
+        "P007",
+        "P009",
+        "P005"
+      ],
+      "ms": 162.2
+    },
+    {
+      "group": "literal",
+      "query": "How did I plan to check the USB dimmer on my folding lamp?",
+      "target": "P016",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P016",
+        "P015",
+        "P013",
+        "P014",
+        "P020"
+      ],
+      "ms": 180.2
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What did I pick for the spacer on my folding lamp?",
+      "target": "P017",
+      "kind": "Image",
+      "rank": 2,
+      "top5": [
+        "P013",
+        "P017",
+        "P009",
+        "P005",
+        "P001"
+      ],
+      "ms": 177.6
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was my backup for the shoulder strap on my travel camera?",
+      "target": "P022",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P022",
+        "P034",
+        "P030",
+        "P026",
+        "P038"
+      ],
+      "ms": 167.3
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was I waiting to find out about the warm glass on my holiday camera?",
+      "target": "P027",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P027",
+        "P039",
+        "P031",
+        "P029",
+        "P033"
+      ],
+      "ms": 167.2
+    },
+    {
+      "group": "literal",
+      "query": "How did I plan to check the silent shutter on my travel camera?",
+      "target": "P032",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P032",
+        "P031",
+        "P029",
+        "P030",
+        "P027"
+      ],
+      "ms": 145.5
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What did I pick for the backup battery on my travel camera?",
+      "target": "P033",
+      "kind": "Link",
+      "rank": 6,
+      "top5": [
+        "P034",
+        "P026",
+        "P038",
+        "P022",
+        "P030"
+      ],
+      "ms": 178.0
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was my backup for the bag partition on my holiday camera?",
+      "target": "P038",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P038",
+        "P034",
+        "P026",
+        "P030",
+        "P022"
+      ],
+      "ms": 165.3
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was I waiting to find out about the pot material on my patio plants?",
+      "target": "P043",
+      "kind": "Link",
+      "rank": 3,
+      "top5": [
+        "P055",
+        "P051",
+        "P043",
+        "P059",
+        "P047"
+      ],
+      "ms": 164.0
+    },
+    {
+      "group": "literal",
+      "query": "How did I plan to check the drip nozzle on my balcony garden?",
+      "target": "P048",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P048",
+        "P046",
+        "P047",
+        "P045",
+        "P051"
+      ],
+      "ms": 152.0
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What did I pick for the liner on my balcony garden?",
+      "target": "P049",
+      "kind": "Note",
+      "rank": 5,
+      "top5": [
+        "P053",
+        "P057",
+        "P041",
+        "P045",
+        "P049"
+      ],
+      "ms": 148.8
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was my backup for the seedlings on my patio plants?",
+      "target": "P054",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P054",
+        "P042",
+        "P050",
+        "P046",
+        "P058"
+      ],
+      "ms": 211.8
+    },
+    {
+      "group": "literal",
+      "query": "What was I waiting to find out about the shade cloth on my balcony garden?",
+      "target": "P059",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P059",
+        "P058",
+        "P060",
+        "P057",
+        "P051"
+      ],
+      "ms": 435.8
+    },
+    {
+      "group": "literal",
+      "query": "How did I plan to check the through bolt on my bike rack?",
+      "target": "P064",
+      "kind": "Note",
+      "rank": 2,
+      "top5": [
+        "P063",
+        "P064",
+        "P061",
+        "P062",
+        "P075"
+      ],
+      "ms": 158.1
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What did I pick for the bracket on my bike rack?",
+      "target": "P065",
+      "kind": "Image",
+      "rank": 5,
+      "top5": [
+        "P073",
+        "P061",
+        "P069",
+        "P077",
+        "P065"
+      ],
+      "ms": 144.2
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was my backup for the padded support on my cycle carrier?",
+      "target": "P070",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P070",
+        "P074",
+        "P062",
+        "P078",
+        "P194"
+      ],
+      "ms": 172.4
+    },
+    {
+      "group": "literal",
+      "query": "What was I waiting to find out about the locking pin on my bike rack?",
+      "target": "P075",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P075",
+        "P076",
+        "P073",
+        "P074",
+        "P063"
+      ],
+      "ms": 208.5
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "How did I plan to check the visibility strip on my bike rack?",
+      "target": "P080",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P080",
+        "P079",
+        "P077",
+        "P068",
+        "P075"
+      ],
+      "ms": 154.9
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What did I pick for the wood base on my espresso station?",
+      "target": "P081",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P081",
+        "P089",
+        "P093",
+        "P083",
+        "P099"
+      ],
+      "ms": 163.7
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was my backup for the grinder ring on my coffee corner?",
+      "target": "P086",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P086",
+        "P082",
+        "P098",
+        "P094",
+        "P010"
+      ],
+      "ms": 172.9
+    },
+    {
+      "group": "literal",
+      "query": "What was I waiting to find out about the steam wand on my espresso station?",
+      "target": "P091",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P091",
+        "P092",
+        "P089",
+        "P090",
+        "P099"
+      ],
+      "ms": 200.7
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "How did I plan to check the pressure meter on my espresso station?",
+      "target": "P096",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P096",
+        "P092",
+        "P094",
+        "P095",
+        "P088"
+      ],
+      "ms": 178.5
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What did I pick for the grounds bin on my coffee corner?",
+      "target": "P097",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P097",
+        "P081",
+        "P099",
+        "P085",
+        "P053"
+      ],
+      "ms": 166.9
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What was my backup for the seat pad on my book corner?",
+      "target": "P102",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P102",
+        "P114",
+        "P182",
+        "P194",
+        "P110"
+      ],
+      "ms": 159.9
+    },
+    {
+      "group": "literal",
+      "query": "What was I waiting to find out about the task lamp on my reading nook?",
+      "target": "P107",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P107",
+        "P108",
+        "P106",
+        "P105",
+        "P113"
+      ],
+      "ms": 162.9
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "How did I plan to check the shelf on my reading nook?",
+      "target": "P112",
+      "kind": "Note",
+      "rank": 3,
+      "top5": [
+        "P108",
+        "P115",
+        "P112",
+        "P107",
+        "P120"
+      ],
+      "ms": 165.3
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What did I pick for the sound panel on my book corner?",
+      "target": "P113",
+      "kind": "Image",
+      "rank": 2,
+      "top5": [
+        "P145",
+        "P113",
+        "P105",
+        "P109",
+        "P101"
+      ],
+      "ms": 137.7
+    },
+    {
+      "group": "literal",
+      "query": "What was my backup for the linen curtain on my reading nook?",
+      "target": "P118",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P118",
+        "P102",
+        "P114",
+        "P106",
+        "P110"
+      ],
+      "ms": 150.6
+    },
+    {
+      "group": "literal",
+      "query": "What was I waiting to find out about the foam windscreen on my field recorder?",
+      "target": "P123",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P123",
+        "P124",
+        "P121",
+        "P122",
+        "P139"
+      ],
+      "ms": 182.8
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "How did I plan to check the stand on my field recorder?",
+      "target": "P128",
+      "kind": "Image",
+      "rank": 13,
+      "top5": [
+        "P136",
+        "P139",
+        "P123",
+        "P137",
+        "P135"
+      ],
+      "ms": 153.0
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What did I pick for the clip microphone on my outdoor audio kit?",
+      "target": "P129",
+      "kind": "Link",
+      "rank": 4,
+      "top5": [
+        "P133",
+        "P125",
+        "P137",
+        "P129",
+        "P113"
+      ],
+      "ms": 149.0
+    },
+    {
+      "group": "literal",
+      "query": "What was my backup for the stereo cable on my field recorder?",
+      "target": "P134",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P134",
+        "P135",
+        "P133",
+        "P130",
+        "P138"
+      ],
+      "ms": 155.5
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was I waiting to find out about the carry case on my field recorder?",
+      "target": "P139",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P139",
+        "P140",
+        "P135",
+        "P127",
+        "P137"
+      ],
+      "ms": 149.2
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "How did I plan to check the detachable bracket on my desktop robot?",
+      "target": "P144",
+      "kind": "Link",
+      "rank": 4,
+      "top5": [
+        "P160",
+        "P152",
+        "P148",
+        "P144",
+        "P156"
+      ],
+      "ms": 161.0
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What did I pick for the eye display on my desk companion?",
+      "target": "P145",
+      "kind": "Note",
+      "rank": 2,
+      "top5": [
+        "P157",
+        "P145",
+        "P105",
+        "P153",
+        "P141"
+      ],
+      "ms": 161.1
+    },
+    {
+      "group": "literal",
+      "query": "What was my backup for the mute switch on my desktop robot?",
+      "target": "P150",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P150",
+        "P149",
+        "P152",
+        "P151",
+        "P146"
+      ],
+      "ms": 168.2
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was I waiting to find out about the rubber pads on my desktop robot?",
+      "target": "P155",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P155",
+        "P159",
+        "P151",
+        "P153",
+        "P156"
+      ],
+      "ms": 144.9
+    },
+    {
+      "group": "full paraphrase",
+      "query": "How did I plan to check the recording indicator on my desk companion?",
+      "target": "P160",
+      "kind": "Note",
+      "rank": 57,
+      "top5": [
+        "P140",
+        "P135",
+        "P139",
+        "P137",
+        "P125"
+      ],
+      "ms": 152.4
+    },
+    {
+      "group": "full paraphrase",
+      "query": "What did I pick for the needle sizes on my stitching table?",
+      "target": "P161",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P161",
+        "P163",
+        "P164",
+        "P162",
+        "P177"
+      ],
+      "ms": 173.6
+    },
+    {
+      "group": "literal",
+      "query": "What was my backup for the thread rack on my sewing bench?",
+      "target": "P166",
+      "kind": "Image",
+      "rank": 1,
+      "top5": [
+        "P166",
+        "P178",
+        "P174",
+        "P170",
+        "P167"
+      ],
+      "ms": 162.9
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was I waiting to find out about the thread reel on my sewing bench?",
+      "target": "P171",
+      "kind": "Image",
+      "rank": 4,
+      "top5": [
+        "P167",
+        "P166",
+        "P165",
+        "P171",
+        "P175"
+      ],
+      "ms": 198.0
+    },
+    {
+      "group": "full paraphrase",
+      "query": "How did I plan to check the cutter cover on my stitching table?",
+      "target": "P176",
+      "kind": "Image",
+      "rank": 2,
+      "top5": [
+        "P180",
+        "P176",
+        "P163",
+        "P177",
+        "P175"
+      ],
+      "ms": 186.2
+    },
+    {
+      "group": "literal",
+      "query": "What did I pick for the seam guide on my sewing bench?",
+      "target": "P177",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P177",
+        "P178",
+        "P180",
+        "P179",
+        "P165"
+      ],
+      "ms": 161.8
+    },
+    {
+      "group": "literal",
+      "query": "What was my backup for the switch plate on my keyboard case?",
+      "target": "P182",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P182",
+        "P190",
+        "P183",
+        "P186",
+        "P198"
+      ],
+      "ms": 190.9
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was I waiting to find out about the seal on my keyboard case?",
+      "target": "P187",
+      "kind": "Link",
+      "rank": 3,
+      "top5": [
+        "P195",
+        "P199",
+        "P187",
+        "P188",
+        "P185"
+      ],
+      "ms": 178.6
+    },
+    {
+      "group": "full paraphrase",
+      "query": "How did I plan to check the volume knob on my typing enclosure?",
+      "target": "P192",
+      "kind": "Link",
+      "rank": 1,
+      "top5": [
+        "P192",
+        "P195",
+        "P200",
+        "P151",
+        "P189"
+      ],
+      "ms": 180.9
+    },
+    {
+      "group": "literal",
+      "query": "What did I pick for the damping foam on my keyboard case?",
+      "target": "P193",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P193",
+        "P195",
+        "P196",
+        "P194",
+        "P185"
+      ],
+      "ms": 162.7
+    },
+    {
+      "group": "partial paraphrase",
+      "query": "What was my backup for the woven lead on my keyboard case?",
+      "target": "P198",
+      "kind": "Note",
+      "rank": 1,
+      "top5": [
+        "P198",
+        "P186",
+        "P194",
+        "P190",
+        "P182"
+      ],
+      "ms": 215.2
+    }
+  ],
+  "external_attempts": 0
+}
