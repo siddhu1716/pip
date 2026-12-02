@@ -79,6 +79,10 @@ class App:
         self.wake_enabled = tk.BooleanVar(root, value=self.j.get("wake_listening") == "on")
         self.wake_status = tk.StringVar(root, value="Wake listening is off.")
         self.awaiting_voice = False
+        self.capture_resume_at = float(self.j.get("capture_resume_at") or 0)
+        self.excluded_apps = set(filter(None,self.j.get("excluded_apps").split(",")))
+        self.privacy_generation = 0
+        self.privacy_state = ""
         self.reply = ""
         self.device_expression = "idle"
         self.pocket_draft = tk.StringVar(root)
@@ -108,6 +112,8 @@ class App:
         button(header,"Back to pet",self.pocket).pack(side="right")
         self.record_flag = tk.Label(header,bg="#203a35",fg="#ffd09c",font=(SANS,10,"bold"))
         self.record_flag.pack(side="right",padx=12)
+        self.privacy_label = tk.Label(header,bg="#203a35",fg="white",font=(SANS,10))
+        self.privacy_label.pack(side="right",padx=8)
         self.book = ttk.Notebook(root)
         self.book.pack(fill="both", expand=True, padx=18)
         self.desk, self.saves, self.log, self.chat, self.meet, self.phone, self.conn = [
@@ -271,6 +277,30 @@ class App:
         button(b,"Send selected to Supermemory",self.send_memory).pack(side="left")
         button(b,"Search Supermemory",self.search_cloud).pack(side="left",padx=6)
         button(b,"Open data folder",lambda:os.startfile(self.j.home)).pack(side="right")
+        tools = row(self.log)
+        button(tools, "Edit journal text…", lambda: self.manage_entry(False)).pack(side="left")
+        button(tools, "Delete journal entry…", lambda: self.manage_entry(True)).pack(side="left",padx=5)
+
+    def manage_entry(self, deleting):
+        selected = self.tree.selection()
+        if not selected:
+            return self.tell("Select a journal entry.")
+        row = self.entries[selected[0]]
+        if deleting:
+            if not messagebox.askyesno("Delete journal entry?", "Delete this entry and refresh the local journal summary?",
+                                       default="no", parent=self.root):
+                return
+            with self.j.db:
+                self.j.db.execute("DELETE FROM events WHERE uid=?", (row["uid"],))
+        else:
+            value = simpledialog.askstring("Edit journal text", row["kind"], initialvalue=row["body"],parent=self.root)
+            if value is None or not value.strip():
+                return
+            with self.j.db:
+                self.j.db.execute("UPDATE events SET body=? WHERE uid=?", (value.strip(), row["uid"]))
+        self.j.export()
+        self.refresh_rows()
+        self.tell("Local journal updated.")
 
     def refresh_rows(self):
         selected=self.tree.selection()
@@ -340,6 +370,38 @@ class App:
         else:
             self.wake_status.set("Wake listening is off.")
 
+    def capture_paused(self):
+        return time.time() < self.capture_resume_at
+
+    def toggle_capture_pause(self):
+        was_paused = self.capture_paused()
+        self.capture_resume_at = 0 if was_paused else time.time() + 900
+        self.j.set("capture_resume_at", str(self.capture_resume_at))
+        self.privacy_generation += 1
+        if not was_paused:
+            self.pause_wake()
+            if self.rec.path:
+                path = self.rec.stop()
+                self.j.add("Recording", str(path))
+                self.mic_mode = ""
+                if self.mini and self.mini.panel and self.mini.panel.listening:
+                    self.mini.panel.listening = False
+                    self.mini.panel.write()
+                self.record_flag.config(text="")
+                self.rec_button.config(text="Start microphone")
+                self.dict_button.config(text="Dictate")
+                self.aloud_button.config(text="Ask aloud")
+            self.actions.drop_region()
+        self.tell("Capture resumed." if was_paused else "Audio and screen capture paused for 15 minutes.")
+
+    def edit_exclusions(self):
+        names = simpledialog.askstring("Exclude apps", "Executable names to exclude from window captures and activity, separated by commas.",
+                                       initialvalue=", ".join(sorted(self.excluded_apps)), parent=self.root)
+        if names is not None:
+            self.excluded_apps = {name.strip().casefold().removesuffix(".exe") for name in names.split(",") if name.strip()}
+            self.j.set("excluded_apps", ",".join(sorted(self.excluded_apps)))
+            self.privacy_generation += 1
+
     def pause_wake(self):
         if self.wake.process is not None or self.awaiting_voice:
             self.wake.stop()
@@ -349,7 +411,7 @@ class App:
     def sync_wake(self):
         if not self.wake_enabled.get() or self.closed:
             return
-        if self.actions.selecting or self.rec.path or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
+        if self.capture_paused() or self.actions.selecting or self.rec.path or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
             self.pause_wake()
         elif self.wake.process is None:
             self.wake_status.set("Starting the local microphone…")
@@ -406,6 +468,8 @@ class App:
             self.ask_model(words, aloud=True, notify=notify)
 
     def record_question(self, aloud, notify=None):
+        if self.capture_paused():
+            return (notify or self.tell)("Audio and screen capture is paused.")
         def notice(text):
             self.tell(text)
             if notify: notify(str(text))
@@ -575,6 +639,8 @@ class App:
         button(b,"Open recordings",self.open_recordings).pack(side="left")
 
     def record(self):
+        if self.capture_paused():
+            return self.tell("Audio and screen capture is paused.")
         if self.rec.path and self.mic_mode!="meeting":return self.tell("Stop dictation in Talk first.")
         try:
             if self.rec.path:
@@ -668,6 +734,9 @@ class App:
 
     def conn_ui(self):
         label(self.conn,"Context sources",17,bold=True).pack(anchor="w")
+        privacy = row(self.conn)
+        button(privacy, "Pause / resume capture", self.toggle_capture_pause).pack(side="left")
+        button(privacy, "Exclude apps…", self.edit_exclusions).pack(side="left", padx=5)
         self.track=tk.BooleanVar(value=self.j.get("track")=="on")
         self.titles=tk.BooleanVar(value=self.j.get("titles")=="on")
         self.check(self.conn,"Journal foreground app changes while Pip is running",self.track,self.capture_settings)
@@ -812,6 +881,13 @@ class App:
                 self.next_analysis=time.monotonic()+8
                 self.saved.index_next()
             self.sync_wake()
+            state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.path or self.wake.process
+                     else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
+            if state != self.privacy_state:
+                self.privacy_state = state
+                self.privacy_label.config(text=state)
+            if self.mini:
+                self.mini.privacy_indicator(state)
             self.saved.poll()
             self.inbox.poll()
             self.mail.tick()
@@ -823,9 +899,11 @@ class App:
                     text=p.read_text(encoding="utf-8-sig").strip()
                     if text:
                         self.answer(text);self.j.set("dot_request","");self.active_dot=""
-            if self.track.get() and time.monotonic()>=self.next_sample:
+            if self.track.get() and not self.capture_paused() and time.monotonic()>=self.next_sample:
                 self.next_sample=time.monotonic()+5
-                app=foreground(self.titles.get())
+                from devices import excluded_window
+                context = foreground(True)
+                app = "" if excluded_window(context,self.excluded_apps) else context if self.titles.get() else context.partition(" · ")[0]
                 if app and app!=self.last_app:
                     self.j.add("App",app);self.refresh_rows()
                 self.last_app=app

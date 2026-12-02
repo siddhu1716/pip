@@ -1,0 +1,163 @@
+"""Portable saved artefacts. Credentials and unrelated journal records stay in the profile."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import zipfile
+
+FIELDS = ("id", "kind", "source", "title", "note", "project", "ocr", "added", "visited", "analysis")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def media_name(row):
+    from saved_items import IMAGES, VIDEOS
+    if row["kind"] in ("Image", "Video"):
+        name = row["source"]
+        suffix = Path(name).suffix
+        allowed = IMAGES if row["kind"] == "Image" else VIDEOS
+        if suffix not in allowed or name != row["id"] + suffix:
+            raise ValueError("Invalid original media name in saved library.")
+        return name
+
+
+def validate(lib, row):
+    if not isinstance(row, dict) or any(not isinstance(row.get(k), str) for k in FIELDS):
+        raise ValueError("Incomplete saved item.")
+    if not DIGEST.fullmatch(row["id"]):
+        raise ValueError("Invalid saved item ID.")
+    if media_name(row):
+        return
+    if row["kind"] == "Link":
+        from saved_items import split_link
+        url, extra = split_link(row["source"])
+        if extra or url != row["source"]:
+            raise ValueError("Invalid original link.")
+        expected, _ = lib.link_info(url)
+    elif row["kind"] == "Note":
+        expected = hashlib.sha256(("note\0" + row["source"]).encode()).hexdigest()
+    else:
+        raise ValueError("Unknown saved item type.")
+    if expected != row["id"]:
+        raise ValueError("Saved item does not match its ID.")
+
+
+def export_library(lib, destination):
+    destination = Path(destination)
+    if destination.resolve().is_relative_to(lib.dbpath.parent.resolve()):
+        raise ValueError("Choose an export destination outside Pip’s profile.")
+    with tempfile.NamedTemporaryFile(dir=destination.parent, suffix=".part", delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        with lib.connection() as db, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as bundle:
+            db.execute("BEGIN IMMEDIATE")
+            rows = [dict(r) for r in db.execute("SELECT " + ",".join(FIELDS) + " FROM saves ORDER BY rowid")]
+            for row in rows:
+                name = media_name(row)
+                if name:
+                    bundle.write(lib.media / name, "media/" + name)
+            sources = [dict(r) for r in db.execute("SELECT artefact,origin,recorded_at FROM source_event")]
+            bundle.writestr("library.json", json.dumps({"format": 1, "saves": rows, "sources": sources}, ensure_ascii=False))
+        os.replace(tmp, destination)
+        return len(rows)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def import_library(lib, source):
+    try:
+        with zipfile.ZipFile(source) as bundle, tempfile.TemporaryDirectory(dir=lib.media) as directory:
+            stage = Path(directory)
+            info = bundle.getinfo("library.json")
+            if info.file_size > 128 * 1024 * 1024:
+                raise ValueError("Saved-library manifest is too large.")
+            manifest = json.loads(bundle.read(info))
+            if not isinstance(manifest, dict) or manifest.get("format") != 1 or not isinstance(manifest.get("saves"), list):
+                raise ValueError("Unsupported saved-library format.")
+            rows = manifest["saves"]
+            sources = manifest.get("sources", [])
+            if not isinstance(sources, list):
+                raise ValueError("Invalid source history.")
+            seen = set()
+            for row in rows:
+                validate(lib, row)
+                if row["id"] in seen:
+                    raise ValueError("Duplicate ID in saved library.")
+                seen.add(row["id"])
+                name = media_name(row)
+                if name:
+                    with bundle.open("media/" + name) as src, (stage / name).open("wb") as out:
+                        shutil.copyfileobj(src, out)
+                    with (stage / name).open("rb") as original:
+                        if hashlib.file_digest(original, "sha256").hexdigest() != row["id"]:
+                            raise ValueError("Original media differs from its saved ID.")
+            count = 0
+            with lib.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                added = []
+                try:
+                    for row in rows:
+                        name = media_name(row)
+                        existing = db.execute("SELECT source FROM saves WHERE id=?", (row["id"],)).fetchone()
+                        if name:
+                            dest = lib.media / (existing["source"] if existing else name)
+                            if not dest.exists():
+                                os.replace(stage / name, dest)
+                                added.append(dest)
+                        if existing:
+                            continue
+                        db.execute("INSERT INTO saves(" + ",".join(FIELDS) + ") VALUES(" + ",".join("?" for _ in FIELDS) + ")",
+                                   tuple(row[f] for f in FIELDS))
+                        if row["kind"] != "Note" and not row["analysis"]:
+                            db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)", (row["id"],))
+                        count += 1
+                    for entry in sources:
+                        if not isinstance(entry, dict) or any(not isinstance(entry.get(k), str)
+                                for k in ("artefact","origin","recorded_at")) or entry["artefact"] not in seen:
+                            raise ValueError("Invalid source history.")
+                        db.execute("INSERT OR IGNORE INTO source_event VALUES(?,?,?)",
+                                   (entry["artefact"], entry["origin"], entry["recorded_at"]))
+                    db.commit()
+                except BaseException:
+                    for path in added:
+                        path.unlink(missing_ok=True)
+                    raise
+            return count
+    except (zipfile.BadZipFile, KeyError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError("This file is not a complete Pip saved-library export.") from error
+
+
+def recover_deletions(lib, db):
+    for path in lib.media.glob(".deleting-*"):
+        name = path.name.removeprefix(".deleting-")
+        if db.execute("SELECT 1 FROM saves WHERE source=? AND kind IN ('Image','Video')", (name,)).fetchone():
+            os.replace(path, lib.media / name)
+        else:
+            path.unlink(missing_ok=True)
+
+
+def delete_save(lib, ident):
+    with lib.connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM saves WHERE id=?", (ident,)).fetchone()
+        if not row:
+            return False
+        name = media_name(row)
+        original = lib.media / name if name else None
+        staged = lib.media / (".deleting-" + name) if name else None
+        if original and original.exists():
+            os.replace(original, staged)
+        try:
+            db.execute("DELETE FROM media_queue WHERE id=?", (ident,))
+            db.execute("DELETE FROM saves WHERE id=?", (ident,))
+            db.commit()
+        except BaseException:
+            if staged and staged.exists():
+                os.replace(staged, original)
+            raise
+        if staged:
+            staged.unlink(missing_ok=True)
+        return True

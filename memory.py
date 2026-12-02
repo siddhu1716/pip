@@ -27,6 +27,7 @@ class Journal:
         self.snapshot = self.home / "buddy-context.md"
         self.db = sqlite3.connect(self.home / "journal.sqlite", timeout=5)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS events (

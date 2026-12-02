@@ -25,8 +25,14 @@ def foreground(include_title=False):
         return ""
     user.GetForegroundWindow.restype = wintypes.HWND
     hwnd = user.GetForegroundWindow()
+    return window_context(hwnd, include_title)
+
+
+def window_context(hwnd, include_title=True):
+    user = ctypes.windll.user32
+    kernel = ctypes.windll.kernel32
     pid = wintypes.DWORD()
-    user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    user.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
     if not pid.value or pid.value == os.getpid():
         return ""
     kernel.OpenProcess.restype = wintypes.HANDLE
@@ -48,6 +54,26 @@ def foreground(include_title=False):
         if title.value:
             app += " · " + title.value
     return app
+
+
+def excluded_window(context, exclusions):
+    name, _, title = context.casefold().partition(" · ")
+    return name in exclusions or (name in {"chrome","msedge","firefox","brave","opera"} and
+        any(mark in title for mark in ("inprivate","incognito","private browsing","private window")))
+
+
+def visible_exclusion(exclusions):
+    user = ctypes.windll.user32
+    found = []
+    @ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
+    def visit(hwnd, _):
+        if user.IsWindowVisible(wintypes.HWND(hwnd)) and not user.IsIconic(wintypes.HWND(hwnd)):
+            if excluded_window(window_context(hwnd), exclusions):
+                found.append(True)
+                return False
+        return True
+    user.EnumWindows(visit, 0)
+    return bool(found)
 
 
 def lan_ip():

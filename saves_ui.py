@@ -4,7 +4,7 @@ from pathlib import Path
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk, filedialog, simpledialog
+from tkinter import ttk, filedialog, simpledialog, messagebox
 import webbrowser
 
 from saved_items import SUPPORTED, split_link
@@ -47,7 +47,47 @@ class SavesPanel:
         button(bar,"Analyze content",self.analyze).pack(side="left",padx=4)
         button(bar,"Edit reason…",self.edit).pack(side="left",padx=5)
         button(bar,"Revisit a save",self.revisit).pack(side="left")
+        controls = tk.Menubutton(bar, text="Memory controls ▾", relief="raised", takefocus=True)
+        controls.pack(side="left", padx=5)
+        self.memory_menu = tk.Menu(controls, tearoff=False)
+        controls.config(menu=self.memory_menu)
+        self.memory_menu.add_command(label="Export saved library…", command=self.export_library)
+        self.memory_menu.add_command(label="Import saved library…", command=self.import_library)
+        self.memory_menu.add_command(label="Delete selected save…", command=self.delete_selected)
+        controls.bind("<Return>", lambda _: self.memory_menu.tk_popup(controls.winfo_rootx(), controls.winfo_rooty()+25))
         self.refresh()
+
+    def export_library(self):
+        from memory_archive import export_library
+        path = filedialog.asksaveasfilename(parent=self.frame, title="Export saved library",
+            defaultextension=".zip", initialfile="Pip saved library.zip", filetypes=[("Pip saved library", "*.zip")])
+        if path:
+            self.app.task("Exporting saves", lambda: export_library(self.library, path),
+                          lambda n: self.app.tell(f"Exported {n} saves with their original media."))
+
+    def import_library(self):
+        from memory_archive import import_library
+        path = filedialog.askopenfilename(parent=self.frame, title="Import saved library", filetypes=[("Pip saved library","*.zip")])
+        if path:
+            def done(count):
+                self.refresh()
+                self.app.refresh_save_hint()
+                self.app.tell(f"Imported {count} new saves.")
+            self.app.task("Importing saved library", lambda: import_library(self.library, path), done)
+
+    def delete_selected(self):
+        from memory_archive import delete_save
+        item = self.selected()
+        if not item:
+            return self.app.tell("Select a save to delete.")
+        if messagebox.askyesno("Delete this local save?", "Remove the saved copy, its reason and derived text?\n\n"+item["title"],
+                               default="no", parent=self.frame):
+            def done(_):
+                self.refresh()
+                self.app.actions.matches = []
+                self.app.refresh_save_hint()
+                self.app.tell("Deleted the local save.")
+            self.app.task("Deleting save", lambda: delete_save(self.library, item["id"]), done)
 
     def refresh(self, ident=None):
         selected = self.tree.selection()

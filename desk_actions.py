@@ -71,8 +71,14 @@ class DeskActions:
 
     def capture_window(self, hwnd):
         from PIL import ImageGrab
+        from devices import window_context, excluded_window
+        if self.app.capture_paused() or excluded_window(window_context(hwnd), self.app.excluded_apps):
+            return self.app.tell("Capture is paused or this app is excluded.")
+        generation = self.app.privacy_generation
 
         def preview(image):
+            if self.app.capture_paused() or generation != self.app.privacy_generation:
+                return
             self.app.pocket()
             pet = self.app.mini
             pet.dock.reveal()
@@ -97,6 +103,10 @@ class DeskActions:
         panel.entry.selection_range(0, "end")
 
     def select(self, panel, circle=False):
+        from devices import visible_exclusion
+        if self.app.capture_paused() or visible_exclusion(self.app.excluded_apps):
+            return self.app.pocket_message.set("Capture is paused or an excluded window is visible.")
+        generation = self.app.privacy_generation
         if self.selecting:
             return
         try:
@@ -116,7 +126,7 @@ class DeskActions:
             panel.pet.deiconify()
             panel.show()
             panel.write()
-            if image is not None:
+            if image is not None and generation == self.app.privacy_generation and not self.app.capture_paused():
                 self.attach(panel, image, "Selection")
 
         def begin():

@@ -63,11 +63,23 @@ class SavedItems:
             db.execute("BEGIN IMMEDIATE")
             if "analysis" not in {field[1] for field in db.execute("PRAGMA table_info(saves)")}:
                 db.execute("ALTER TABLE saves ADD COLUMN analysis TEXT NOT NULL DEFAULT ''")
+            db.execute("""CREATE TABLE IF NOT EXISTS source_event(
+                artefact TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+                origin TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY(artefact,origin))""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS save_source AFTER INSERT ON saves
+                BEGIN INSERT INTO source_event VALUES(new.id,'Pip',new.added); END""")
+            db.execute("""INSERT OR IGNORE INTO source_event
+                SELECT id,'Pip',added FROM saves WHERE NOT EXISTS
+                (SELECT 1 FROM source_event WHERE artefact=saves.id)""")
+            from memory_archive import recover_deletions
+            recover_deletions(self, db)
 
     @contextmanager
     def connection(self):
         with closing(sqlite3.connect(self.dbpath, timeout=12)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA secure_delete=ON")
             with db:
                 yield db
 
@@ -172,17 +184,21 @@ class SavedItems:
             ident = digest.hexdigest()
             with self.connection() as db:
                 existing = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
-            dest = self.media / (existing["source"] if existing else ident + ext)
-            if not dest.exists():
-                os.replace(temp, dest)
             kind = "Image" if ext in IMAGES else "Video"
             ocr = ""
             if kind == "Image" and not existing:
                 try:
-                    ocr = windows_capture("OCR", dest)
+                    ocr = windows_capture("OCR", temp)
                 except (subprocess.SubprocessError, OSError):
                     pass  # The original and its note remain available without an OCR language or compatible codec.
-            return self.store(ident,kind,dest.name,title or path.name,note,project,ocr)
+            with self.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
+                dest = self.media / (row["source"] if row else ident + ext)
+                if not dest.exists():
+                    os.replace(temp, dest)
+                self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr)
+            return ident
         finally:
             if temp:
                 temp.unlink(missing_ok=True)

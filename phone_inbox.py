@@ -193,4 +193,7 @@ class PhoneInbox:
             if path.suffix in (".mp4",".mov") and head[4:8]!=b"ftyp":
                 raise ValueError("Share an MP4 video.")
             ident=self.app.library.file(path,note=note,project=project,title="Phone capture"+path.suffix)
+        with self.app.library.connection() as db:
+            db.execute("""INSERT OR IGNORE INTO source_event
+                          SELECT id,'Phone',CURRENT_TIMESTAMP FROM saves WHERE id=?""", (ident,))
         self.app.events.put(("phone_save","",ident))

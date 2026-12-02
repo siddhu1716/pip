@@ -110,6 +110,8 @@ class DesktopPet(tk.Toplevel):
         self.geometry(f"{self.size}x{self.size}")
         self.face = Buddy(self, app.expression, cutout=True)
         self.face.pack(fill="both", expand=True)
+        self.last_privacy = ""
+        self.privacy_dot = self.face.create_oval(101, 10, 113, 22, fill="#d98739", outline="#233429", state="hidden")
         self.menu = tk.Menu(self, tearoff=False)
         self.start_xy = self.origin = None
         self.dragged = False
@@ -256,6 +258,12 @@ class DesktopPet(tk.Toplevel):
         self.quick_chat(write=True)
         self.app.actions.select(self.panel, circle=circle)
 
+    def privacy_indicator(self, state):
+        if state != self.last_privacy:
+            self.last_privacy = state
+            colors = {"Microphone on":"#f9a749", "Capture paused":"#a8afaf", "Cloud provider":"#849cfa", "Selecting screen":"#75dfa1"}
+            self.face.itemconfigure(self.privacy_dot, state="normal" if state in colors else "hidden", fill=colors.get(state,"#a8afaf"))
+
     def popup(self, event):
         menu = self.menu
         menu.delete(0,"end")
@@ -275,6 +283,8 @@ class DesktopPet(tk.Toplevel):
         menu.add_checkbutton(label="React to typing and mouse activity", variable=self.enabled, command=self.configure_input)
         menu.add_checkbutton(label="Listen for Hey Pip or Hello Pip", variable=self.app.wake_enabled,
                              command=self.app.configure_wake)
+        menu.add_command(label="Resume capture" if self.app.capture_paused() else "Pause capture for 15 minutes",
+                         command=self.app.toggle_capture_pause)
         if self.input_error:
             menu.add_command(label="Keyboard input unavailable", state="disabled")
         menu.add_separator()
