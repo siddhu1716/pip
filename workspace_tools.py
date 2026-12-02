@@ -1,13 +1,17 @@
 """Explicit user-operated desktop sessions and provider MCP tools."""
 
 import asyncio
+from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, simpledialog, messagebox
 from urllib.parse import urlsplit, parse_qs
@@ -160,9 +164,42 @@ def executable(provider):
         for path in local.glob("**/claude.exe"):
             return str(path)
     path = shutil.which("claude.exe" if provider == "Claude" else "copilot.exe")
+    if not path and provider == "Claude":
+        sdk = find_spec("claude_agent_sdk")
+        if sdk and sdk.origin:
+            bundled = Path(sdk.origin).parent / "_bundled" / "claude.exe"
+            if bundled.is_file():
+                return str(bundled)
     if not path:
         raise ValueError("Install and sign in to " + provider + " CLI on this laptop.")
     return path
+
+
+def claude_session_choices(folder):
+    from claude_agent_sdk import list_sessions
+
+    choices = []
+    project = Path(folder).resolve()
+    for session in list_sessions(directory=folder, include_worktrees=False, limit=50):
+        # Distinct paths can encode to the same Claude project directory.
+        if not session.cwd or Path(session.cwd).resolve() != project:
+            continue
+        date = datetime.fromtimestamp(session.last_modified / 1000).strftime("%Y-%m-%d %H:%M")
+        title = session.custom_title or session.git_branch or "Claude session"
+        choices.append((f"{title} · {date} · {session.session_id[:8]}", session.session_id))
+    return choices
+
+
+def read_claude_choices(folder):
+    # Keep the SDK and its dependencies out of the desktop process.
+    result = subprocess.run(
+        [sys.executable, __file__, "--list-claude", folder],
+        capture_output=True, encoding="utf-8", timeout=30,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    if result.returncode:
+        raise ValueError("Could not read local Claude sessions. You can still link one by ID.")
+    return json.loads(result.stdout)
 
 
 class WorkspaceTools(tk.Toplevel):
@@ -371,7 +408,7 @@ class WorkspaceTools(tk.Toplevel):
         if not label:
             return
         label = label.strip()
-        if label in self.sessions:
+        if not label or label in self.sessions:
             self.status.config(text="Choose a new session name.")
             return
         ident = str(uuid.uuid4())
@@ -383,38 +420,100 @@ class WorkspaceTools(tk.Toplevel):
             self.saved.set(label)
 
     def link_session(self):
-        dialog=tk.Toplevel(self)
+        dialog = tk.Toplevel(self)
         dialog.title("Link a coding session")
         dialog.transient(self)
-        form=ttk.Frame(dialog,padding=16)
-        form.pack(fill="both",expand=True)
-        provider=ttk.Combobox(form,state="readonly",values=("Claude","Copilot"))
+        form = ttk.Frame(dialog, padding=16)
+        form.pack(fill="both", expand=True)
+        provider = ttk.Combobox(form, state="readonly", values=("Claude", "Copilot"))
         provider.set("Claude")
         provider.pack(fill="x")
-        entries=[]
-        for caption in ("Name in Pip","Existing session ID or name"):
-            ttk.Label(form,text=caption).pack(anchor="w",pady=(7,2))
-            entry=ttk.Entry(form,width=40)
-            entry.pack(fill="x")
-            entries.append(entry)
-        message=ttk.Label(form,text="")
+        name, ident = tk.StringVar(dialog), tk.StringVar(dialog)
+        for caption, value in (("Name in Pip", name), ("Existing session ID or name", ident)):
+            ttk.Label(form, text=caption).pack(anchor="w", pady=(7, 2))
+            ttk.Entry(form, textvariable=value, width=44).pack(fill="x")
+        folder = ""
+        choices = []
+        suggested = ""
+        matches = ttk.Combobox(form, state="readonly")
+        message = ttk.Label(form, wraplength=365)
+
+        def reset(_event=None):
+            nonlocal folder, choices, suggested
+            folder, choices = "", []
+            if name.get() == suggested:
+                name.set("")
+            suggested = ""
+            matches.pack_forget()
+            ident.set("")
+            message.config(text="")
+
+        def select(_event):
+            nonlocal suggested
+            row = matches.current()
+            if 0 <= row < len(choices):
+                caption, session_id = choices[row]
+                ident.set(session_id)
+                if not name.get().strip() or name.get() == suggested:
+                    name.set(caption)
+                suggested = caption
+
+        def browse():
+            nonlocal folder, choices
+            chosen = filedialog.askdirectory(parent=dialog, title="Choose the original project folder")
+            if not chosen:
+                return
+            reset()
+            folder = chosen
+            if provider.get() == "Claude" and find_spec("claude_agent_sdk"):
+                message.config(text="Finding local sessions…")
+
+                def show(items):
+                    nonlocal choices
+                    if not dialog.winfo_exists() or folder != chosen or provider.get() != "Claude":
+                        return
+                    choices = items
+                    matches.configure(values=[item[0] for item in items])
+                    matches.set("")
+                    if items:
+                        matches.pack(fill="x", before=message)
+                    message.config(text="Choose a session to link." if items else "No sessions found in this folder. You can also enter an ID above.")
+
+                def failed(text):
+                    if dialog.winfo_exists() and folder == chosen and provider.get() == "Claude":
+                        message.config(text=text)
+
+                self.app.task("Find Claude sessions", lambda: read_claude_choices(chosen), show, failed)
+            elif self.start(provider.get(), folder, ["--resume"]):
+                message.config(text="The CLI picker is open. You can resume there, or enter its session ID here to save a shortcut.")
+            else:
+                message.config(text=self.status.cget("text"))
+
+        provider.bind("<<ComboboxSelected>>", reset)
+        matches.bind("<<ComboboxSelected>>", select)
+        ttk.Button(form, text="Browse sessions…", command=browse).pack(anchor="w", pady=6)
         message.pack(anchor="w")
+
         def link():
-            label,ident=(entry.get().strip() for entry in entries)
+            label, session_id = name.get().strip(), ident.get().strip()
             if not label or label in self.sessions:
-                message.config(text="Choose a new name for this session.");return
-            if not re.fullmatch(r"[\w][\w .-]{0,127}",ident):
-                message.config(text="Enter the ID or name from the CLI session picker.");return
-            folder=filedialog.askdirectory(parent=dialog,title="Choose the original project folder")
-            if not folder:return
-            self.sessions[label]=[provider.get(),folder,ident]
-            self.app.j.set("cli_sessions",json.dumps(self.sessions))
-            self.saved["values"]=list(self.sessions)
+                message.config(text="Choose a new name for this session.")
+                return
+            if not re.fullmatch(r"[\w][\w .-]{0,127}", session_id):
+                message.config(text="Enter the ID or name from the CLI session picker.")
+                return
+            project = folder or filedialog.askdirectory(parent=dialog, title="Choose the original project folder")
+            if not project:
+                return
+            self.sessions[label] = [provider.get(), project, session_id]
+            self.app.j.set("cli_sessions", json.dumps(self.sessions))
+            self.saved["values"] = list(self.sessions)
             self.saved.set(label)
             dialog.destroy()
             self.status.config(text="Session linked. Choose Resume selected to open it.")
-        ttk.Button(form,text="Choose folder and link",command=link).pack(anchor="w",pady=8)
-        entries[0].focus_set()
+
+        ttk.Button(form, text="Link session", command=link).pack(anchor="w", pady=8)
+        provider.focus_set()
 
     def resume(self):
         item = self.sessions.get(self.saved.get())
@@ -424,13 +523,20 @@ class WorkspaceTools(tk.Toplevel):
 
     def start(self, name, folder, args):
         try:
-            subprocess.Popen(
+            child = subprocess.Popen(
                 [executable(name), *args],
                 cwd=folder,
                 creationflags=subprocess.CREATE_NEW_CONSOLE,
             )
+            threading.Thread(target=child.wait, daemon=True).start()
         except (OSError, ValueError) as error:
             self.status.config(text=str(error))
             return False
         self.status.config(text=name + " session opened.")
         return True
+
+
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--list-claude":
+    if not Path(sys.argv[2]).is_dir():
+        sys.exit(1)
+    print(json.dumps(claude_session_choices(sys.argv[2])))
