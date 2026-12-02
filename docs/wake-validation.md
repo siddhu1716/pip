@@ -65,7 +65,19 @@ The desktop acceptance test opens this panel through Sprout’s menu and supplie
 
 [Upstream English model and keyword spotting documentation](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html) · [Per-clip results](validation/wake-windows.csv)
 
-## False wakes during recorded human speech
+## False wakes on words other than the wake phrase
+
+### Similar names and words
+
+When two Windows voices spoke 24 deliberately similar phrases at three speeds, the released detector woke **50 times across 144 non-commands**. Examples included “Hey Pippa” and “Hello Pippin.” It recognized 10 of the 12 exact wake-phrase controls from the same recording session. The original 400 negative fixtures and the English audiobook recordings did not cover this concentration of similar words. Someone using Pip around people with similar names may experience accidental activations. [Every phrase and decision](validation/wake-neighbours-windows.csv)
+
+Removing the detector's wait for a trailing blank brought the end-to-prompt p95 down to 676 ms on recorded wake phrases, but also triggered an additional “Hey Pippa” recording. Waiting for three blanks with shorter audio blocks reduced false wakes to 22/144, missed two more of the original 200 positives, and took 713 ms at p95 in the detector alone. Pip retains its one-blank setting. Live microphone recognition and the 700 ms physical latency target remain open.
+
+```powershell
+.venv\Scripts\python.exe scripts\benchmark_wake_neighbours.py --output wake-neighbours.csv
+```
+
+### Audiobook speech
 
 Pip processed all 5,559 recordings in the LibriSpeech test-clean and test-other sets. Their transcripts contained zero instances of either wake phrase. The released keyword detector produced **zero false wakes in 10.75 hours of unique recorded speech**. It also produced zero when each subset played as one continuous input with a quarter-second gap between recordings. This second pass contained the same speech and lasted 11.13 hours including gaps. [Dataset and authors](https://www.openslr.org/12/) · [Publisher checksums](https://www.openslr.org/resources/12/md5sum.txt) · [Measured durations and detector hashes](validation/wake-audiobooks-windows.json)
 
