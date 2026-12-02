@@ -77,6 +77,18 @@ A repeated pairing test exposed a Windows stall while an HTTP worker tried to re
 
 A two-hour run against the published v0.4.4 package timed out on the phone search immediately after the second hourly reopen. SQLite integrity and foreign-key checks passed, and all 25 synthetic saves were present. A separate accelerated run reproduced the timeout on the old package after 20 successful cycles. Its phone search worker was finalizing a Tk image while the UI thread waited for the HTTPS response. The same 30-cycle accelerated run passed all 30 on v0.4.6. The test also reopened a backup of the overnight profile with v0.4.6, retrieved the interrupted save over HTTPS and successfully repeated the failed cycle.
 
+### Taking a phone library through the desktop memory controls
+
+The v0.4.8 Windows ZIP received 17 notes, 17 links and 16 screenshots from a paired phone. The test used **Export saved library** in the first desktop profile and **Import saved library** twice in a new desktop profile. All 50 records and phone origins survived, each screenshot had OCR text, and all 16 original files matched by SHA-256. The second import created zero records. The test supplied file paths and confirmation choices at the native dialog boundary.
+
+After generating 50 local embeddings, the test selected and deleted each item through **Delete selected save**. The restored library, keyword index, vector table, source history and media work queue all had zero rows. No original files remained in the restored media folder. Reopening Pip still showed an empty library. The first profile and its originals remained intact. The run recorded zero external socket attempts. [Counts and integrity results](validation/desktop-library-roundtrip.json)
+
+### Reviewing requests that leave Pip
+
+The older **Ask my dot** button copied instructions asking the connected chat to read Pip’s full local journal snapshot. Its question file automatically included matching saves. The updated button previews the question and any context the user selects. A Windows test cancelled the preview, selected a checkpoint and one of two matching notes, reopened Pip, copied the pending request again and delivered a synthetic reply through the existing reply file. A separate upgrade test checked a pending v0.4.8-format request. The clipboard destination was intercepted and no connected chat was contacted. [Handoff preview](validation/manual-handoff-preview.png)
+
+For the OpenAI provider path, a Windows test sent requests to a loopback HTTP fixture. Cancelling produced zero requests. Approving a question with a selected image produced one request with the displayed text and that image. A second approval included an explicitly checked note and omitted the previous image. The test compared the received message bodies with the desktop preview. It used a fixture credential and did not contact OpenAI.
+
 ### Foreground keyboard walkthrough
 
 A later foreground keyboard check used portable NVDA 2026.3.2 and a disposable GitHub-hosted Windows desktop. Pip initially saved the checkpoint while NVDA missed the project and next-action announcements. After a change to Windows focus notifications, the screen reader announced both fields and the save button as Tab moved through the form. Space saved the checkpoint. [First failing run](https://github.com/siddhu1716/pip/actions/runs/46976921241) · [Passing keyboard walkthrough](https://github.com/siddhu1716/pip/actions/runs/46979087493)
