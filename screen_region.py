@@ -5,7 +5,20 @@ import tkinter as tk
 from PIL import ImageGrab, ImageTk
 
 
-def select_region(parent, callback):
+def crop_bounds(points, size, circle=False):
+    if not points:
+        return None
+    xs, ys = zip(*points)
+    left, top = max(0, min(xs)), max(0, min(ys))
+    right, bottom = min(size[0], max(xs)), min(size[1], max(ys))
+    if right - left < 4 or bottom - top < 4:
+        return None
+    pad = 6 if circle else 0
+    return (max(0, left-pad), max(0, top-pad),
+            min(size[0], right+pad), min(size[1], bottom+pad))
+
+
+def select_region(parent, callback, circle=False):
     user = ctypes.windll.user32
     left, top = user.GetSystemMetrics(76), user.GetSystemMetrics(77)
     frame = ImageGrab.grab(all_screens=True)
@@ -23,37 +36,45 @@ def select_region(parent, callback):
     canvas.create_text(
         width // 2,
         34,
-        text="Drag to select an area   ·   Esc to cancel",
+        text=("Circle a detail and release" if circle else "Drag to select an area") + "   ·   Esc to cancel",
         fill="white",
         font=("Segoe UI", 14, "bold"),
         tags="tip",
     )
     canvas.create_rectangle(canvas.bbox("tip"), fill="#172139", outline="", tags="bg")
     canvas.tag_lower("bg", "tip")
-    start = []
+    points = []
 
     def finish(image=None):
         overlay.destroy()
         callback(image)
 
     def press(event):
-        start[:] = [event.x, event.y]
+        points[:] = [(event.x, event.y)]
         canvas.delete("box")
 
     def drag(event):
-        if start:
+        if points:
+            if circle:
+                canvas.create_line(*points[-1], event.x, event.y, fill="#5b9dff",
+                                   width=3, capstyle="round", tags="box")
+                points.append((event.x, event.y))
+                return
             canvas.delete("box")
             canvas.create_rectangle(
-                *start, event.x, event.y, outline="#709cff", width=3, tags="box"
+                *points[0], event.x, event.y, outline="#709cff", width=3, tags="box"
             )
 
     def release(event):
-        if not start:
+        if not points:
             return
-        x1, x2 = sorted((start[0], max(0, min(width, event.x))))
-        y1, y2 = sorted((start[1], max(0, min(height, event.y))))
-        if x2 - x1 >= 4 and y2 - y1 >= 4:
-            finish(frame.crop((x1, y1, x2, y2)))
+        points.append((event.x, event.y))
+        bounds = crop_bounds(points, frame.size, circle)
+        if bounds:
+            finish(frame.crop(bounds))
+        else:
+            points.clear()
+            canvas.delete("box")
 
     canvas.bind("<ButtonPress-1>", press)
     canvas.bind("<B1-Motion>", drag)

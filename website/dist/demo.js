@@ -2,7 +2,7 @@ const examples = {
   window: [
     "Why is this calendar event grey?",
     "The event is marked tentative. Open the invitation to accept it.",
-    "Press Ctrl + Alt + Space in a Windows app. Review the snapshot beside Pip and send your question. Each snapshot goes with one question.",
+    "In Pip’s + menu, choose Circle something and draw around a detail. Ask about it by voice or text. To share a whole window, press Ctrl + Alt + Space.",
   ],
   memory: [
     "Find the little desk lamp I saved.",
@@ -31,17 +31,14 @@ for (const button of document.querySelectorAll("[data-example]")) {
   });
 }
 const pet = document.querySelector(".pet");
-const picture = document.getElementById("character");
 const caption = document.getElementById("stage-caption");
 let timeout;
 pet.addEventListener("click", () => {
   clearTimeout(timeout);
-  picture.src = "assets/sprout-wave.webp";
   pet.classList.add("wave");
   caption.textContent = "Sprout waves back.";
   timeout = setTimeout(() => {
     pet.classList.remove("wave");
-    picture.src = "assets/sprout-hero.webp";
-    caption.textContent = "Click Sprout to say hello.";
+    caption.textContent = "Tap Sprout to say hello.";
   }, 1800);
 });

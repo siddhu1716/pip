@@ -67,6 +67,7 @@ class PocketChat(tk.Toplevel):
         self.menu.add_command(label="Save clipboard link or screenshot",
                               command=lambda:self.app.saved.paste(self.app.pocket_message.set))
         self.menu.add_command(label="Point at my screen…",command=lambda:self.app.actions.select(self))
+        self.menu.add_command(label="Circle something…",command=lambda:self.app.actions.select(self, circle=True))
         self.menu.add_command(label="Read text in selection",command=lambda:self.app.actions.read_region(self.app.pocket_message.set))
         self.menu.add_command(label="Remember selected area…",command=self.app.actions.save_region)
         self.menu.add_command(label="Clear selected area",command=self.app.actions.forget_region)
@@ -111,6 +112,8 @@ class PocketChat(tk.Toplevel):
         self.controls.winfo_children()[0].focus_force()
 
     def dismiss(self,_event=None):
+        if self.app.awaiting_voice:
+            self.app.pause_wake()
         if self.listening and self.app.rec.path:
             try:
                 self.app.rec.cancel()

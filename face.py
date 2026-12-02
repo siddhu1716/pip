@@ -25,6 +25,8 @@ class Buddy(tk.Canvas):
         self.last_frame = self.born
         self.shift = (0.0, 0.0)
         self.last_pose = "idle"
+        self.from_pose = "idle"
+        self.facing_right = False
         self.pose_since = self.born
         system_motion = ctypes.c_int(1)
         ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(system_motion), 0)
@@ -75,6 +77,8 @@ class Buddy(tk.Canvas):
 
     def current_mood(self,now):
         mood = self.state()
+        if mood in ("listening", "thinking", "speaking"):
+            return mood
         if now < self.until:
             mood = self.mood
         elif mood in ("idle","focus"):
@@ -105,7 +109,7 @@ class Buddy(tk.Canvas):
             self.poses[name] = photo(frame.copy())
             if self.motion:
                 self.squash[name] = [photo(frame.resize((size+amount, size-amount), Image.Resampling.LANCZOS))
-                                     for amount in (2, 4, 6)]
+                                     for amount in range(1, 7)]
         self.sprite = self.create_image(0,0,anchor="center",image=self.poses["idle"])
 
     def paint(self):
@@ -125,12 +129,15 @@ class Buddy(tk.Canvas):
         elif mood == "idle" and self.cutout:
             dx += self.look[0] * .9
             dy += self.look[1] * .5
-            if self.look[0] > 0:
+            if self.look[0]:
+                self.facing_right = self.look[0] > 0
+            if self.facing_right:
                 mood = "look_right"
         if not self.cutout:
             # A fixed landing spot makes Pip's bounce legible on the Desk tab.
             self.coords(self.shadow,w/2-49,h/2+89,w/2+49,h/2+98)
         if mood != self.last_pose:
+            self.from_pose = self.last_pose
             self.last_pose, self.pose_since = mood, now
         pose = self.poses.get(mood, self.poses["idle"])
         if self.motion:
@@ -138,12 +145,16 @@ class Buddy(tk.Canvas):
             x, y = self.shift
             self.shift = (x+(dx-x)*ease, y+(dy-y)*ease)
             dx, dy = self.shift
-            phase = (now-self.pose_since) / 0.20
+            phase = (now-self.pose_since) / 0.24
             if 0 <= phase < 1 and mood in self.squash:
-                squeeze = round(3 * math.sin(phase * math.pi))
+                # Change drawings at the bottom of the anticipation, then settle.
+                display = self.from_pose if phase < .36 else mood
+                amount = phase / .36 if phase < .36 else (1-phase) / .64
+                squeeze = round(6 * (.5 - .5 * math.cos(math.pi * amount)))
+                pose = self.poses[display]
                 if squeeze:
-                    pose = self.squash[mood][squeeze-1]
-                    dy += squeeze
+                    pose = self.squash[display][squeeze-1]
+                    dy += squeeze / 2
         else:
             dx = dy = 0
         self.last_frame = now

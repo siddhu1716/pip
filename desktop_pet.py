@@ -252,15 +252,16 @@ class DesktopPet(tk.Toplevel):
             mood = "curious"
         self.face.react(mood)
 
-    def select_screen(self):
+    def select_screen(self, circle=False):
         self.quick_chat(write=True)
-        self.app.actions.select(self.panel)
+        self.app.actions.select(self.panel, circle=circle)
 
     def popup(self, event):
         menu = self.menu
         menu.delete(0,"end")
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
         menu.add_command(label="Point at my screen…",command=self.select_screen)
+        menu.add_command(label="Circle something…",command=lambda:self.select_screen(circle=True))
         menu.add_command(label="Active window: Ctrl+Alt+Space" if self.app.window_shortcut.enabled else "Window shortcut in use by another app",state="disabled")
         menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
         menu.add_command(label="Open desk", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.desk)))
@@ -272,6 +273,8 @@ class DesktopPet(tk.Toplevel):
         menu.add_command(label="Finish desk focus" if self.app.active else "Start desk focus",
                          command=lambda:self.app.set_focus(not self.app.active, "desktop pet"))
         menu.add_checkbutton(label="React to typing and mouse activity", variable=self.enabled, command=self.configure_input)
+        menu.add_checkbutton(label="Listen for Hey Pip or Hello Pip", variable=self.app.wake_enabled,
+                             command=self.app.configure_wake)
         if self.input_error:
             menu.add_command(label="Keyboard input unavailable", state="disabled")
         menu.add_separator()

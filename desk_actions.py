@@ -22,6 +22,7 @@ class DeskActions:
         self.app = app
         self.region = None
         self.region_version = 0
+        self.selecting = False
         self.matches = []
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
@@ -95,7 +96,9 @@ class DeskActions:
         panel.entry.focus_force()
         panel.entry.selection_range(0, "end")
 
-    def select(self, panel):
+    def select(self, panel, circle=False):
+        if self.selecting:
+            return
         try:
             from screen_region import select_region
         except ImportError:
@@ -103,10 +106,13 @@ class DeskActions:
                 "Install requirements-desktop.txt to select a region."
             )
             return
+        self.selecting = True
+        self.app.pause_wake()
         panel.withdraw()
         panel.pet.withdraw()
 
         def restore(image):
+            self.selecting = False
             panel.pet.deiconify()
             panel.show()
             panel.write()
@@ -115,7 +121,7 @@ class DeskActions:
 
         def begin():
             try:
-                select_region(self.app.root, restore)
+                select_region(self.app.root, restore, circle=circle)
             except Exception as error:
                 restore(None)
                 self.app.pocket_message.set(str(error))

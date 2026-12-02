@@ -12,7 +12,8 @@ Sprout is the face of a desktop app on your Windows laptop. SQLite stores the jo
 
 | Try this | What happens |
 | --- | --- |
-| Press **Ctrl+Alt+Space** in another Windows app | Pip opens a preview of that window. Send your question to use the snapshot once. You can also drag-select a smaller region. |
+| Say **“Hey Pip”** or **“Hello Pip”** | Enable wake listening in Sprout’s right-click menu. Say the phrase, pause for the listening prompt, then ask one question aloud. An English Windows speech language and a microphone are required. |
+| Circle a detail or press **Ctrl+Alt+Space** in another Windows app | Choose **+ → Circle something** and draw around the item. The shortcut captures the whole foreground window. Send the crop or snapshot with a spoken or typed question. |
 | Paste a link or share a screenshot to Pip | Pip saves the original, your reason and the project. Search for it later by words you remember. |
 | Ask **“Where did I leave off?”** | Pip reads your saved project checkpoint immediately. |
 | Open **Desk → Inbox → Connect Gmail** | Read the last day’s message excerpts, open source emails, and see application updates by thread. Ask **“Summarize my inbox”** or **“What have I applied to?”**. Choose a daily briefing time. [Gmail setup](COMPANION.md#gmail-and-morning-briefings) |

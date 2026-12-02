@@ -20,6 +20,7 @@ from saves_ui import SavesPanel
 from wearable_link import StickLink, available_ports, open_port
 from phone_inbox import PhoneInbox
 from voice import ask_codex, Recorder, transcribe, speak
+from wake_voice import WakeListener
 
 PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
 SANS, MONO = "Segoe UI", "Consolas"
@@ -74,6 +75,10 @@ class App:
         self.rec = Recorder()
         self.mic_mode = ""
         self.busy = set()
+        self.wake = WakeListener(self.events)
+        self.wake_enabled = tk.BooleanVar(root, value=self.j.get("wake_listening") == "on")
+        self.wake_status = tk.StringVar(root, value="Wake listening is off.")
+        self.awaiting_voice = False
         self.reply = ""
         self.device_expression = "idle"
         self.pocket_draft = tk.StringVar(root)
@@ -145,6 +150,8 @@ class App:
             if on_error: on_error(name+" is already running.")
             return self.tell(name+" is already running.")
         self.busy.add(name)
+        if name in ("Thinking", "Speaking", "Transcribing question"):
+            self.pause_wake()
         self.tell(name+"…")
         def worker():
             try:
@@ -213,7 +220,7 @@ class App:
             self.saved.show_item(self.hint_id)
 
     def expression(self):
-        if self.rec.path:return "listening"
+        if self.rec.path or self.awaiting_voice:return "listening"
         if "Speaking" in self.busy:return "speaking"
         if self.busy & {"Thinking","Drafting notes","Transcribing locally","Transcribing question"}:return "thinking"
         return "focus" if self.active else "idle"
@@ -314,6 +321,8 @@ class App:
         self.dict_button=button(b,"Dictate",self.dictate);self.dict_button.pack(side="left",padx=6)
         self.auto_voice=tk.BooleanVar(value=False)
         self.check(self.chat,"Speak new replies aloud",self.auto_voice,lambda:None)
+        self.check(self.chat, "Listen locally for “Hey Pip” or “Hello Pip”", self.wake_enabled, self.configure_wake)
+        tk.Label(self.chat, textvariable=self.wake_status, bg=PAPER, fg=MUTED, anchor="w").pack(fill="x")
         label(self.chat,"Offline commands include /find spring hinge, /focus, /finish, /resume and /remember your note.",10,MUTED).pack(anchor="w")
 
     def dictate(self):
@@ -321,6 +330,80 @@ class App:
 
     def ask_aloud(self):
         self.record_question(aloud=True)
+
+    def configure_wake(self):
+        enabled = self.wake_enabled.get()
+        self.j.set("wake_listening", "on" if enabled else "off")
+        self.pause_wake()
+        if enabled:
+            self.sync_wake()
+        else:
+            self.wake_status.set("Wake listening is off.")
+
+    def pause_wake(self):
+        if self.wake.process is not None or self.awaiting_voice:
+            self.wake.stop()
+            self.awaiting_voice = False
+            self.wake_status.set("Wake listening is paused.")
+
+    def sync_wake(self):
+        if not self.wake_enabled.get() or self.closed:
+            return
+        if self.actions.selecting or self.rec.path or self.busy & {"Thinking", "Speaking", "Transcribing question"}:
+            self.pause_wake()
+        elif self.wake.process is None:
+            self.wake_status.set("Starting the local microphone…")
+            self.wake.start()
+
+    def wake_event(self, generation, event):
+        if generation != self.wake.generation or not self.wake_enabled.get():
+            return
+        kind, words = event
+        notify = self.pocket_message.set if self.mini else self.tell
+        if kind == "ready":
+            self.wake_status.set("Microphone on · Say Hey Pip or Hello Pip, pause, then ask.")
+        elif kind == "wake":
+            self.awaiting_voice = True
+            if self.mini:
+                self.mini.dock.reveal()
+                self.mini.quick_chat(write=True)
+            else:
+                self.book.select(self.chat)
+            self.wake_status.set("Listening for one question…")
+            notify("I’m listening. What would you like to ask?")
+        else:
+            self.pause_wake()
+            if kind == "error":
+                self.wake_enabled.set(False)
+                self.configure_wake()
+                message = "Wake listening stopped. " + words
+                self.wake_status.set(message)
+                notify(message)
+                self.tell(message)
+            elif kind == "question":
+                self.spoken_question(words, notify)
+            elif kind == "timeout":
+                # An unanswered wake should never pick up its own acknowledgement.
+                self.answer("Hi, I’m here.", aloud=True, kind=None)
+                notify("Hi, I’m here.")
+
+    def spoken_question(self, words, notify=None):
+        if words.lower().strip(" .!?") in ("circle something", "let me point", "point at my screen"):
+            self.pocket()
+            self.mini.dock.reveal()
+            self.mini.select_screen(circle=True)
+            return
+
+        def spoken(result, kind="Reply"):
+            self.answer(result, aloud=True, kind=kind)
+            if notify:
+                notify(result)
+
+        from mail_brief import intent
+        if mail_mode := intent(words):
+            self.mail.ask(mail_mode, lambda summary: spoken(summary, kind=None))
+        elif not self.actions.handle(words, spoken):
+            self.ask_model(words, aloud=True, notify=notify)
 
     def record_question(self, aloud, notify=None):
         def notice(text):
@@ -338,18 +421,7 @@ class App:
                 control.config(text="Ask aloud" if aloud else "Dictate")
                 def got(text):
                     if aloud:
-                        def spoken(result):
-                            self.answer(result,True)
-                            if notify: notify(result)
-                        from mail_brief import intent
-                        if mail_mode := intent(text):
-                            def briefed(summary):
-                                self.answer(summary, True, kind=None)
-                                if notify: notify(summary)
-                            self.mail.ask(mail_mode, briefed)
-                        elif not self.actions.handle(text,spoken):
-                            self.ask_model(text,aloud=True,notify=notify)
-                        return
+                        return self.spoken_question(text, notify)
                     if self.question.get().strip(): self.question.insert("end"," ")
                     self.question.insert("end",text)
                     self.redraw()
@@ -357,6 +429,7 @@ class App:
                 if notify: notify("Transcribing…")
                 self.task("Transcribing question",lambda:transcribe(path),got,notify)
             else:
+                self.pause_wake()
                 self.rec.start(self.j.home/"recordings");self.mic_mode=mode
                 stop="Stop & ask" if aloud else "Stop dictating"
                 control.config(text=stop);self.record_flag.config(text="●  MIC ON")
@@ -508,6 +581,7 @@ class App:
                 p=self.rec.stop();self.mic_mode="";self.rec_button.config(text="Start microphone");self.record_flag.config(text="")
                 self.j.add("Recording",str(p));self.refresh_rows();self.run_transcribe(p)
             else:
+                self.pause_wake()
                 self.rec.start(self.j.home/"recordings")
                 self.mic_mode="meeting"
                 self.rec_button.config(text="Stop and transcribe");self.record_flag.config(text="●  MIC ON")
@@ -701,7 +775,9 @@ class App:
         try:
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
-                if kind=="partial":
+                if kind=="wake_voice":
+                    self.wake_event(name, value)
+                elif kind=="partial":
                     notify, chunk=value
                     if notify: notify(chunk)
                     else:
@@ -735,6 +811,7 @@ class App:
             if not self.indexing and not self.busy and not self.rec.path and time.monotonic()>=self.next_analysis:
                 self.next_analysis=time.monotonic()+8
                 self.saved.index_next()
+            self.sync_wake()
             self.saved.poll()
             self.inbox.poll()
             self.mail.tick()
@@ -764,6 +841,7 @@ class App:
         if self.busy and not messagebox.askyesno("Close Pip?","A background task is running. Close Pip and leave its result unsaved?"):
             return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        self.wake.stop()
         self.window_shortcut.close()
         self.disconnect_stick()
         if self.bridge:self.bridge.shutdown();self.bridge.server_close()
