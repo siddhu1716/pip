@@ -108,7 +108,7 @@ class BoardPreviewTest(unittest.TestCase):
             self.assertEqual(app.expression(), "listening")
             app.ask_aloud()
             self.finish_tasks()
-            transcript.assert_called_once_with(path)
+            transcript.assert_called_once_with(path, app.question_speech)
             self.assertIn("saffron enamel", model.call_args.args[0])
             self.assertTrue(model.call_args.args[0].endswith("Which hinge finish?"))
             speaker.assert_called_once_with("Saffron enamel.")

@@ -5,18 +5,58 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 
 
-def powershell(script, text="", extra_env=None, timeout=180):
+class SpeechCancellation:
+    """Release an in-flight local speech process when its question is cancelled."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cancelled = False
+        self.process = None
+
+    @contextmanager
+    def track(self, process):
+        with self.lock:
+            self.process = process
+            if self.cancelled:
+                process.kill()
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.process = None
+
+    def cancel(self):
+        with self.lock:
+            self.cancelled = True
+            if self.process is not None:
+                self.process.kill()
+
+
+def powershell(script, text="", extra_env=None, timeout=180, cancellation=None):
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     prefix = "[Console]::InputEncoding=[Text.UTF8Encoding]::new($false); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $ErrorActionPreference='Stop'; "
-    proc = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", prefix+script],
-                          input=text if isinstance(text, bytes) else text.encode("utf-8"), capture_output=True,
-                          env={**os.environ, **(extra_env or {})}, creationflags=flags, timeout=timeout)
+    cancellation = cancellation or SpeechCancellation()
+    if cancellation.cancelled:
+        return ""
+    command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", prefix+script]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env={**os.environ, **(extra_env or {})}, creationflags=flags) as proc:
+        with cancellation.track(proc):
+            try:
+                output, _ = proc.communicate(text if isinstance(text, bytes) else text.encode("utf-8"), timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                raise
+    if cancellation.cancelled:
+        return ""
     if proc.returncode:
         raise RuntimeError("Windows speech failed. Check the installed speech language and default audio device.")
-    return proc.stdout.decode("utf-8", errors="replace").strip()
+    return output.decode("utf-8", errors="replace").strip()
 
 
 def speak(text):
@@ -37,7 +77,7 @@ def spoken_wave(text, directory):
     return path.read_bytes()
 
 
-def transcribe(source):
+def transcribe(source, cancellation=None):
     result = powershell("""
     Add-Type -AssemblyName System.Speech
     $r=$null
@@ -71,7 +111,10 @@ def transcribe(source):
       }
     } finally { $r.Dispose(); if ($inputWave) { $inputWave.Dispose() } }
     """, text=source if isinstance(source, bytes) else "",
-         extra_env={"BUDDY_WAVE": "" if isinstance(source, bytes) else str(source)}, timeout=1800)
+         extra_env={"BUDDY_WAVE": "" if isinstance(source, bytes) else str(source)}, timeout=1800,
+         cancellation=cancellation)
+    if cancellation is not None and cancellation.cancelled:
+        return ""
     if not result:
         raise ValueError("Windows found no speech. Try again or type your words.")
     return result

@@ -19,7 +19,7 @@ from saved_items import SavedItems
 from saves_ui import SavesPanel
 from wearable_link import StickLink, available_ports, open_port
 from phone_inbox import PhoneInbox
-from voice import ask_codex, Recorder, transcribe, speak
+from voice import ask_codex, Recorder, SpeechCancellation, transcribe, speak
 from wake_voice import WakeListener
 from cloud_review import review as review_cloud_request
 
@@ -89,6 +89,7 @@ class App:
         self.capture_resume_at = float(self.j.get("capture_resume_at") or 0)
         self.excluded_apps = set(filter(None,self.j.get("excluded_apps").split(",")))
         self.privacy_generation = 0
+        self.question_speech = None
         self.privacy_state = ""
         self.reply = ""
         self.device_expression = "idle"
@@ -430,6 +431,8 @@ class App:
         self.privacy_generation += 1
         if not was_paused:
             self.pause_wake()
+            if self.question_speech is not None:
+                self.question_speech.cancel()
             if self.rec.active:
                 if self.mic_mode == "meeting":
                     path = self.rec.stop()
@@ -546,6 +549,7 @@ class App:
                     self.record_flag.config(text="")
                     control.config(text="Ask aloud" if aloud else "Dictate")
                 generation = self.privacy_generation
+                self.question_speech = cancellation = SpeechCancellation()
                 def got(text):
                     if generation != self.privacy_generation or self.capture_paused():
                         return
@@ -556,7 +560,7 @@ class App:
                     self.redraw()
                     self.tell("Review your words, then choose Ask Pip or Ask my dot.")
                 if notify: notify("Transcribing…")
-                self.task("Transcribing question",lambda:transcribe(audio),got,notify)
+                self.task("Transcribing question",lambda:transcribe(audio, cancellation),got,notify)
             else:
                 self.pause_wake()
                 self.rec.start(None);self.mic_mode=mode
@@ -1030,6 +1034,8 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        if self.question_speech is not None:
+            self.question_speech.cancel()
         if self.mic_check is not None:
             self.mic_check.close()
         self.wake.stop()

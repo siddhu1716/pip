@@ -57,8 +57,13 @@ class PrivateQuestionTest(unittest.TestCase):
         time.sleep(2.25)
         app.aloud_button.invoke()
         self.assertIn("Transcribing question", app.busy)
+        self.wait_until(lambda: app.question_speech.process is not None)
+        recognizer = app.question_speech.process
+        started = time.monotonic()
         app.toggle_capture_pause()
         self.wait_until(lambda: "Transcribing question" not in app.busy)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIsNotNone(recognizer.poll())
         self.assertEqual(app.reply, "")
         self.assert_private()
 
