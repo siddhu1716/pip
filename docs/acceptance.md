@@ -73,6 +73,8 @@ Portable NVDA 2026.3.2 inspected four controls on an isolated Windows desktop. I
 
 Twelve consecutive open-and-close cycles visited both Desk and Saves in a single Windows process. After each close, Pip held zero accessibility controls and providers. Windows reported 57 GDI objects and 48 USER objects after every cycle.
 
+A repeated pairing test exposed a Windows stall while an HTTP worker tried to release old Tk images and variables. Pip now releases sprite images when their windows close and collects the previous desktop’s unreachable objects on the UI thread when reopening. The same HTTPS capture, search, approval, server restart and revocation sequence then passed 15 consecutive times.
+
 ## Voice cancellation and capture sources
 
 A recorded question reached the running Windows recognizer. Pausing capture terminated that process and released the desktop turn within the five-second test deadline. In a separate test the paired robot simulator sent a recorded question over HTTPS and received a playable WAV reply. The test intercepted playback at the speaker boundary. Starting another recording and pausing the laptop released the simulator’s capture process. Both sides handle the input WAV in memory.

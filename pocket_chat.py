@@ -267,6 +267,7 @@ class PocketChat(tk.Toplevel):
         self.geometry(f"{self.width}x{self.height}+{x}+{y}")
 
     def destroy(self):
+        self.thumb = None
         self.app.actions.drop_region()
         if self.listening:
             self.dismiss()

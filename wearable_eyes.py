@@ -22,6 +22,11 @@ class EyeFrames:
             name, period = struct.unpack_from("<12sH2x", data, 8+16*i)
             self.states[name.rstrip(b"\0").decode()] = (i, period)
         self.cache = {}
+        master.bind("<Destroy>", self.release, add="+")
+
+    def release(self, event):
+        if event.widget is self.master:
+            self.cache.clear()
 
     def at(self, mood, elapsed):
         state, period = self.states[mood]

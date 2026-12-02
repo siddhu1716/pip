@@ -1,4 +1,5 @@
 import ctypes
+import gc
 import os
 from pathlib import Path
 import queue
@@ -63,6 +64,8 @@ def note_area(parent, height=5):
 
 class App:
     def __init__(self, root, home=None):
+        # A reopened desktop must finalize the previous Tcl objects on its UI thread.
+        gc.collect()
         self.root = root
         self.root.withdraw()
         self.j = Journal(home or default_home())

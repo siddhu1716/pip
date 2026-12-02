@@ -46,6 +46,9 @@ class Buddy(tk.Canvas):
     def stop(self, event):
         if event.widget is self:
             self.after_cancel(self.timer)
+            # ImageTk releases native images on the thread dropping the last reference.
+            self.poses.clear()
+            self.squash.clear()
 
     def press(self, event):
         self.focus_set()

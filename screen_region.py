@@ -32,6 +32,7 @@ def select_region(parent, callback, circle=False):
     canvas.pack(fill="both", expand=True)
     photo = ImageTk.PhotoImage(frame, master=overlay)
     canvas.image = photo
+    canvas.bind("<Destroy>", lambda event: setattr(event.widget, "image", None), add="+")
     canvas.create_image(0, 0, image=photo, anchor="nw")
     canvas.create_text(
         width // 2,
