@@ -1,88 +1,172 @@
-"""Give Tk child windows the control names read by Windows UI Automation."""
+"""Publish Tk control snapshots to Windows and apply reader actions on the UI thread."""
 import ctypes
 from ctypes import wintypes
-from importlib.util import find_spec
-from queue import Empty, SimpleQueue
-import tkinter as tk
+from functools import lru_cache
+from itertools import count
 from logging import getLogger
+from pathlib import Path
+import sysconfig
+import tkinter as tk
 
-from desktop_pet import SubclassProc, default_proc, install_subclass, remove_subclass
-
-
-WM_GETOBJECT = 0x003D
-WM_NCDESTROY = 0x0082
-UIA_ROOT_OBJECT_ID = -25
-OBJID_CLIENT = -4
-SUBCLASS_ID = 0x5049
-_widgets = {}
-_providers = {}
-_listening = ctypes.WinDLL("UIAutomationCore").UiaClientsAreListening
-_listening.restype = wintypes.BOOL
-_notify = ctypes.WinDLL("user32").NotifyWinEvent
-_notify.argtypes = (wintypes.DWORD, wintypes.HWND, wintypes.LONG, wintypes.LONG)
-_notify.restype = None
+BUTTONS = {"Button", "TButton"}
+FIELDS = {"Entry", "TEntry", "Text"}
+CAPTION_CONTROLS = BUTTONS | {"Checkbutton", "TCheckbutton", "Radiobutton", "TRadiobutton", "Menubutton", "TMenubutton"}
+ENABLED, READ_ONLY, FOCUSABLE, FOCUSED, BUTTON = 1, 2, 4, 8, 16
+caption = ctypes.WinDLL("user32").SetWindowTextW
+caption.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
+caption.restype = wintypes.BOOL
+free_string = ctypes.WinDLL("oleaut32").SysFreeString
+free_string.argtypes = (ctypes.c_void_p,)
+free_string.restype = None
 
 
-class WidgetState:
-    """Snapshot for native callbacks. Only the regular Tk event loop touches widgets."""
-    def __init__(self, widget, hwnd, actions):
+@lru_cache(maxsize=1)
+def native_library():
+    path = Path(__file__).parent / "native" / sysconfig.get_platform() / "pip_accessibility.dll"
+    try:
+        dll = ctypes.CDLL(str(path.resolve()))
+    except OSError as error:
+        getLogger(__name__).warning("Windows accessibility bridge unavailable (%s)", error.winerror)
+        return None
+    pointer, wide, number = ctypes.c_void_p, wintypes.LPCWSTR, ctypes.c_uint
+    signatures = (
+        ("pip_queue", pointer, ()),
+        ("pip_close", None, (pointer,)),
+        ("pip_attach", pointer, (pointer, wintypes.HWND, ctypes.c_size_t, wide, wide, number)),
+        ("pip_update", wintypes.BOOL, (pointer, wide, wide, number)),
+        ("pip_observed", wintypes.BOOL, (pointer,)),
+        ("pip_detach", None, (pointer,)),
+        ("pip_next", wintypes.BOOL, (pointer, ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(pointer))),
+    )
+    for name, result, args in signatures:
+        function = getattr(dll, name)
+        function.restype = result
+        function.argtypes = args
+    return dll
+
+
+class Control:
+    def __init__(self, widget, kind):
         self.widget = widget
-        self.hwnd = hwnd
-        self.actions = actions
-        self.button = widget.winfo_class() in ("Button", "TButton")
-        self.multiline = isinstance(widget, tk.Text)
-        self.closed = False
-        self.value = ""
+        self.button = kind in BUTTONS
+        self.multiline = kind == "Text"
         self.focused = False
-        self.refresh()
+        self.handle = None
+        self.last = None
 
-    def refresh(self):
+    def snapshot(self):
         widget = self.widget
-        self.name = getattr(widget, "accessibility_label", None) or str(widget.cget("text"))
+        name = getattr(widget, "accessibility_label", None) or str(widget.cget("text"))
         mode = str(widget.cget("state"))
-        self.enabled = mode != "disabled"
-        self.read_only = mode in ("disabled", "readonly")
-        self.focusable = self.enabled and str(widget.cget("takefocus")) != "0"
-        if not self.button:
-            self.value = widget.get("1.0", "end-1c") if self.multiline else widget.get()
+        flags = 0 if mode == "disabled" else ENABLED
+        if mode in ("disabled", "readonly"):
+            flags |= READ_ONLY
+        if flags & ENABLED and str(widget.cget("takefocus")) != "0":
+            flags |= FOCUSABLE
+        if self.focused:
+            flags |= FOCUSED
+        if self.button:
+            return name, None, flags | BUTTON
+        value = widget.get("1.0", "end-1c") if self.multiline else widget.get()
+        return name, value, flags
+
+    def refresh(self, dll):
+        snapshot = self.snapshot()
+        if snapshot != self.last and dll.pip_update(self.handle, *snapshot):
+            self.last = snapshot
+
+    def apply(self, value):
+        widget = self.widget
+        if self.button:
+            widget.after_idle(widget.invoke)
+        elif str(widget.cget("state")) not in ("readonly", "disabled"):
+            start = "1.0" if self.multiline else 0
+            widget.delete(start, "end")
+            widget.insert(start, value)
+            widget.event_generate("<<PipValueChanged>>")
+
+    def detach(self, dll):
+        handle, self.handle = self.handle, None
+        if handle:
+            dll.pip_detach(handle)
 
 
-def provider_for(hwnd):
-    if hwnd not in _providers:
-        try:
-            from uia_controls import Button, Field
-            state = _widgets[hwnd]
-            kind = Button if state.button else Field
-            _providers[hwnd] = kind(state)
-        except (ImportError, OSError, AttributeError) as error:
-            # Keep the standard HWND provider available if Windows COM setup failed.
-            getLogger(__name__).warning("Cannot initialize UI Automation (%s)", type(error).__name__)
-            _providers[hwnd] = None
-    return _providers[hwnd]
+class WindowsControls:
+    def __init__(self, root):
+        self.root = root
+        self.controls = {}
+        self.ids = count(1)
+        self.dll = native_library()
+        self.queue = self.dll.pip_queue() if self.dll else None
+        self.closed = False
+        for event in ("<Map>", "<FocusIn>", "<FocusOut>"):
+            root.bind_all(event, self.name_control, add="+")
+        root.bind_all("<Destroy>", self.destroyed, add="+")
 
+    def name_control(self, event):
+        widget = event.widget
+        if self.closed or not isinstance(widget, tk.Widget):
+            return
+        kind = widget.winfo_class()
+        name = getattr(widget, "accessibility_label", None)
+        if not name and kind in CAPTION_CONTROLS:
+            name = widget.cget("text")
+        if not name:
+            return
+        hwnd = widget.winfo_id()
+        caption(hwnd, str(name))
+        if not self.queue or (kind not in BUTTONS and kind not in FIELDS):
+            return
+        if kind in ("Entry", "TEntry") and widget.cget("show"):
+            return
+        token = getattr(widget, "_pip_accessible_token", None)
+        control = self.controls.get(token)
+        if control is None:
+            token = next(self.ids)
+            control = Control(widget, kind)
+            control.last = control.snapshot()
+            control.handle = self.dll.pip_attach(self.queue, hwnd, token, *control.last)
+            if not control.handle:
+                return
+            self.controls[token] = control
+            widget._pip_accessible_token = token
+        if event.type in (tk.EventType.FocusIn, tk.EventType.FocusOut):
+            control.focused = event.type == tk.EventType.FocusIn
+            control.refresh(self.dll)
 
-def detach(hwnd):
-    state = _widgets.pop(hwnd, None)
-    if state is None:
-        return
-    state.closed = True
-    state.widget = state.actions = None
-    state.value = ""
-    provider = _providers.pop(hwnd, None)
-    remove_subclass(hwnd, accessible_message, SUBCLASS_ID)
-    if provider is not None:
-        provider.disconnect()
+    def destroyed(self, event):
+        if event.widget is self.root:
+            self.close()
+            return
+        token = getattr(event.widget, "_pip_accessible_token", None)
+        control = self.controls.pop(token, None)
+        if control is not None:
+            control.detach(self.dll)
 
+    def poll(self):
+        if not self.queue:
+            return
+        token, pointer = ctypes.c_size_t(), ctypes.c_void_p()
+        while self.queue and self.dll.pip_next(self.queue, ctypes.byref(token), ctypes.byref(pointer)):
+            try:
+                value = ctypes.wstring_at(pointer.value) if pointer.value else None
+            finally:
+                free_string(pointer)
+            control = self.controls.get(token.value)
+            if control is not None:
+                control.apply(value)
+        for control in tuple(self.controls.values()):
+            if control.handle and self.dll.pip_observed(control.handle):
+                control.refresh(self.dll)
 
-@SubclassProc
-def accessible_message(hwnd, msg, wparam, lparam, subclass_id, data):
-    if msg == WM_NCDESTROY:
-        detach(hwnd)
-    elif msg == WM_GETOBJECT and ctypes.c_int32(lparam).value == UIA_ROOT_OBJECT_ID and hwnd in _widgets:
-        provider = provider_for(hwnd)
-        if provider is not None:
-            return provider.expose(wparam, lparam)
-    return default_proc(hwnd, msg, wparam, lparam)
+    def close(self):
+        self.closed = True
+        if self.queue:
+            queue, self.queue = self.queue, None
+            controls, self.controls = self.controls, {}
+            for control in controls.values():
+                control.detach(self.dll)
+            self.dll.pip_close(queue)
 
 
 def tab_moves_focus(widget):
@@ -94,85 +178,3 @@ def tab_moves_focus(widget):
 
     widget.bind("<Tab>", move)
     widget.bind("<Shift-Tab>", move)
-
-
-def install(root):
-    actions = SimpleQueue()
-    closed = False
-    native_providers = find_spec("comtypes") is not None
-    caption = ctypes.windll.user32.SetWindowTextW
-    caption.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
-    caption.restype = wintypes.BOOL
-
-    def name_control(event):
-        widget = event.widget
-        if closed or not isinstance(widget, tk.Widget):
-            return
-        name = getattr(widget, "accessibility_label", None)
-        if not name and widget.winfo_class() in (
-            "Button", "TButton", "Checkbutton", "TCheckbutton", "Radiobutton",
-            "TRadiobutton", "Menubutton", "TMenubutton",
-        ):
-            name = widget.cget("text")
-        if name:
-            hwnd = widget.winfo_id()
-            caption(hwnd, str(name))
-            if not native_providers or widget.winfo_class() not in ("Button", "TButton", "Entry", "TEntry", "Text"):
-                return
-            if widget.winfo_class() in ("Entry", "TEntry") and widget.cget("show"):
-                return
-            if hwnd not in _widgets and install_subclass(hwnd, accessible_message, SUBCLASS_ID, 0):
-                _widgets[hwnd] = WidgetState(widget, hwnd, actions)
-                widget._pip_accessible_hwnd = hwnd
-            if hwnd in _widgets and event.type in (tk.EventType.FocusIn, tk.EventType.FocusOut):
-                state = _widgets[hwnd]
-                state.focused = event.type == tk.EventType.FocusIn
-                state.refresh()
-                if state.focused and state.button:
-                    _notify(0x8005, hwnd, OBJID_CLIENT, 0)  # EVENT_OBJECT_FOCUS
-                if state.focused and _listening():
-                    provider = provider_for(hwnd)
-                    if provider is not None:
-                        provider.focus_changed()
-
-    for event in ("<Map>", "<FocusIn>", "<FocusOut>"):
-        root.bind_all(event, name_control, add="+")
-
-    def destroyed(event):
-        hwnd = getattr(event.widget, "_pip_accessible_hwnd", None)
-        state = _widgets.get(hwnd)
-        if state is not None and state.widget is event.widget:
-            detach(hwnd)
-
-    root.bind_all("<Destroy>", destroyed, add="+")
-
-    def poll():
-        while True:
-            try:
-                state, value = actions.get_nowait()
-            except Empty:
-                break
-            if state.closed:
-                continue
-            widget = state.widget
-            if state.button:
-                widget.after_idle(widget.invoke)
-            elif str(widget.cget("state")) not in ("readonly", "disabled"):
-                start = "1.0" if state.multiline else 0
-                widget.delete(start, "end")
-                widget.insert(start, value)
-                widget.event_generate("<<PipValueChanged>>")
-        for provider in tuple(_providers.values()):
-            if provider is not None and provider.state.actions is actions and not provider.state.closed:
-                provider.state.refresh()
-
-    def close():
-        nonlocal closed
-        closed = True
-        for hwnd, state in tuple(_widgets.items()):
-            if state.actions is actions:
-                detach(hwnd)
-        while not actions.empty():
-            actions.get_nowait()
-
-    return poll, close

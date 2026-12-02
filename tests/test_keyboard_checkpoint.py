@@ -8,7 +8,6 @@ import tkinter as tk
 import unittest
 
 from buddy import App
-from accessible_windows import _widgets
 
 
 class KeyboardCheckpointTest(unittest.TestCase):
@@ -32,7 +31,6 @@ class KeyboardCheckpointTest(unittest.TestCase):
             self.assertEqual(client.wait(), 0, client.stdout.read().decode(errors="replace"))
 
     def test_windows_automation_searches_and_reads_a_save(self):
-        before = set(_widgets)
         with tempfile.TemporaryDirectory() as folder:
             app = App(tk.Tk(), Path(folder))
             try:
@@ -46,7 +44,7 @@ class KeyboardCheckpointTest(unittest.TestCase):
                 self.assertEqual(len(app.library.search("copper bracket")), 1)
             finally:
                 app.close()
-            self.assertEqual(set(_widgets), before)
+            self.assertFalse(app.accessibility.controls)
 
     def test_windows_automation_edits_and_saves_a_checkpoint(self):
         with tempfile.TemporaryDirectory() as folder:

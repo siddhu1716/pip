@@ -154,12 +154,12 @@ class App:
         self.conn_ui()
         self.redraw()
         from window_shortcut import WindowShortcut
-        from accessible_windows import install
+        from accessible_windows import WindowsControls
         for widget, name in ((self.project,"Project name"), (self.next_step,"Next action"),
                              (self.quick,"Quick note"), (self.question,"Ask Pip"),
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
-        self.poll_accessibility, self.close_accessibility = install(self.root)
+        self.accessibility = WindowsControls(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
@@ -934,7 +934,7 @@ class App:
 
     def tick(self):
         try:
-            self.poll_accessibility()
+            self.accessibility.poll()
             self.window_shortcut.dispatch()
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
@@ -1042,7 +1042,7 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
-        self.close_accessibility()
+        self.accessibility.close()
         if self.question_speech is not None:
             self.question_speech.cancel()
         if self.mic_check is not None:
