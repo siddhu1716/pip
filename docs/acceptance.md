@@ -45,3 +45,16 @@ The v0.4.2 local keyword detector and 600-clip evaluation are documented separat
 The initial speaker-to-built-in-microphone trials missed both wake phrases. There is one physical microphone available here. Qualifying wake accuracy needs 200 labelled positives and 400 negatives or noise clips across two microphones. Sensitivity, false activations per hour and p95 trigger latency are open. No live room recording was used for the unattended run. [Wake qualification harness](../scripts/qualify_wake.py)
 
 The simulator’s 30 authenticated state reads had a loopback p95 of 29.8 ms. The phone-browser, radio, microphone, camera shutter, speaker and display have separate physical acceptance checks. A real iPhone needs a certificate it trusts for the laptop’s address. Native app blocking and physical NFC were outside this release. The Gmail connector was exercised with fixtures only. Live OAuth and the contents of a personal inbox were outside the test.
+
+## Paired phone notes and revocation
+
+On December 3, the secure phone controller passed the following journeys in both Chromium and Playwright WebKit on Windows. Each browser used a temporary desktop profile, a 390 × 844 viewport and a loopback HTTPS connection. The isolated browser contexts accepted the test certificate.
+
+| Action | Observed result |
+| --- | --- |
+| Save one plain-text note twice, supplying a different reason each time | Searching for the first reason returned one original note with both reasons. A URL in the second reason remained part of the reason. |
+| Revoke a phone on the laptop with a search result and unfinished draft on screen | The next authenticated request returned to pairing and cleared the result, project, query and draft. Re-pairing the same tab showed empty fields. |
+| Replace the phone pairing in a second tab sharing the browser cookies | The first tab cleared its old draft when it checked the new device identity. |
+| Start focus, forget the phone, then reload | The laptop applied focus and the phone returned to the pairing screen after reload. |
+
+These checks cover the web controller. iPhone Safari, installation on a phone and trust of the laptop certificate still need a physical device.

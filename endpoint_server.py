@@ -84,6 +84,7 @@ def serve(home,host,port,store,inbox,focus_changed):
                 if route=="/v1/state":
                     overview=json.loads(inbox.respond("overview",b""))
                     if role=="robot":overview={k:overview[k] for k in ("focus","mood")}
+                    else:overview["device_id"]=peer["id"]
                     return self.respond(200,{**overview,"muted":bool(peer["muted"]),"camera":bool(peer["camera"])})
                 if route=="/v1/focus":
                     ident=store.request_focus(peer["id"],data.get("request_id"),data.get("active"),role=="robot")
@@ -121,8 +122,8 @@ def serve(home,host,port,store,inbox,focus_changed):
                         else:
                             words=data.get("text","");reason=data.get("reason","")
                             if not isinstance(words,str) or not words.strip() or not isinstance(reason,str):raise ValueError("Enter something to save.")
-                            path=Path(folder)/"share.txt";path.write_text(words+("\n"+reason if reason else ""),encoding="utf-8")
-                            inbox.capture(path)
+                            path=Path(folder)/"share.txt";path.write_text(words,encoding="utf-8")
+                            inbox.capture(path,reason)
                     return self.respond(201,{"saved":True})
                 if route=="/v1/approvals":return self.respond(200,{"requests":store.approvals()})
                 if route=="/v1/review":

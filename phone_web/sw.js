@@ -1,8 +1,10 @@
 // Personal responses and device credentials never enter Cache Storage.
-const cache = "pip-phone-shell-v1";
+const cache = "pip-phone-shell-v2";
 const shell = ["/","/phone.css","/phone.js","/manifest.webmanifest","/sprout.png"];
 self.addEventListener("install", event => event.waitUntil(caches.open(cache).then(c => c.addAll(shell))));
-self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", event => event.waitUntil(
+  caches.delete("pip-phone-shell-v1").then(() => self.clients.claim())
+));
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.method === "GET" && url.origin === self.location.origin && shell.includes(url.pathname)) {

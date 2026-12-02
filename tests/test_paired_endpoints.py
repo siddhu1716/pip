@@ -53,6 +53,16 @@ class PairingTest(unittest.TestCase):
                 one.request("save",{"text":"https://example.org/hinge","reason":"magnetic bracket"})
                 self.assertIn("magnetic bracket",two.request("search",{"query":"bracket"})["result"])
                 self.assertEqual(len(app.library.search("bracket",origin="Phone")),1)
+                original = "Cut the brass collar to twelve millimetres."
+                for reason in ("Use the caliper.", "Compare with https://example.org/drawing"):
+                    one.request("save", {"text": original, "reason": reason})
+                hits = app.library.search("brass collar", origin="Phone")
+                self.assertEqual(len(hits), 1)
+                self.assertEqual((hits[0]["kind"], hits[0]["source"]), ("Note", original))
+                self.assertEqual(hits[0]["note"].splitlines(), [
+                    "Use the caliper.", "Compare with https://example.org/drawing",
+                ])
+                self.assertIn("Why saved: Use the caliper.", two.request("search", {"query": "caliper"})["result"])
                 self.assertEqual(three.request("state")["next"],"Measure the hinge.")
                 self.assertEqual(app.load_project("Fit study").splitlines()[-1],"Next: Measure the hinge.")
                 with self.assertRaises(HTTPError) as denied:robot.request("search",{"query":"hinge"})

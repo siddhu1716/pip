@@ -1,19 +1,41 @@
 const el = id => document.getElementById(id);
 let focus = false;
 let pendingFocus = null;
+let currentDevice = null;
+let session = new AbortController();
 const notice = msg => el("notice").textContent = msg;
+function cancelRequests() {
+  session.abort();
+  session = new AbortController();
+}
 function paired(yes) {
   el("desk").hidden = !yes;
   el("pair").hidden = yes;
   el("connection").textContent = yes ? "Paired with your laptop" : "Connect to your laptop";
+  if (!yes) {
+    cancelRequests();
+    currentDevice = null;
+    focus = false;
+    pendingFocus = null;
+    el("save-form").reset();
+    el("search-form").reset();
+    el("result").textContent = "";
+    el("project").textContent = "Current project";
+    el("next").textContent = "";
+    el("focus").textContent = "Start focus";
+    el("approvals").replaceChildren();
+    notice("");
+  }
 }
 async function api(path, body = {}, extra = {}) {
+  const {signal} = session;
   const binary = body instanceof File;
   const headers = {"Content-Type": binary ? body.type : "application/json", ...extra};
-  const response = await fetch("/v1/" + path, {method:"POST", headers, body: binary ? body : JSON.stringify(body)});
+  const response = await fetch("/v1/" + path, {method:"POST", headers, body: binary ? body : JSON.stringify(body), signal});
   const value = await response.json();
+  if (signal.aborted) throw new DOMException("Pairing changed.", "AbortError");
   if (!response.ok) {
-    if (response.status === 401) paired(false);
+    if (response.status === 401 && path !== "pair") paired(false);
     throw Error(value.error || "Pip could not complete this action.");
   }
   return value;
@@ -24,12 +46,14 @@ function act(node, event, run) {
     const button = e.submitter || (node.tagName === "BUTTON" ? node : null);
     if (button) button.disabled = true;
     try {notice(""); await run();}
-    catch (err) {notice(err.message || "Your laptop is unavailable.");}
+    catch (err) {if (err.name !== "AbortError") notice(err.message || "Your laptop is unavailable.");}
     finally {if (button) button.disabled = false;}
   });
 }
 async function refresh() {
   const state = await api("state");
+  if (currentDevice && currentDevice !== state.device_id) paired(false);
+  currentDevice = state.device_id;
   paired(true); focus = state.focus;
   el("project").textContent = state.project || "Current project";
   el("next").textContent = state.next || "Save a checkpoint on your laptop.";
@@ -54,6 +78,7 @@ const entered = new URLSearchParams(location.hash.slice(1));
 if (entered.has("code")) {el("pair-form").elements.code.value = entered.get("code");history.replaceState(null,"",location.pathname);}
 act(el("pair-form"),"submit",async () => {
   const form = el("pair-form");
+  cancelRequests();
   await api("pair",{code:form.elements.code.value.trim(),delivery:"cookie"});
   form.reset(); await refresh();
 });
@@ -69,19 +94,36 @@ act(el("save-form"),"submit",async () => {
 });
 act(el("search-form"),"submit",async () => {el("result").textContent=(await api("search",{query:el("search-form").elements.query.value})).result;});
 act(el("focus"),"click",async () => {
+  const {signal} = session;
   if (!pendingFocus) pendingFocus={request_id:crypto.randomUUID(),active:!focus};
   const wanted=pendingFocus.active;
   await api("focus",pendingFocus);pendingFocus=null;
   for (let i=0;i<6;i++) {
+    if (signal.aborted) return;
     await refresh();
     if (focus===wanted) break;
     await new Promise(resolve=>setTimeout(resolve,200));
   }
-  notice(focus===wanted ? (focus ? "Focus started." : "Focus finished.") : "Focus request received.");
+  if (!signal.aborted) notice(focus===wanted ? (focus ? "Focus started." : "Focus finished.") : "Focus request received.");
 });
 act(el("refresh"),"click",refresh);
-act(el("forget"),"click",async () => {await api("unpair");el("result").textContent="";el("save-form").reset();paired(false);});
+act(el("forget"),"click",async () => {await api("unpair");paired(false);});
 paired(false);
-refresh().catch(e=>{if (!el("pair").hidden && e.message==="Please pair this device.")return;notice(e.message);});
+function checkConnection() {
+  refresh().catch(e=>{
+    if (e.name === "AbortError" || (!el("pair").hidden && e.message === "Please pair this device.")) return;
+    notice(e.message);
+  });
+}
+checkConnection();
+window.addEventListener("pagehide", e => {
+  if (e.persisted && currentDevice) {
+    cancelRequests();
+    el("desk").hidden = true;
+    el("connection").textContent = "Checking pairing…";
+  }
+});
+window.addEventListener("pageshow", e => {if (e.persisted) checkConnection();});
+document.addEventListener("visibilitychange", () => {if (!document.hidden && currentDevice) checkConnection();});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
-setInterval(()=>{if (!document.hidden && !el("desk").hidden) refresh().catch(e=>notice(e.message));},15000);
+setInterval(()=>{if (!document.hidden && currentDevice) checkConnection();},15000);

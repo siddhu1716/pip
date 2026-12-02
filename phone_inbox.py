@@ -186,7 +186,7 @@ class PhoneInbox:
             setting=db.execute("SELECT value FROM settings WHERE key='project'").fetchone()
         project=setting[0] if setting else ""
         if path.suffix==".txt":
-            ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project)
+            ident=self.app.library.message(path.read_text(encoding="utf-8-sig"),project,note=note)
         else:
             with path.open("rb") as stream:
                 head=stream.read(12)
