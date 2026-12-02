@@ -36,6 +36,8 @@ CONFIG = """[general]
     automaticUpdates = disabled
 [development]
     enableScratchpadDir = true
+[debugLog]
+    UIA = true
 """
 
 
@@ -78,14 +80,14 @@ def run(portable, home):
         env = dict(os.environ, PIP_READER_PID=str(os.getpid()), PIP_READER_EVENTS=str(events))
         reader = subprocess.Popen(
             [str(portable / "nvda_noUIAccess.exe"), "--minimal", "--no-sr-flag", "--config-path", str(config),
-             "--log-level", "20", "--log-file", str(home / "reader.log")], env=env,
+             "--log-level", "10", "--log-file", str(home / "reader.log")], env=env,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         until = time.monotonic() + 45
         while not events.exists() and time.monotonic() < until and reader.poll() is None:
             pump(.15)
         if not events.exists():
-            raise RuntimeError("NVDA did not start its test plugin.")
+            raise RuntimeError("NVDA did not finish startup.")
         app.keyboard_desk()
         pump(1.2)
         app.quick.focus_force()
@@ -115,6 +117,9 @@ def run(portable, home):
     spoken = {value for event, value in observed if event == "spoken"}
     missing = {"Project name", "Next action", "Save checkpoint", "Search saved items"} - spoken
     if missing:
+        for line in (home / "reader.log").read_text(encoding="utf-8", errors="replace").splitlines():
+            if any(word in line.lower() for word in ("handlefocuschanged", "ignoring for non native", "ignoring duplicate")):
+                print(line)
         raise RuntimeError("Missing focus announcements: " + ", ".join(sorted(missing)))
 
 

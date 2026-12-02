@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import api
+import core
 import globalPluginHandler
 from speech.extensions import pre_speech
 
@@ -21,6 +22,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def __init__(self):
         super().__init__()
         pre_speech.register(self.speech)
+        core.postNvdaStartup.register(self.ready)
+
+    def ready(self):
         record("ready", True)
 
     def speech(self, speechSequence=None, **kwargs):
@@ -36,5 +40,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         nextHandler()
 
     def terminate(self):
+        core.postNvdaStartup.unregister(self.ready)
         pre_speech.unregister(self.speech)
         super().terminate()
