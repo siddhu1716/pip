@@ -15,6 +15,8 @@ QWEN = "pip-embedding"
 SERVERS = {FAST: (8100, 384), QWEN: (8098, 1024)}
 COLUMNS = ("title","note","project","ocr","analysis","source")
 FIELDS = ",".join(COLUMNS)
+MEDIA_INDEX_SUFFIX = ":media-v2"
+RERANK_CANDIDATES = 8
 _probe_at = 0
 _available = False
 _probe_lock = Lock()
@@ -93,9 +95,15 @@ def embed(texts, model):
 
 
 def document(row):
-    parts=[row["project"],row["title"],row["note"]]
-    if row["kind"] in ("Note","Link"):parts.append(row["source"])
-    parts.extend((row["analysis"],row["ocr"]))
+    if row["kind"] == "Note":
+        parts = [row["project"], row["title"], row["note"], row["source"], row["analysis"], row["ocr"]]
+    else:
+        parts = [row["note"], row["ocr"], row["analysis"]]
+        if not any(text.strip() for text in parts):
+            parts = [row["title"], row["source"] if row["kind"] == "Link" else ""]
+        project = row["project"]
+        if project and not any(project.casefold() in text.casefold() for text in parts):
+            parts.append(project)
     return "\n".join(dict.fromkeys(p[:1600] for p in parts if p))[:4800]
 
 
@@ -104,8 +112,10 @@ def index_batch(lib, size=8):
     if not model:
         return 0
     with lib.connection() as db:
-        rows=db.execute("""SELECT s.* FROM saves s LEFT JOIN save_vector v ON s.id=v.id
-            WHERE v.id IS NULL OR v.model!=? ORDER BY s.rowid LIMIT ?""",(model,size)).fetchall()
+        rows=db.execute("""SELECT s.*, CASE WHEN s.kind='Note' THEN ? ELSE ? END AS index_key
+            FROM saves s LEFT JOIN save_vector v ON s.id=v.id
+            WHERE v.id IS NULL OR v.model != index_key ORDER BY s.rowid LIMIT ?""",
+            (model, model + MEDIA_INDEX_SUFFIX, size)).fetchall()
     if not rows:return 0
     texts=[document(row) for row in rows]
     vectors=embed(texts,model)
@@ -113,8 +123,8 @@ def index_batch(lib, size=8):
         db.execute("BEGIN IMMEDIATE")
         for row,original,vec in zip(rows,texts,vectors):
             current=db.execute("SELECT * FROM saves WHERE id=?",(row["id"],)).fetchone()
-            if current and document(current)==original:
-                db.execute("INSERT OR REPLACE INTO save_vector VALUES(?,?,?)",(row["id"],model,vec))
+            if current and current["kind"] == row["kind"] and document(current)==original:
+                db.execute("INSERT OR REPLACE INTO save_vector VALUES(?,?,?)",(row["id"],row["index_key"],vec))
     return len(rows)
 
 
@@ -125,7 +135,7 @@ def query_vector(query, model):
 
 
 def search(lib, query, limit, project="", kind="", since="", semantic=False, origin=""):
-    from saved_items import tokens
+    from saved_items import IMAGES, VIDEOS, tokens
     terms=sorted(tokens(query))[:32]
     filters=[];params=[]
     if project: filters.append("s.project=?");params.append(project)
@@ -138,6 +148,18 @@ def search(lib, query, limit, project="", kind="", since="", semantic=False, ori
     with lib.connection() as db:
         if not query.strip():
             return [dict(r) for r in db.execute("SELECT s.* FROM saves s"+where+" ORDER BY s.added DESC,s.rowid DESC LIMIT ?",(*params,limit))]
+        lookup = query.strip()
+        exact = []
+        if lookup.lower().startswith(("https://","http://")):
+            selector = "s.kind='Link' AND s.source=?"
+        elif lookup.lower().endswith(tuple(IMAGES | VIDEOS)):
+            selector = "s.kind IN ('Image','Video') AND s.title=? COLLATE NOCASE"
+        else:
+            selector = ""
+        if selector:
+            sql = ("SELECT s.id FROM saves s" + where + (" AND " if filters else " WHERE ") +
+                   selector + " ORDER BY s.added DESC,s.rowid DESC LIMIT ?")
+            exact = [r[0] for r in db.execute(sql, (*params, lookup, limit))]
         match=" OR ".join('"'+t+'"' for t in terms)
         kw={}
         if match:
@@ -152,7 +174,8 @@ def search(lib, query, limit, project="", kind="", since="", semantic=False, ori
             try:
                 query_data = array("f",query_vector(query.strip()[:1600],model))
                 vecs=db.execute("SELECT v.id,v.vector FROM save_vector v JOIN saves s ON s.id=v.id"+
-                    where+(" AND " if filters else " WHERE ")+"v.model=?",(*params,model)).fetchall()
+                    where+(" AND " if filters else " WHERE ")+"v.model IN (?,?)",
+                    (*params,model,model + MEDIA_INDEX_SUFFIX)).fetchall()
                 import numpy as np
                 if vecs:
                     matrix=np.frombuffer(b"".join(row[1] for row in vecs),dtype=np.float32).reshape(len(vecs),-1)
@@ -165,18 +188,23 @@ def search(lib, query, limit, project="", kind="", since="", semantic=False, ori
                 scores[ident]=sim+.052*(1-(min(kw.get(ident,121),121)-1)/120) if ident in kw else sim
             for ident in kw.keys()-sv.keys():
                 scores[ident]=.22+scores[ident]
-        ids=sorted(scores,key=scores.get,reverse=True)[:max(limit,5)]
+        exact_ids = set(exact)
+        candidates = sorted((i for i in scores if i not in exact_ids), key=scores.get, reverse=True)
+        ids = exact + candidates[:max(limit - len(exact), RERANK_CANDIDATES)]
         if not ids:return []
         rows={r["id"]:dict(r) for r in db.execute("SELECT * FROM saves WHERE id IN ("+",".join("?" for _ in ids)+")",ids)}
-        if model == FAST and sv and len(ids) > 1:
+        if model == FAST and sv and len(ids) - len(exact) > 1:
             from local_rerank import rerank
             try:
-                ids[:5] = rerank(query, ids[:5], rows)
+                batch = slice(len(exact), len(exact) + RERANK_CANDIDATES)
+                ids[batch] = rerank(query, ids[batch], rows)
             except (OSError, ImportError, RuntimeError, ValueError):
                 pass
         for ident,item in rows.items():
             shared = sorted(set(terms) & tokens(" ".join(item[k] for k in COLUMNS)))
             details = []
+            if ident in exact_ids:
+                details.append("exact URL" if item["kind"] == "Link" else "exact filename")
             if shared:details.append("words: "+", ".join(shared[:8]))
             if ident in sv:details.append("similar meaning in the saved content")
             item["why_matched"] = " and ".join(details)

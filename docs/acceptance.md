@@ -80,3 +80,26 @@ A repeated pairing test exposed a Windows stall while an HTTP worker tried to re
 A recorded question reached the running Windows recognizer. Pausing capture terminated that process and released the desktop turn within the five-second test deadline. In a separate test the paired robot simulator sent a recorded question over HTTPS and received a playable WAV reply. The test intercepted playback at the speaker boundary. Starting another recording and pausing the laptop released the simulator’s capture process. Both sides handle the input WAV in memory.
 
 The paired phone test saved a link and a note with a reason. Only the Phone source filter found those saves on the desktop. Export and import preserved that history. Saving the same note directly in the restored desktop profile added Pip as a second source on the existing record. A Telegram fixture also kept its own source after a failed download and retry. Older records retain their recorded source labels because the previous version did not record enough information to reconstruct them.
+
+## Finding a screenshot or link by what it contained
+
+On December 3 a paired phone client sent 67 notes, 66 links with a reason, and 67 screenshots over HTTPS. Windows OCR read all 67 screenshots. The same 50 frozen questions were scored against this library. Links used opaque addresses, with the decision written in the reason. Screenshots contained the decision as pixels. No external socket connections were attempted by the benchmark process.
+
+| Target source | v0.4.6 found in first five | Updated search found in first five | Updated mean reciprocal rank |
+| --- | --- | --- | --- |
+| Note | 16 / 18 | 17 / 18 | 0.736 |
+| Link | 12 / 16 | 15 / 16 | 0.771 |
+| Screenshot | 15 / 16 | 15 / 16 | 0.752 |
+| All | 43 / 50 | 47 / 50 | 0.752 |
+
+The mixed-library MRR rose from 0.624 to 0.752. The updated run had a p95 of 215.2 ms after indexing, including a 958.9 ms first search. All 17 literal questions found the designated source. Two partial paraphrases missed the top five (P033 and P128), as did one full paraphrase (P160). The questions were available during development. The measurements cover English text, links with reasons, and legible screenshots on this laptop. [Per-query results](validation/mixed-continuity-windows.json) · [v0.4.6 comparison](validation/mixed-continuity-v046.json)
+
+On the original 200-note collection, the new search found 46/50 with MRR 0.716 and p95 229.4 ms. The earlier note-only result was 45/50 with MRR 0.726. [Note-only results](validation/note-continuity-windows.json)
+
+A separate upgrade started from a SQLite backup of the 200 previously indexed mixed saves. Search worked before and during the upgrade. Seventeen small batches updated the 133 link and screenshot vectors. The 67 note vectors, all save records and their source histories stayed identical. Reopening the upgraded profile required zero more indexing batches and reproduced the same 47/50.
+
+To repeat the mixed benchmark, start the local English search pack and run the following command on Windows. It creates a disposable profile, captures the images through the paired endpoint and writes per-query timings to the chosen output file.
+
+```powershell
+.venv\Scripts\python.exe scripts\benchmark_mixed_continuity.py --output mixed-results.json
+```
