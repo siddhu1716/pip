@@ -41,6 +41,7 @@ class SavesPanel:
         self.query = field(frame)
         self.query.accessibility_label = "Search saved items"
         self.query.bind("<KeyRelease>",lambda _: self.refresh())
+        self.query.bind("<<PipValueChanged>>",lambda _: self.refresh())
         filters = row(frame)
         for name,var,width,options in (
                 ("Project",self.filter_project,13,None),
@@ -53,6 +54,8 @@ class SavesPanel:
             widget.pack(side="left",padx=(2,5))
             widget.accessibility_label = name
             widget.bind("<<ComboboxSelected>>" if options else "<KeyRelease>",lambda _:self.refresh())
+            if not options:
+                widget.bind("<<PipValueChanged>>",lambda _:self.refresh())
         ttk.Label(frame,textvariable=self.search_status).pack(anchor="w")
         self.tree = ttk.Treeview(frame,columns=("kind","title","note"),show="headings",height=4,selectmode="browse")
         self.tree.accessibility_label = "Saved items"
@@ -64,6 +67,7 @@ class SavesPanel:
         self.tree.bind("<Double-1>",lambda _: self.open_original())
         self.tree.bind("<Return>",lambda _: self.open_original())
         self.detail = tk.Text(frame,height=3,wrap="word",font=("Segoe UI",10),bd=0,bg="#f8f6ef",fg="#344d41",state="disabled")
+        self.detail.accessibility_label = "Selected save details"
         self.detail.pack(fill="x",pady=(5,0))
         bar = row(frame)
         button(bar,"Open original",self.open_original).pack(side="left")

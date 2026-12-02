@@ -153,7 +153,7 @@ class App:
                              (self.quick,"Quick note"), (self.question,"Ask Pip"),
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
-        install(self.root)
+        self.poll_accessibility = install(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
@@ -310,6 +310,7 @@ class App:
         label(self.log,"Search project, activity or note").pack(anchor="w")
         self.find=field(self.log)
         self.find.bind("<KeyRelease>",lambda e:self.refresh_rows())
+        self.find.bind("<<PipValueChanged>>",lambda e:self.refresh_rows())
         self.tree=ttk.Treeview(self.log,columns=("time","kind","body"),show="headings",selectmode="browse",height=7)
         for key,title,width in [("time","Local time",140),("kind","Source",100),("body","Context",430)]:
             self.tree.heading(key,text=title);self.tree.column(key,width=width,stretch=key=="body")
@@ -927,6 +928,7 @@ class App:
 
     def tick(self):
         try:
+            self.poll_accessibility()
             self.window_shortcut.dispatch()
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
