@@ -75,6 +75,14 @@ Twelve consecutive open-and-close cycles visited both Desk and Saves in a single
 
 A repeated pairing test exposed a Windows stall while an HTTP worker tried to release old Tk images and variables. Pip now releases sprite images when their windows close and collects the previous desktop’s unreachable objects on the UI thread when reopening. The same HTTPS capture, search, approval, server restart and revocation sequence then passed 15 consecutive times.
 
+### Foreground keyboard walkthrough
+
+A later foreground keyboard check used portable NVDA 2026.3.2 and a disposable GitHub-hosted Windows desktop. Pip initially saved the checkpoint while NVDA missed the project and next-action announcements. After a change to Windows focus notifications, the screen reader announced both fields and the save button as Tab moved through the form. Space saved the checkpoint. [First failing run](https://github.com/siddhu1716/pip/actions/runs/46976921241) · [Passing keyboard walkthrough](https://github.com/siddhu1716/pip/actions/runs/46979087493)
+
+In the same walkthrough, Ctrl+Tab opened Saves. Typing “bracket” found the synthetic note, and moving through the result to its details produced both the field name and “copper bracket” in NVDA’s speech output. Ctrl+Tab reached Connections, where NVDA announced the capture control. Space paused and resumed capture. The test used the silent synthesizer and recorded only known fixture labels. It covered checkpoints, saved-item search and privacy controls.
+
+During a separate Windows run, the focused project, next action, search and saved-detail fields each painted a two-pixel dark green outline. The project field returned to the surrounding background colour when Tab moved to the next action.
+
 ## Voice cancellation and capture sources
 
 A recorded question reached the running Windows recognizer. Pausing capture terminated that process and released the desktop turn within the five-second test deadline. In a separate test the paired robot simulator sent a recorded question over HTTPS and received a playable WAV reply. The test intercepted playback at the speaker boundary. Starting another recording and pausing the laptop released the simulator’s capture process. Both sides handle the input WAV in memory.

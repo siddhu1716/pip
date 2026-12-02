@@ -151,7 +151,7 @@ def run(portable, home):
     observed = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()]
     spoken = {value for event, value in observed if event == "spoken"}
     missing = {"Project name", "Next action", "Save checkpoint", "Search saved items",
-               "Selected save details", "Pause / resume capture"} - spoken
+               "Selected save details", "copper bracket", "Pause / resume capture"} - spoken
     if missing:
         for line in (home / "reader.log").read_text(encoding="utf-8", errors="replace").splitlines():
             if any(word in line.lower() for word in ("handlefocuschanged", "ignoring for non native", "ignoring duplicate")):
