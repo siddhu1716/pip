@@ -4,7 +4,6 @@ from tkinter import ttk, messagebox
 from urllib.parse import urlencode
 
 from devices import lan_ip
-from endpoint_server import serve
 from endpoint_tls import fingerprint
 
 
@@ -47,11 +46,9 @@ class EndpointPanel(tk.Toplevel):
         if self.app.endpoint_service:return
         host=lan_ip() if self.lan.get() else "127.0.0.1"
         try:
-            server,cert=serve(self.app.j.home,host,47633,self.store,self.app.inbox,
-                              lambda:self.app.events.put(("paired_focus","",None)))
+            self.app.start_endpoint(host, 47633)
         except (ValueError,OSError,RuntimeError,ImportError) as err:
             self.status.set(str(err));return
-        self.app.endpoint_service=(server,cert)
         self.refresh()
 
     def stop(self):

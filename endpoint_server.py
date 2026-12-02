@@ -20,6 +20,15 @@ STATIC={"/":("index.html","text/html; charset=utf-8"),"/phone.js":("phone.js","t
 def serve(home,host,port,store,inbox,focus_changed):
     tls,certificate=context(home,host)
     inference=threading.BoundedSemaphore(1)
+    display_waiters = threading.BoundedSemaphore(8)
+    stopping = threading.Event()
+
+    class PairedServer(ThreadingHTTPServer):
+        def shutdown(self):
+            stopping.set()
+            with inbox.display_changed:
+                inbox.display_changed.notify_all()
+            super().shutdown()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*unused):pass
@@ -86,6 +95,26 @@ def serve(home,host,port,store,inbox,focus_changed):
                     if role=="robot":overview={k:overview[k] for k in ("focus","mood")}
                     else:overview["device_id"]=peer["id"]
                     return self.respond(200,{**overview,"muted":bool(peer["muted"]),"camera":bool(peer["camera"])})
+                if route == "/v1/eyes":
+                    if role != "robot":
+                        return self.respond(403, {"error": "This action requires a paired robot."})
+                    after = data.get("after")
+                    previous = None
+                    if after is not None:
+                        if not isinstance(after, dict) or type(after.get("focus")) is not bool or not isinstance(after.get("mood"), str):
+                            raise ValueError("Expected the last displayed state.")
+                        previous = after["focus"], after["mood"]
+                    if not display_waiters.acquire(blocking=False):
+                        return self.respond(429, {"error": "Display connections are busy. Try again."})
+                    try:
+                        focus, mood = inbox.wait_for_display(previous, stopping)
+                    finally:
+                        display_waiters.release()
+                    if stopping.is_set():
+                        return self.respond(503, {"error": "The paired link is stopping."})
+                    if not store.authenticate(token):
+                        return self.respond(401, {"error": "Device has been unpaired."})
+                    return self.respond(200, {"focus": focus, "mood": mood})
                 if route=="/v1/focus":
                     ident=store.request_focus(peer["id"],data.get("request_id"),data.get("active"),role=="robot")
                     if role=="phone":focus_changed()
@@ -136,7 +165,7 @@ def serve(home,host,port,store,inbox,focus_changed):
             except (OSError,RuntimeError,sqlite3.Error):
                 return self.respond(503,{"error":"Pip could not complete that action."})
 
-    server=ThreadingHTTPServer((host,port),Handler)
+    server=PairedServer((host,port),Handler)
     try:
         server.socket=tls.wrap_socket(server.socket,server_side=True)
         threading.Thread(target=server.serve_forever,daemon=True,name="Pip paired endpoints").start()

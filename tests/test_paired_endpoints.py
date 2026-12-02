@@ -6,6 +6,51 @@ from endpoint_store import Endpoints
 
 
 class PairingTest(unittest.TestCase):
+    def test_eyes_follow_committed_focus_and_recheck_robot_access(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import time
+        import tkinter as tk
+        from buddy import App
+        from endpoint_robot import DeviceClient
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = App(tk.Tk(), Path(tmp))
+            try:
+                app.open_tab(app.desk)
+                server, cert = app.start_endpoint("127.0.0.1", 0)
+                url = f"https://127.0.0.1:{server.server_port}"
+                robot, phone = DeviceClient(url, cert), DeviceClient(url, cert)
+                peer = robot.pair(app.endpoints.invite("Eyes", "robot"))
+                phone.pair(app.endpoints.invite("Desk phone", "phone"))
+                state = robot.request("eyes")
+                self.assertEqual(state, {"focus": False, "mood": "idle"})
+                with ThreadPoolExecutor(max_workers=1) as worker:
+                    future = worker.submit(robot.request, "eyes", {"after": state})
+                    proposal = robot.request("focus", {"active": True, "request_id": "switch"})
+                    time.sleep(.15)
+                    self.assertFalse(future.done(), "A pending approval should leave the eyes unchanged")
+                    phone.request("review", {"id": proposal["id"], "allow": True})
+                    deadline = time.monotonic() + 3
+                    while not future.done() and time.monotonic() < deadline:
+                        app.root.update()
+                        time.sleep(.01)
+                    state = future.result(timeout=1)
+                    self.assertTrue(app.active and state["focus"])
+                    future = worker.submit(robot.request, "eyes", {"after": state})
+                    time.sleep(.15)
+                    self.assertFalse(future.done())
+                    app.endpoints.revoke(peer["id"])
+                    app.set_focus(False, "Test laptop")
+                    app.root.update()
+                    with self.assertRaises(HTTPError) as revoked:
+                        future.result(timeout=8)
+                    self.assertEqual(revoked.exception.code, 401)
+                with self.assertRaises(HTTPError) as wrong_role:
+                    phone.request("eyes")
+                self.assertEqual(wrong_role.exception.code, 403)
+            finally:
+                app.close()
+
     def test_three_distinct_phones_one_robot_expiry_revoke_and_restart(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=Endpoints(Path(tmp))

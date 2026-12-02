@@ -15,6 +15,59 @@ from question_audio import launch
 
 
 class PairedVoiceTest(unittest.TestCase):
+    def test_robot_mutes_locally_offline_and_updates_the_restarted_laptop(self):
+        from threading import Event
+
+        question = Path(__file__).parent / "fixtures" / "wake" / "question.wav"
+        with ExitStack() as cleanup:
+            profile = Path(cleanup.enter_context(tempfile.TemporaryDirectory()))
+            app = App(tk.Tk(), profile)
+            cleanup.callback(app.close)
+            server, cert = app.start_endpoint("127.0.0.1", 0)
+            port = server.server_port
+            client = DeviceClient(f"https://127.0.0.1:{port}", cert)
+            client.pair(app.endpoints.invite("Mute test", "robot"))
+            delivery_failed = Event()
+            request = client.request
+            def observe(action, body=None, **options):
+                try:
+                    return request(action, body, **options)
+                except OSError:
+                    if action == "sensors" and body.get("muted"):
+                        delivery_failed.set()
+                    raise
+            cleanup.enter_context(patch.object(client, "request", side_effect=observe))
+            parent = tk.Toplevel(app.root)
+            parent.app = app
+            robot = VirtualRobot(parent, client)
+            cleanup.callback(robot.destroy)
+
+            def until(check):
+                deadline = time.monotonic() + 10
+                while not check() and time.monotonic() < deadline:
+                    app.root.update()
+                    time.sleep(.01)
+                self.assertTrue(check(), robot.status.get())
+
+            robot.mute_button.invoke()
+            until(lambda: not robot.muted and not robot.busy)
+            with patch("question_audio.launch", side_effect=lambda: launch(question)):
+                robot.ptt.invoke()
+            self.assertTrue(robot.rec.active)
+            capture = robot.rec.question
+            app.stop_endpoint()
+            robot.mute_button.invoke()
+            self.assertTrue(robot.muted)
+            self.assertFalse(robot.rec.active)
+            self.assertIsNotNone(capture.poll())
+            self.assertTrue(robot.ptt.instate(["disabled"]))
+            self.assertIn("muted", robot.sensor.get().lower())
+            until(delivery_failed.is_set)
+            self.assertTrue(robot.muted and not robot.rec.active)
+            app.start_endpoint("127.0.0.1", port)
+            until(lambda: client.request("state")["muted"])
+            self.assertFalse(list(profile.rglob("*.wav")))
+
     def test_push_to_talk_returns_audio_and_privacy_pause_cancels_recording(self):
         question = Path(__file__).parent / "fixtures" / "wake" / "question.wav"
         with ExitStack() as cleanup:

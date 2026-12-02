@@ -3,6 +3,7 @@ import gc
 import os
 from pathlib import Path
 import queue
+import sqlite3
 import threading
 import time
 import tkinter as tk
@@ -75,6 +76,8 @@ class App:
         self.endpoints = Endpoints(self.j.home)
         self.endpoints.apply_focus(self.j)
         self.endpoint_service = None
+        self.focus_ready = threading.Event()
+        self.focus_poll_id = None
         self.active = bool(self.j.get("focus_since"))
         self.events = queue.Queue()
         self.inbox = PhoneInbox(self)
@@ -294,8 +297,13 @@ class App:
 
     def set_focus(self,active,source):
         self.j.focus(active,source)
-        self.active=bool(self.j.get("focus_since")); self.redraw()
+        self.refresh_focus()
         self.tell("Desk focus is "+("on." if self.active else "off."))
+
+    def refresh_focus(self):
+        self.active = bool(self.j.get("focus_since"))
+        self.inbox.update_display(self.active, self.expression())
+        self.redraw()
 
     def pocket(self):
         if self.mini:
@@ -958,11 +966,13 @@ class App:
             # A cancelled worker can deliver a final event after fast polling stops.
             if self.wake_poll_id is None and not self.wake_events.empty():
                 self.poll_wake()
+            if self.focus_poll_id is None and self.focus_ready.is_set():
+                self.poll_paired_focus()
             while not self.events.empty():
                 kind,name,value=self.events.get_nowait()
                 if kind=="paired_focus":
                     if self.endpoints.apply_focus(self.j):
-                        self.active=bool(self.j.get("focus_since"));self.redraw()
+                        self.refresh_focus()
                 elif kind=="embedding_done":
                     self.embedding_busy=False
                     self.next_embedding=time.monotonic()+(1 if value else 30)
@@ -1027,6 +1037,7 @@ class App:
             self.mail.tick()
             self.poll_stick()
             self.device_expression=self.mini.face.current_mood(time.monotonic()) if self.mini else self.expression()
+            self.inbox.update_display(self.active, self.device_expression)
             if self.active_dot:
                 p=self.j.home/"handoffs"/(self.active_dot+"-reply.txt")
                 if p.exists():
@@ -1045,7 +1056,33 @@ class App:
         finally:
             if not self.closed:self.tick_id=self.root.after(100,self.tick)
 
+    def start_endpoint(self, host, port):
+        from endpoint_server import serve
+        if self.endpoint_service is None:
+            self.endpoint_service = serve(self.j.home, host, port, self.endpoints, self.inbox, self.focus_ready.set)
+            self.focus_ready.set()
+            self.poll_paired_focus()
+        return self.endpoint_service
+
+    def poll_paired_focus(self):
+        self.focus_poll_id = None
+        delay = 25
+        if self.focus_ready.is_set():
+            self.focus_ready.clear()
+            try:
+                if self.endpoints.apply_focus(self.j):
+                    self.refresh_focus()
+            except sqlite3.OperationalError as error:
+                self.focus_ready.set()
+                self.tell(str(error))
+                delay = 300
+        if self.endpoint_service and not self.closed:
+            self.focus_poll_id = self.root.after(delay, self.poll_paired_focus)
+
     def stop_endpoint(self):
+        if self.focus_poll_id is not None:
+            self.root.after_cancel(self.focus_poll_id)
+            self.focus_poll_id = None
         if self.endpoint_service:
             server,_=self.endpoint_service
             server.shutdown();server.server_close();self.endpoint_service=None

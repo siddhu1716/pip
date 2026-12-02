@@ -38,6 +38,9 @@ def protect(value, decrypt=False):
 class PhoneInbox:
     def __init__(self, app):
         self.app=app
+        self.display_changed = threading.Condition()
+        active = bool(app.j.get("focus_since"))
+        self.display_state = (active, "focus" if active else "idle")
         self.worker=False
         self.next_poll=0
         self.bot=None
@@ -49,6 +52,18 @@ class PhoneInbox:
                 self.bot=TelegramInbox(app.library,TelegramClient(token))
             except (OSError,ValueError):
                 self.message="Telegram needs pairing again on this Windows account."
+
+    def update_display(self, focus, mood):
+        with self.display_changed:
+            state = (focus, "focus" if focus else mood)
+            if state != self.display_state:
+                self.display_state = state
+                self.display_changed.notify_all()
+
+    def wait_for_display(self, previous, stopping):
+        with self.display_changed:
+            self.display_changed.wait_for(lambda: stopping.is_set() or self.display_state != previous, timeout=4)
+            return self.display_state
 
     def pair(self):
         if self.bot is None:
