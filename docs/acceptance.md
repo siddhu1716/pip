@@ -64,3 +64,15 @@ These checks cover the web controller. iPhone Safari, installation on a phone an
 On December 3 a fresh profile received a labelled 16 kHz question through the desktop dictation button. The capture worker streamed WAV bytes to Windows speech, which put “Where did I leave off” in the text field. Pausing immediately after submitting the same audio as a voice question discarded the resulting transcript. Dismissing Sprout, pausing an open recording and closing Pip each released the question worker. The synthetic profile contained zero WAVs and zero recording journal entries after these checks.
 
 In the screen picker, pausing during its opening delay prevented the screenshot. An excluded window becoming visible during that delay also prevented capture. Pausing an open selection closed the overlay and pausing an attached selection cleared its thumbnail. These checks supplied fixture pixels and audio at the capture boundary.
+
+## Windows access to checkpoints and saves
+
+On December 3, a separate Windows UI Automation client entered a project name and a next action, read back both fields, and invoked **Save checkpoint**. Pip stored the two values in the test profile. In the Saves tab, the client read a selected note and searched for an absent word. The details changed to “No saves match.” The keyboard journey also saved a checkpoint with Tab and Space.
+
+Portable NVDA 2026.3.2 inspected four controls on an isolated Windows desktop. Its speech pipeline produced the labels **Project name**, **Next action**, **Quick note**, and **Save checkpoint**. It identified three editable fields and one button. The check queried the controls directly and used NVDA’s silent synthesizer. Live keyboard announcements and navigation of the entire interface with a screen reader still need a walkthrough.
+
+## Voice cancellation and capture sources
+
+A recorded question reached the running Windows recognizer. Pausing capture terminated that process and released the desktop turn within the five-second test deadline. In a separate test the paired robot simulator sent a recorded question over HTTPS and received a playable WAV reply. The test intercepted playback at the speaker boundary. Starting another recording and pausing the laptop released the simulator’s capture process. Both sides handle the input WAV in memory.
+
+The paired phone test saved a link and a note with a reason. Only the Phone source filter found those saves on the desktop. Export and import preserved that history. Saving the same note directly in the restored desktop profile added Pip as a second source on the existing record. A Telegram fixture also kept its own source after a failed download and retry. Older records retain their recorded source labels because the previous version did not record enough information to reconstruct them.
