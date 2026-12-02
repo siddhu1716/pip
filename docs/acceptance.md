@@ -42,7 +42,7 @@ python scripts/benchmark_continuity.py --semantic --output results.json
 
 The v0.4.2 local keyword detector and 600-clip evaluation are documented separately. [Wake evaluation, failed cases and reproduction steps](wake-validation.md)
 
-The initial speaker-to-built-in-microphone trials missed both wake phrases. There is one physical microphone available here. Qualifying wake accuracy needs 200 labelled positives and 400 negatives or noise clips across two microphones. Sensitivity, false activations per hour and p95 trigger latency are open. No live room recording was used for the unattended run. [Wake qualification harness](../scripts/qualify_wake.py)
+The December 3 live check opened two physical inputs, a wired microphone and the built-in array. Both missed the two positive speaker-playback clips and produced zero detections in a confirmed spoken-phrase window. No room audio was retained. The full two-microphone set of 200 positive and 400 negative or noise clips, false activations per hour and p95 trigger latency remain open. [Live microphone measurements](wake-validation.md#live-microphone-follow-up) · [Wake qualification harness](../scripts/qualify_wake.py)
 
 The simulator’s 30 authenticated state reads had a loopback p95 of 29.8 ms. The phone-browser, radio, microphone, camera shutter, speaker and display have separate physical acceptance checks. A real iPhone needs a certificate it trusts for the laptop’s address. Native app blocking and physical NFC were outside this release. The Gmail connector was exercised with fixtures only. Live OAuth and the contents of a personal inbox were outside the test.
 

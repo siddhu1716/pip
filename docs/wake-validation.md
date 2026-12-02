@@ -41,6 +41,20 @@ To run **physical acoustic qualification**, select the intended Windows input an
 
 Repeat using the second physical microphone and the same results file. The harness identifies the actual input endpoint independently of the descriptive label. Keep file-input and microphone results in separate files. Preserving the manifest and foreground speech/noise conditions makes the comparison reproducible.
 
-Only one physical input was available for this release. The original two speaker-to-built-in-mic probes missed both phrases. The new model still needs a two-microphone session with natural speech and representative background audio to qualify sensitivity, false activations per hour and end-to-end wake latency.
+## Live microphone follow-up
+
+On December 3, 2026 the wired Senary microphone and built-in Intel array opened as two distinct Windows audio inputs. The laptop speakers played the three labelled clips below once while both inputs fed the released keyword model. The listener used the same 16 kHz channel mix, 640-frame blocks and detection function as the desktop. The operator confirmed hearing the clips from the laptop speakers.
+
+| Clip | Direct WAV input | Wired microphone | Built-in array |
+| --- | --- | --- | --- |
+| `pip-008` · Hey Pip | Wake | Missed | Missed |
+| `pip-013` · Hello Pip | Wake | Missed | Missed |
+| `pip-003` · hello tip | No wake | No wake | No wake |
+
+During a separate 40-second check the operator confirmed speaking the wake phrases. Neither input produced a detection. The highest 40 ms level was −14.6 dBFS at the wired input and −54.2 dBFS at the array. Those measurements establish that sound reached the inputs. They do not identify which sound or word caused the peaks. The diagnostic retained event counts and signal levels only.
+
+A later two-clip replay on the array compared standard and Windows raw capture at the same time. Peak block level rose from −58.9 to −32.0 dBFS in raw mode. Both streams missed both phrases. The wired endpoint was unavailable for that comparison. Pip's shipping sensitivity and Windows audio settings were unchanged.
+
+The earlier synthetic results still describe file input. The live samples leave sensitivity, false activations per hour and p95 trigger latency unqualified. The 600-clip physical run is pending a repeatable acoustic path.
 
 [Upstream English model and keyword spotting documentation](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html) · [Per-clip results](validation/wake-windows.csv)
