@@ -105,7 +105,10 @@ class App:
         self.closed = False
         self.active_dot = self.j.get("dot_request")
         self.root.title("Pip • Desk Buddy")
-        self.root.iconbitmap(str(ASSETS/"pip.ico"))
+        from PIL import Image, ImageTk
+        with Image.open(ASSETS / "pip.ico") as icon:
+            sizes = sorted(icon.ico.sizes(), reverse=True)
+            self.root.iconphoto(False, *(ImageTk.PhotoImage(icon.ico.getimage(size), master=root) for size in sizes))
         self.root.geometry("850x660")
         self.root.minsize(740,610)
         self.root.configure(bg=PAPER)
@@ -153,7 +156,7 @@ class App:
                              (self.quick,"Quick note"), (self.question,"Ask Pip"),
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
-        self.poll_accessibility = install(self.root)
+        self.poll_accessibility, self.close_accessibility = install(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
@@ -1036,6 +1039,7 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        self.close_accessibility()
         if self.question_speech is not None:
             self.question_speech.cancel()
         if self.mic_check is not None:

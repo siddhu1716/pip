@@ -61,18 +61,23 @@ def provider_for(hwnd):
     return _providers[hwnd]
 
 
+def detach(hwnd):
+    state = _widgets.pop(hwnd, None)
+    if state is None:
+        return
+    state.closed = True
+    state.widget = state.actions = None
+    state.value = ""
+    provider = _providers.pop(hwnd, None)
+    remove_subclass(hwnd, accessible_message, SUBCLASS_ID)
+    if provider is not None:
+        provider.disconnect()
+
+
 @SubclassProc
 def accessible_message(hwnd, msg, wparam, lparam, subclass_id, data):
     if msg == WM_NCDESTROY:
-        state = _widgets.pop(hwnd, None)
-        if state is not None:
-            state.closed = True
-            state.widget = None
-            state.value = ""
-        provider = _providers.pop(hwnd, None)
-        if provider is not None:
-            provider.disconnect()
-        remove_subclass(hwnd, accessible_message, SUBCLASS_ID)
+        detach(hwnd)
     elif msg == WM_GETOBJECT and ctypes.c_int32(lparam).value == UIA_ROOT_OBJECT_ID and hwnd in _widgets:
         provider = provider_for(hwnd)
         if provider is not None:
@@ -93,6 +98,7 @@ def tab_moves_focus(widget):
 
 def install(root):
     actions = SimpleQueue()
+    closed = False
     native_providers = find_spec("comtypes") is not None
     caption = ctypes.windll.user32.SetWindowTextW
     caption.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
@@ -100,7 +106,7 @@ def install(root):
 
     def name_control(event):
         widget = event.widget
-        if not isinstance(widget, tk.Widget):
+        if closed or not isinstance(widget, tk.Widget):
             return
         name = getattr(widget, "accessibility_label", None)
         if not name and widget.winfo_class() in (
@@ -117,6 +123,7 @@ def install(root):
                 return
             if hwnd not in _widgets and install_subclass(hwnd, accessible_message, SUBCLASS_ID, 0):
                 _widgets[hwnd] = WidgetState(widget, hwnd, actions)
+                widget._pip_accessible_hwnd = hwnd
             if hwnd in _widgets and event.type in (tk.EventType.FocusIn, tk.EventType.FocusOut):
                 state = _widgets[hwnd]
                 state.focused = event.type == tk.EventType.FocusIn
@@ -130,6 +137,14 @@ def install(root):
 
     for event in ("<Map>", "<FocusIn>", "<FocusOut>"):
         root.bind_all(event, name_control, add="+")
+
+    def destroyed(event):
+        hwnd = getattr(event.widget, "_pip_accessible_hwnd", None)
+        state = _widgets.get(hwnd)
+        if state is not None and state.widget is event.widget:
+            detach(hwnd)
+
+    root.bind_all("<Destroy>", destroyed, add="+")
 
     def poll():
         while True:
@@ -151,4 +166,13 @@ def install(root):
             if provider is not None and provider.state.actions is actions and not provider.state.closed:
                 provider.state.refresh()
 
-    return poll
+    def close():
+        nonlocal closed
+        closed = True
+        for hwnd, state in tuple(_widgets.items()):
+            if state.actions is actions:
+                detach(hwnd)
+        while not actions.empty():
+            actions.get_nowait()
+
+    return poll, close

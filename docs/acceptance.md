@@ -71,6 +71,8 @@ On December 3, a separate Windows UI Automation client entered a project name an
 
 Portable NVDA 2026.3.2 inspected four controls on an isolated Windows desktop. Its speech pipeline produced the labels **Project name**, **Next action**, **Quick note**, and **Save checkpoint**. It identified three editable fields and one button. The check queried the controls directly and used NVDA’s silent synthesizer. Live keyboard announcements and navigation of the entire interface with a screen reader still need a walkthrough.
 
+Twelve consecutive open-and-close cycles visited both Desk and Saves in a single Windows process. After each close, Pip held zero accessibility controls and providers. Windows reported 57 GDI objects and 48 USER objects after every cycle.
+
 ## Voice cancellation and capture sources
 
 A recorded question reached the running Windows recognizer. Pausing capture terminated that process and released the desktop turn within the five-second test deadline. In a separate test the paired robot simulator sent a recorded question over HTTPS and received a playable WAV reply. The test intercepted playback at the speaker boundary. Starting another recording and pausing the laptop released the simulator’s capture process. Both sides handle the input WAV in memory.
