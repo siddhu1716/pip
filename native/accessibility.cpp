@@ -99,7 +99,8 @@ class Control final : public IRawElementProviderSimple, public IInvokeProvider, 
         }
         if (msg == WM_NCDESTROY) self->detach();
         if (msg == focus_message && self->has_focus()) {
-            if (self->is_button) NotifyWinEvent(EVENT_OBJECT_FOCUS, window, OBJID_CLIENT, CHILDID_SELF);
+            // Tk can move focus between child controls while Win32 focus stays on the same window.
+            NotifyWinEvent(EVENT_OBJECT_FOCUS, window, OBJID_CLIENT, CHILDID_SELF);
             if (UiaClientsAreListening()) UiaRaiseAutomationEvent(self, UIA_AutomationFocusChangedEventId);
             return 0;
         }
