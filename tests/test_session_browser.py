@@ -68,10 +68,13 @@ class SessionBrowserTest(unittest.TestCase):
             (self.project.with_name("project-one"), str(uuid.uuid4()), "Colliding folder"),
         ]:
             project.mkdir(exist_ok=True)
-            folder = config / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(project))
+            # Claude keys its session directory by the canonical project path.
+            # Windows can supply a short name or junction as the temp root.
+            canonical = str(project.resolve())
+            folder = config / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", canonical)
             folder.mkdir(parents=True, exist_ok=True)
             entries = [
-                {"type": "user", "cwd": str(project), "sessionId": ident,
+                {"type": "user", "cwd": canonical, "sessionId": ident,
                  "message": {"role": "user", "content": "Private fixture prompt"}},
                 {"type": "custom-title", "sessionId": ident, "customTitle": title},
             ]
@@ -80,8 +83,9 @@ class SessionBrowserTest(unittest.TestCase):
             "workspace_tools.filedialog.askdirectory", return_value=str(self.project)
         ):
             button(self.dialog, "Browse sessions…").invoke()
-            self.wait_for(lambda: bool(self.matches["values"]))
-            self.assertEqual(len(self.matches["values"]), 1)
+            self.wait_for(lambda: "Find Claude sessions" not in self.app.busy)
+            feedback = [item.cget("text") for item in widgets(self.dialog, ttk.Label)]
+            self.assertEqual(len(self.matches["values"]), 1, feedback)
             self.assertIn("Review the bracket", self.matches["values"][0])
             self.matches.current(0)
             self.matches.event_generate("<<ComboboxSelected>>")
