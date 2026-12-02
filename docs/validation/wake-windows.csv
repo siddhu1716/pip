@@ -1,0 +1,601 @@
+id,sha256,category,phrase,voice,rate,windows_baseline_woke,keyword_model_woke,phrase_end_ms,keyword_decision_audio_ms
+pip-001,447112f9c478072b816912e678929958d8b9cdfdf0b72df68ceb630dc39e978e,noise,,,,0,0,,
+pip-002,6a5f35c28543e9b345e8e908555450aaf85f2e91af900db3725a35717131d1be,other speech,Take a picture,Microsoft David Desktop,-2,0,0,,
+pip-003,a9a7e6cb22ab47b73eeb4e70bd8825a2d26d1f13f9abc1e72b87529c6ec23c8e,near miss,hello tip,Microsoft Zira Desktop,-1,0,0,,
+pip-004,bff59f561168591abf6df37e6a4bba3a606bab2317f81257e33b4d805a32404a,near miss,hello tip,Microsoft Zira Desktop,2,0,0,,
+pip-005,8086f15de531a1e20309971b145c011a23b98e22a6ee0707ac7665fbe22283a0,other speech,Turn off the light,Microsoft Zira Desktop,-1,0,0,,
+pip-006,7ed2ce33da446969d8cf733762a7bd33a3aa9b7e4e59b0971bd92494dc44d892,noise,,,,0,0,,
+pip-007,fff3800b20e9fe665c985f64d49bb232639d5ca2818a736fae3b800c3e625eaa,wake,hey Pip,Microsoft David Desktop,-1,0,1,934.31,1440.0
+pip-008,06c55beda396cc5eac0948680fbd3d17375b450c5a83ee71e9112e522b8acdb4,wake,hey Pip,Microsoft David Desktop,0,1,1,966.0,1440.0
+pip-009,9e8b20ec5a41cd6dce848ef510865db34aff27f268508812b9aa7453692fc1a0,other speech,Tell me about it,Microsoft Zira Desktop,1,0,0,,
+pip-010,1083dcdd75ea86a35263971e50a3ab2a5ffc5057e5207671a43378976dc1944c,other speech,What time is it,Microsoft David Desktop,-2,0,0,,
+pip-011,e0be9f5b96a2adb93de3def180d8fa108382af11de1465d82d0fe19348cfddb6,noise,,,,0,0,,
+pip-012,d83154130cf3c1a7cda625ebd298c81bb5629ae99ead77488437ba0be19a5ae7,wake,hey Pip,Microsoft David Desktop,-1,1,1,934.81,1440.0
+pip-013,127169579b551a9f7686b2142e1d2180579c3dfb3b411ee18ea3e2434f7cc852,wake,hello Pip,Microsoft David Desktop,1,0,1,1390.5,2080.0
+pip-014,cf0e7ee2d258ec8548a079ce2f2855bc42effbcecd4b3d63186c012f2eab0c25,wake,hey Pip,Microsoft Zira Desktop,2,0,1,817.69,1440.0
+pip-015,c61cd4682a7abf57b7656118c0263ff86b5fc41b1e59444ecb0acd94dab4338f,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,879.81,1440.0
+pip-016,15da9e22489fa8fd0a1e288fb78b845683febb704e27cf551038052fb5d9c36d,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1452.38,2080.0
+pip-017,5e211fcb4f91b88820bcd7782fbbbbc7261c8fdb2080dcba7ef5daea25fc4718,noise,,,,0,0,,
+pip-018,6f5da970ae0d5f8d9a087011223d6cdc160a67bfcada124a0fdf30d4cee2b49b,wake,hello Pip,Microsoft Zira Desktop,1,0,1,839.12,1440.0
+pip-019,9ee160c534f7b8faa86f055b8de2220dead91e0f94c5c7c4a7d872412ac15523,other speech,Please save the project,Microsoft David Desktop,-2,0,0,,
+pip-020,8a9877fa101e25090aefd56356123a1ce337dd0c970de48c926e6bd3faa58906,noise,,,,0,0,,
+pip-021,1d4754b1493e2cc75b5189c049ca191f0a41839c34b029507891d665d7b1338e,noise,,,,0,0,,
+pip-022,bd45437967b24e649ca3be7181aa254338d95f126301766740bcabb0ecac5996,near miss,a pip,Microsoft David Desktop,-2,0,0,,
+pip-023,a348a4535e160eeeb2235cdf18f8f229935a80f92635884570b42c12fa0c8b09,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1599.5,2080.0
+pip-024,9887c994a741d9c2dba0b143da09beb0ed304172251514133017dec978f993f4,noise,,,,0,0,,
+pip-025,62c641faa17ac719af0cf44d02e27534f93ed159e6f5d4ff21100981890b4a18,wake,hello Pip,Microsoft David Desktop,-1,1,1,905.0,1440.0
+pip-026,9bf071b2375d1185f0106a6c7d5673dd30cff31103e5c60897b353cf5f8215c6,other speech,Turn off the light,Microsoft Zira Desktop,-2,0,0,,
+pip-027,c0309e1fbe9e5ed73b8cb8fd6969dbad5a9a8b8fbff0480c1907905fdc02e2bb,near miss,hey pick,Microsoft David Desktop,-2,0,0,,
+pip-028,1d1eb95a35d11f8db275e7cc0174e1e07bafb9d80766f6916363a78ab726260b,noise,,,,0,0,,
+pip-029,5757aba1f1ad3817a3528342dd060676986e7cb689a97b290be3346ad691acb7,other speech,Read the next page,Microsoft David Desktop,-1,0,0,,
+pip-030,ac888fc4242d904e1329e223f3cc75c85f56580e7db5d6dfb208525d820a330d,noise,,,,0,0,,
+pip-031,688f335350c0ab7004507c3b11305497af467081319efe887d88e53378223231,other speech,The train is late,Microsoft David Desktop,1,0,0,,
+pip-032,020584e75110f343814ceaed8a2c82271103a4504d1853309b31b48aee676836,near miss,hey Phil,Microsoft Zira Desktop,2,0,0,,
+pip-033,5f0d629326d96323774ec5a63172def9b48f759c31595dab861863f2a29d2364,noise,,,,0,0,,
+pip-034,0bd524a653d20182eb94d9636f21cfd467ed1c08038f778ad2c46ada4df6e7c5,near miss,hello tip,Microsoft David Desktop,1,0,0,,
+pip-035,6982947f304512e45ee929af5be8c568a4f8785f0e03bef117c85ec3f0cd61f1,other speech,Turn off the light,Microsoft Zira Desktop,1,0,0,,
+pip-036,ace5da91112855ee73cd168e4fb96e264ec3a5eb64697a29de5977682fe30ea0,noise,,,,0,0,,
+pip-037,10d63db5008922a79f1725be51910669872adf33997b3b23ec516a652da84e3c,other speech,The train is late,Microsoft David Desktop,0,0,0,,
+pip-038,5eb7c0e1ad6368973e974f12dc99038faf40c24cf45262b817dc90b969cdc7fc,wake,hello Pip,Microsoft David Desktop,-2,1,1,1076.19,1440.0
+pip-039,45038f2341d55b82344705db3598cb99b3c2779817e3baf3b3da617d45ce8d01,other speech,The train is late,Microsoft Zira Desktop,-2,0,0,,
+pip-040,81414f4217b902d82273bc7f4f0717e99a98ba0bb442204a4efcbe707611a7e1,wake,hey Pip,Microsoft David Desktop,0,1,1,1006.44,1440.0
+pip-041,7a09646630622968bdbcd43bec46b2afd66d7c2b4324a3b8ff368a15a5c40f5c,noise,,,,0,0,,
+pip-042,b9c172be10d97258d097389574d8539f3fbfcd6df6ae22f3a95a3ca298c2b0bb,wake,hey Pip,Microsoft David Desktop,-1,0,1,1340.06,1760.0
+pip-043,65784d67ee607b513c41d5fc5898a89b99b563a26c1d53892fc221580de8ec69,near miss,hello Pete,Microsoft David Desktop,-1,0,0,,
+pip-044,1d768e31dd31c10d9e8aebb1a7f82b8ffde089956708f5bb81111852b1749685,other speech,The train is late,Microsoft David Desktop,-1,0,0,,
+pip-045,67886797422b134baea55ff595b028fe4a207921f920af6c1267951a5d52f450,other speech,Please save the project,Microsoft David Desktop,-2,0,0,,
+pip-046,39ca07bd00f472920ff04906dac9531bb3862653f975a8894b99a2f62b883727,wake,hey Pip,Microsoft Zira Desktop,2,0,1,1142.19,1760.0
+pip-047,54a2f5b982e9a68126fa2717c30cd1314aa9a760d07247a0d09c523af8e0b71c,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1263.69,1760.0
+pip-048,77e689be53d5a41c2ebbc893cb47036eae37565190c83a0e7a0a9d0a758a0d88,noise,,,,0,0,,
+pip-049,2dda6fb6f485b8af302e0406f62b51829f552e5e1073b931b981e164885cb490,other speech,Turn off the light,Microsoft David Desktop,0,0,0,,
+pip-050,84cbf25f1d5ef83770a6b800aad6649a19b56b4f70f007fe1910f4020bb650ed,near miss,paper clip,Microsoft David Desktop,-2,0,0,,
+pip-051,5a8edd26b64a6ad71b41324cd6a8b1bb646f451d0b52f4520aed72642f69a34f,other speech,Good morning,Microsoft David Desktop,-1,0,0,,
+pip-052,afa7b82ec38e041065751c6759214d1760888458838367ca72f0ccc69b8b4262,noise,,,,0,0,,
+pip-053,55a2e3dc679e62e156e7024d51631ef2a9116b69d43b5458c2567ca7215fbaa7,noise,,,,0,0,,
+pip-054,822ccdd3055ae08635e8c44be86382ec929b61734b579f9cb918d16df8c2e964,near miss,hey Phil,Microsoft Zira Desktop,-2,0,0,,
+pip-055,45b451da3073aef722488f426432f8572a9772c617fb5034a6cc3fe7ec92dc73,noise,,,,0,0,,
+pip-056,326a3487db2c02aba5bbd360814680eec2949f3ca173a49efb00eb868713c10d,other speech,The train is late,Microsoft David Desktop,-1,0,0,,
+pip-057,c9b3648e59903594cbaf53f4c048ef26c2ae087547a660ef305f1c16985c46d1,other speech,Good morning,Microsoft Zira Desktop,1,0,0,,
+pip-058,1d7237ec1cdf91be9c5b554c9848ce71ebc0ba193e458d8332442a57dda65bd6,other speech,Put it on the desk,Microsoft David Desktop,-1,0,0,,
+pip-059,1a9dca6b122f2e23909c8c2781c7f890b2deed5cbd7b8083ccfe8bfb0eb7f50b,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1582.0,2080.0
+pip-060,ef6d68b9f607dd268070111766de0c0fab1a0831203de72c5a2de80c20005200,wake,hello Pip,Microsoft David Desktop,1,1,1,1317.12,1760.0
+pip-061,a0b1e93454c03e12e47fae2c9dbd0dd4ab1f20ccbdb1708b6f5427e9b91ff6db,noise,,,,0,0,,
+pip-062,8d09716fb851796d466dd18a1ab8b15d7e8a5fd4ed5a040084abdc6de551f0c4,noise,,,,0,0,,
+pip-063,a5d0f1252ff8954d5fb33846b93dc1b313d5757d14d2e5510600fe96806c6a29,noise,,,,0,0,,
+pip-064,7f344501b8ba2b81cb9bd4be2e40ece19dd8d835158d6fa7c070b95a14390fde,noise,,,,0,0,,
+pip-065,cad3ddf3109183e8fbc9f12c22b0adefc36211befe480295b896f9a7e7792fa7,other speech,The train is late,Microsoft David Desktop,-2,0,0,,
+pip-066,883555de69ad0c9ada51e787f86529b411a6141cc2232f76c2a58fa94f0d505d,noise,,,,0,0,,
+pip-067,e4d785c8ad2b0d64d7e9a8d1cf8156e106299f85b96b4b3d28eb8a8b96d2c3b8,near miss,hey pick,Microsoft David Desktop,0,0,0,,
+pip-068,9f7d451d32971b655efd0e5a0f4fea3cb82c319d4cf6cfd99365146b0aa5ede5,wake,hello Pip,Microsoft David Desktop,-2,1,1,1550.38,2080.0
+pip-069,01688bacef801748e31d667e73db2a4df47b40f418bc4f16f9028e1897cd3e68,near miss,hey ship,Microsoft Zira Desktop,-1,0,0,,
+pip-070,68cc1333a8229710c1435b1445116785fd602c448d977e6cbe94033d27bd5bae,wake,hey Pip,Microsoft Zira Desktop,1,0,1,1060.0,1440.0
+pip-071,a7fffc321eedf2a49a79a7228249b3d350a01e3248b63eb81d05f2b7bea5cb65,near miss,a pip,Microsoft David Desktop,0,0,0,,
+pip-072,fd24df75437e5329446546047a6009e6dd7db4f55706e79b6571ef208b950a70,other speech,Turn off the light,Microsoft David Desktop,-2,0,0,,
+pip-073,5c02f614817de9c85c6f77b02fba6f9586ace66f83bcf355e91d72381d05a813,noise,,,,0,0,,
+pip-074,352ea9be768ec0dd9c7e012da40dd324aed683a7be60a82d34251fa1aad57ce6,noise,,,,0,0,,
+pip-075,b19979cdfef3c2cead469cbb6f9976e2cc147ea6e83a8b3cbc2e797906258e72,noise,,,,0,0,,
+pip-076,fb9ba6f800c713103ca0fc65dcc2c7dc9ba6bd72d0e4f8318ca28f7197a15005,other speech,Please save the project,Microsoft David Desktop,0,0,0,,
+pip-077,79dda91cc3249ba912fc92ff13c179bd4b0c97b71d671f656381fb10824e63d8,wake,hey Pip,Microsoft David Desktop,2,0,1,1092.94,1760.0
+pip-078,f8134e0fd44366f0de562d9db25713d7f205ebb58c3c62297d4518c0eff9ae8b,near miss,hey ship,Microsoft Zira Desktop,-1,0,0,,
+pip-079,064d63f9779d994c693ce9a43da923e0b47e22d32ee2b1252d02b9203b8198b1,near miss,hello Phillip,Microsoft David Desktop,0,0,0,,
+pip-080,1074506bdd3cc838acd8d635ff8f141edbb49b8bd629027386531682646030fa,noise,,,,0,0,,
+pip-081,2a9a0138ca24d3a1d7ad0ae3009e8759a89a22bb80783994252cdaf546ec2cf3,other speech,What time is it,Microsoft Zira Desktop,-1,0,0,,
+pip-082,19ce882f3c1f962620e4b7d4c52f790d39fef02768bef3f8a026923df13506f5,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1142.06,1760.0
+pip-083,3226e4550c35d0931af59cbc7b1b07799084fa2dfa86cfbc7c4836a5ea4cc642,wake,hey Pip,Microsoft David Desktop,2,1,0,834.94,
+pip-084,172a9e9a0cfeb12b9bef7feda3bfb0fa887782ce96b8d98c61d096ad9601ffcd,other speech,Tell me about it,Microsoft David Desktop,-1,0,0,,
+pip-085,39ff6f2580cd26da05db48973e8333c4ca952d7f28264587337c27d1b058f200,other speech,What time is it,Microsoft Zira Desktop,1,0,0,,
+pip-086,fd08b718f98c7290338ec1b106588150d99e6eed70e715595ea9ecaeec3c5a9e,near miss,hey Phil,Microsoft David Desktop,0,0,0,,
+pip-087,bf5b4e753b4aa967c53e4767c5f97e2562a12f177e9634bf4835f68a927c6288,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1044.0,1440.0
+pip-088,b972485e548bd7458fc7d25934c16e781745a81d84ee81da6a35d5012c3c2d88,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1173.69,1760.0
+pip-089,44bc0fc3dcc3b798282523ecdfe23aa3ba618e73ca18d2be61370d869ba3cc20,wake,hey Pip,Microsoft Zira Desktop,0,0,1,991.62,1440.0
+pip-090,49696e221dc3577c3f0e27a3aa57d57a7b7eacfa242fd41520929c978c3de532,noise,,,,0,0,,
+pip-091,6c908ad5eef0dded2aec7b4fadcede9aa5701fce07bd9a2ac485d377c0d78733,other speech,Take a picture,Microsoft Zira Desktop,1,0,0,,
+pip-092,0bdecea6639ef1d9c01334c9c2a56adb25a2a73bc934f726faa9a4eac19bbdc1,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,975.38,1440.0
+pip-093,d64bb33ea7da9fd30f9766093f03a043aeca94c68aae368f52a737abb4448ff4,noise,,,,0,0,,
+pip-094,07250196820f16932348d0d29f72513ee42aac7f9c394ff1391c96806516dd39,near miss,hello chip,Microsoft David Desktop,-1,0,0,,
+pip-095,fb40a45163d4bee7df6453995dae2348c9124f9fd627d91930b8df85edc30a82,other speech,Put it on the desk,Microsoft Zira Desktop,-2,0,0,,
+pip-096,7efebd4653de5ff05ffddcd7ec00a68d7d58b19cfb8a5fedff703d011e0126c4,other speech,Tell me about it,Microsoft David Desktop,-1,0,0,,
+pip-097,87407de2f33f80c84b5552b41194a5d76a9a683c38ae8c2eee8617ae10e391c0,other speech,Turn off the light,Microsoft David Desktop,0,0,0,,
+pip-098,065eddb0f5f0c5307a8320dc79964e7719b23af80d738564bd781595ca349444,other speech,What time is it,Microsoft David Desktop,0,0,0,,
+pip-099,3c06c36524ddbbea7c0415bb333bf062d890d01f65a4ab231aeb44610975b185,wake,hey Pip,Microsoft Zira Desktop,2,0,1,1063.44,1440.0
+pip-100,5c564f24d89eba27cb5de87737ddce9ac4d58c8fab6ac1c88069e31f437a300d,near miss,hello chip,Microsoft Zira Desktop,0,0,0,,
+pip-101,9c142ca1265b2428863c75a17ef6cf388e6e12e31a1ac9003907dccecb5b364f,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1292.69,1760.0
+pip-102,777b832c7a5b3afdecfe67c879d203692f0c2459cbe3f8d9f1402f3c4cba0400,wake,hey Pip,Microsoft David Desktop,1,0,1,1083.38,1760.0
+pip-103,e14e7577b07a30c14a5c1a580d13e5116f83f588b65cc472a4c78d2979628877,wake,hey Pip,Microsoft David Desktop,1,0,1,1148.56,1760.0
+pip-104,c0ed8c69412fdc6d96c72e4e98de835c8af9c06cc56cdfa2f2388ebdd71978c3,other speech,Put it on the desk,Microsoft David Desktop,-1,0,0,,
+pip-105,7f5d9bd4f91adb7b51ce57e41a10fc56d666e5ca545dbf3bff655c84f388b65f,noise,,,,0,0,,
+pip-106,fe92889085408942f505203b589b1c35b9c15cf347b90727ad5c22f271aa2877,noise,,,,0,0,,
+pip-107,3d49b8c8666b28d8dfadc64757b8e421109bdbe38096f98e24fa95185c87c3d5,wake,hey Pip,Microsoft David Desktop,2,1,0,1085.69,
+pip-108,8dc466bd37505370b0b6e81c619f7bd25174cfb2850b9917d47d8e2cbe48692a,other speech,What time is it,Microsoft David Desktop,-2,0,0,,
+pip-109,0d7e81a280aeb4cad57a7a61c8242f67efa756f5a383cf1eab5cbd27d9f53579,noise,,,,0,0,,
+pip-110,2052bb85be224d9991d52a10fe6a4d142537b994c798140543dea9df49d8d63c,near miss,hey pick,Microsoft David Desktop,-1,0,0,,
+pip-111,176032c21b3308747d4f81c66d2ee4985e773b644492e39237469882e146fa70,other speech,Open the notes,Microsoft David Desktop,1,0,0,,
+pip-112,9fc9fc41e32e7fa34c63fbbd318d8ec70faaf28a69228ddbf10267e34a564d2f,near miss,hey pick,Microsoft Zira Desktop,2,0,0,,
+pip-113,6365744f6eb4a9d3dae2f168ace1438db2be95bf05b48f2a4fea8b4356cd29d9,other speech,Please save the project,Microsoft Zira Desktop,-1,0,0,,
+pip-114,5c2c7fabf608ab15ed55ed974db255d1a2dbfd4cf33f14e96adc90f15b79fcc6,other speech,Read the next page,Microsoft Zira Desktop,-2,0,0,,
+pip-115,c98fe76ece0dd4f6311f5fb543494ca672a94288ed9fc87c5af7bbc638c82686,noise,,,,0,0,,
+pip-116,20752a476df3bc35259c7e55b91142eb5b5bee2c7d33c22f5937a78e26a6b006,wake,hey Pip,Microsoft David Desktop,-2,1,0,1066.38,
+pip-117,df41bb59636e1c4ce831d1d9b39b21990ff06d4c933944b9b3c0a144ce46846a,other speech,Please save the project,Microsoft Zira Desktop,1,0,0,,
+pip-118,b520c71ffef97bbe0e6b8c3a83629893fabce3c7c301595dba1b83002fa50986,wake,hey Pip,Microsoft Zira Desktop,2,0,0,668.69,
+pip-119,87678022eab088bb731aca2a38e95969ca5d85f525831b0e8ca4d4f555252832,near miss,hello Phillip,Microsoft David Desktop,-1,0,0,,
+pip-120,42a9683bb543d9f7a5154f24d937f886e1783e663587faffb6b329944a6fc8fa,other speech,Take a picture,Microsoft David Desktop,0,0,0,,
+pip-121,eafc33c95360bf77f876d8b0f538d859e0cf7022676beb800fa4fe989e903fa0,noise,,,,0,0,,
+pip-122,0e3b41d723d95e46d3d6dbc661e1484cb02bcd23eb4394d2cde5472241da1536,other speech,Take a picture,Microsoft David Desktop,-1,0,0,,
+pip-123,6778deec0b3a4208ac96a6c2eeb7e7a9a013829add5d1d50458c222a7f6008bd,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1164.81,1440.0
+pip-124,95be6dddbdb16d6a958a002edb4416ea91a1ce9967e3a36ff8e99ecfa6e4c5dc,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1260.06,1760.0
+pip-125,45963ce7d0a65c027dc42975fd916b1ef29dd5ebfbabf0aad1a08b48673cab81,wake,hey Pip,Microsoft David Desktop,2,1,0,816.38,
+pip-126,dfa0f7e3ecbc8ac9dc7ab1d5705a1011a272288e61e555e14ae05405b7f433af,near miss,hey Phil,Microsoft David Desktop,2,0,0,,
+pip-127,79bdb624b3bf6d77e5cbf9b7bc177eb6a9a63a207421f4a689f3896d0c235098,other speech,Good morning,Microsoft David Desktop,2,0,0,,
+pip-128,9f4096c8c2fa00e8fa6523dd49c5b624fac73d18ba281ec6a4b872a0642e92a9,other speech,Put it on the desk,Microsoft David Desktop,0,0,0,,
+pip-129,79e74fe7a8e08dafe8efac21ad524c10617b144ea320be8c4b200d3c3036b397,other speech,Good morning,Microsoft Zira Desktop,-2,0,0,,
+pip-130,32444f2d5d9940fca0688ca5b2646efea66f732ed41df41cea4afdf26ee01b85,other speech,Read the next page,Microsoft Zira Desktop,-2,0,0,,
+pip-131,4f0c3c83e6155ad4281e1b0ec8b7e618074d01a6e26a6ca84e1f1e4c3dcd5d42,near miss,hello Phillip,Microsoft Zira Desktop,-1,0,0,,
+pip-132,c8bdd3d0dacce6b737b97af99d88e53e3c3f394bc67bced8e7e0f928c25208c5,near miss,a pip,Microsoft Zira Desktop,-2,0,0,,
+pip-133,45317650450949ef9fc05ee254a94df026440dd59c53ee12c7de5d48bb7954e5,noise,,,,0,0,,
+pip-134,a02265309937d4a2ad6beee5c782a374cb578eb5ac33a32c2bab26ce5099b56f,other speech,Good morning,Microsoft Zira Desktop,2,0,0,,
+pip-135,5e03800a7128df6094db7379a7c2ee1028bbce97a6052b4a15f2e7e3e667efd3,near miss,hey Pete,Microsoft David Desktop,0,0,0,,
+pip-136,8407eb6a6cc9a64229d1dbd2c9016385678d7fd339f1ad34d0ec1e49698f1edc,near miss,a pip,Microsoft Zira Desktop,-1,0,0,,
+pip-137,c9f6bfcf51d32f5c344753ad9ab901470df7374feb0733018092f45f4436247a,other speech,Turn off the light,Microsoft David Desktop,-2,0,0,,
+pip-138,f2492875cdb69b0ba4bfc6eb9af3df910f31eaaebb500c9973b441cd5cc0d293,noise,,,,0,0,,
+pip-139,974e09fd466eca0aba88991300725ede41d753ebec047d18346bf3e84353e059,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1379.5,1760.0
+pip-140,cb794f2a01e8eb79fa711d0948a7306af0dbfd9a244d960eaf6f8ecda6a00030,near miss,hello Pete,Microsoft David Desktop,-2,0,0,,
+pip-141,ebae3e793a94cac51b2ee6ad27d38ec957d8ee1b7193d2b024a674d00ceabb6b,noise,,,,0,0,,
+pip-142,1bebcf009887725a1332a6bf9ba3f2624cf4e45671c7c2208461835bf3ced061,wake,hello Pip,Microsoft David Desktop,-1,1,1,1296.81,1760.0
+pip-143,c6341cc747c6e9b789e808da2df8fdc47da4f0f08d16470d3539c89637c9fd41,wake,hello Pip,Microsoft David Desktop,-1,1,1,1472.12,2080.0
+pip-144,de07de716a607aa32021eba9a62dc347a703318c68253cb6c08d6cc5980356e4,near miss,hey Phil,Microsoft Zira Desktop,-1,0,0,,
+pip-145,7620b7b0baf586c4ca3c87557a3155a5f98ed1410dbecb70c11cb7836e236bd6,other speech,Take a picture,Microsoft Zira Desktop,-2,0,0,,
+pip-146,8c3adb6ba0afd7d7c987947d8c767f41f5dbba93900c2afbab581c4a00da6f8b,wake,hello Pip,Microsoft Zira Desktop,0,0,1,943.06,1440.0
+pip-147,98980bcf86e188fca8b1eb86b575db8542b6e3ab7794cd5b4f1db75b27439d72,other speech,Take a picture,Microsoft David Desktop,0,0,0,,
+pip-148,c967ba3092479867e413139212120a93a067c4da0a7d9069e9ba13ac8ced9e0f,other speech,The train is late,Microsoft Zira Desktop,2,0,0,,
+pip-149,79d88c26ff4fba3192120b3c505a6929389b3a25f5a738761e84d2b81f25eea3,noise,,,,0,0,,
+pip-150,ebe9c995036ca1562b657a341aca49a200288ab44fa4f28abde0264b41fbaec2,near miss,hey Pete,Microsoft Zira Desktop,-2,0,0,,
+pip-151,84ee54133701cf5599869da32d87287fbdc1a6c1567f3fe8b02904f9ed83b78d,wake,hello Pip,Microsoft David Desktop,1,0,1,1163.12,1760.0
+pip-152,8ef083bca55eeb33c5dabfb40beedeedf816e1c7843e51128354344739ac2524,near miss,hello Phillip,Microsoft Zira Desktop,-2,0,0,,
+pip-153,d420d16cbceffab2188c41cfbe2d442e9089043b3279613dddb841bc49a8de49,other speech,The train is late,Microsoft Zira Desktop,-1,0,0,,
+pip-154,2139a7c73db6aae4c8c7002350217b940bdda8d4c4e209483472a935d66e07eb,other speech,Take a picture,Microsoft David Desktop,-1,0,0,,
+pip-155,c2df4207025b3d32185f1b590ec3caca37b29fd2c5f0dddf36fe67d608cdc6a4,wake,hey Pip,Microsoft Zira Desktop,2,0,0,1053.62,
+pip-156,4a71eb125b1a23954fdf5340cdc2a929ad9ed92d193d285a0c97860c41ceaeb7,near miss,hello Pete,Microsoft David Desktop,0,0,0,,
+pip-157,a0bb3bffd96660a21ee4c588e65ae0949e4d6c7603e6fbde78200389c0be9fc9,near miss,hey Pete,Microsoft Zira Desktop,-2,0,0,,
+pip-158,9e125711afde35bcf85f416490c93971ab5d705f12cbf2f459983b594f6f8f1f,near miss,hello Pete,Microsoft Zira Desktop,0,0,0,,
+pip-159,d9e2cc788911be5d8e5d8242444d29be7a69ec0659dc186245e4a89609aebc3b,other speech,Good morning,Microsoft David Desktop,0,0,0,,
+pip-160,fc6b00ae6f1ab881cbf427d610047615256450b476cf002f5c3ce53c1f4e8d7b,wake,hello Pip,Microsoft David Desktop,1,0,1,972.19,1440.0
+pip-161,ea25d7295bac69d5e5c88ae1867d4fe6c85d548d9b8b935138631484d298d36b,noise,,,,0,0,,
+pip-162,5693332cd5da4dcadfb4366477457b9a93660c877ccc23350df3bb3e78eb7009,near miss,hey ship,Microsoft David Desktop,0,0,0,,
+pip-163,83b26df322239e9c61f1bf127e6c4b6da51af33fd8f8b20c4446add7042f4a30,near miss,paper clip,Microsoft Zira Desktop,-1,0,0,,
+pip-164,a57ec5773c926d4974a89652361a987373d351b4c7a6fbfe3ad6762db2da1fb3,wake,hello Pip,Microsoft David Desktop,1,1,1,898.06,1440.0
+pip-165,650c8a9b67a0ee12cd7cc147ab01fd059da912ab53c7a5eb78120807c8575450,other speech,What time is it,Microsoft David Desktop,2,0,0,,
+pip-166,e4dd9211467de05ba02f499a9895913217f0070fea1b8f5f9c974861d5fdd740,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1046.88,1440.0
+pip-167,9ca8d4ce7f3d18a68d7c9a277147173f75041939c48076093e0fa48e4742334a,near miss,hey pick,Microsoft Zira Desktop,-2,0,0,,
+pip-168,263c147c256d53fbc5f95999aaa38e6f1590c09c7fd6baf52000337bf89be26e,near miss,hello Phillip,Microsoft Zira Desktop,-1,0,0,,
+pip-169,719ee0d6d4c878bda0a628d4639a21d15d41ffbeec2f15cfbd610604437db5dc,wake,hey Pip,Microsoft Zira Desktop,1,0,1,683.38,1120.0
+pip-170,3f6754c98cce24bfbd4dcbe76ef0378ed22390201f0973ed29542a6deed3924e,wake,hey Pip,Microsoft David Desktop,-1,1,1,879.12,1440.0
+pip-171,f32d76a8fc99e2c3ad0e5eaf00340a5ec5d886dc180ae348264427fca60e8f67,noise,,,,0,0,,
+pip-172,02493938f9dbfd2209a60e58cddb608b05a72377af90052cac1a5284c9f494f3,noise,,,,0,0,,
+pip-173,8445d27c5fe10798cf0fc9736b81cbae542b906d2a59f0c62659385d40e77a8b,wake,hello Pip,Microsoft Zira Desktop,2,0,1,1231.88,1760.0
+pip-174,1403202636e501df9fcbe3c364d5cc05614ef776b4ba03e1e84eb270ed248fb9,other speech,Good morning,Microsoft David Desktop,0,0,0,,
+pip-175,8340571ea8bcff0235a094cd1dda771a14be1ca1f0b7d5631610f50f05e35dcc,wake,hello Pip,Microsoft David Desktop,-1,0,1,1400.5,1760.0
+pip-176,3181e1228fc3c3a092af9555afca0b473b05c2352d2ab7b8f80bb23ecbc938d3,wake,hello Pip,Microsoft David Desktop,-2,1,1,1548.38,2080.0
+pip-177,f4427d2ef91f78a85776dd6769dded5fb651290e0b8b045aab385bc3378af944,wake,hey Pip,Microsoft David Desktop,0,0,1,823.0,1440.0
+pip-178,982715a99c68793db8dacd09d4a016135cfacc5734780713d3ec9130990d2884,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1280.88,1760.0
+pip-179,484223667386a499fb67177d40d468f96ac29efabb2aa4763736d7d8e638d994,near miss,hey Pete,Microsoft Zira Desktop,2,0,0,,
+pip-180,4d0b6dda4ebb125436fef3181b7de0ff61073d5102d8a4334f79dff0be8257cf,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1292.75,1760.0
+pip-181,aafaeee027c68f5d391586e00eee2eb84f54fac4621b4a98b5ae7ffdf31c6f15,other speech,Read the next page,Microsoft David Desktop,-1,0,0,,
+pip-182,0b192f931d00dbe8469ac9ccf40bbbcf57eda27ceabb53b1091abb8c27201bcc,wake,hey Pip,Microsoft David Desktop,0,1,0,1197.31,
+pip-183,cf850023b85ca169016a2c9e8fe30aa1624e9369c67e1e810844c7d517a476b5,noise,,,,0,0,,
+pip-184,1138cb7c8464ad8b27bd541448cb1f475017e553afc1c1699ca633ce0b6fe920,near miss,paper clip,Microsoft Zira Desktop,-2,0,0,,
+pip-185,98fa30da152d15dad325f9a5dc49f7b8b7706558d520f8a1c5d39589a0c7ab14,noise,,,,0,0,,
+pip-186,a626691d97c2c463c402046cb8e5c7eb90f1d2140417bf20c5ac6de13536298c,near miss,a pip,Microsoft David Desktop,-1,0,0,,
+pip-187,a5d67056179c975c3f7f5603271c854e0a19f55236ec058fafe2baa4f72e0e94,near miss,hello tip,Microsoft David Desktop,-1,0,0,,
+pip-188,1150dd4cd9c9d7491e35724ffb2042bc271f8db26d546115b46eaccb2ab82838,wake,hey Pip,Microsoft Zira Desktop,1,0,1,1109.5,1760.0
+pip-189,70f18f8810ea801065dff4bbfc4cb0b7d7598a296e6ceb7d24ae2b15f591045b,other speech,Please save the project,Microsoft David Desktop,0,0,0,,
+pip-190,97926c0a9138b412cf96e98a69d8b7aed4dfb81f3f5d69e06c833cf975299e48,near miss,hello Phillip,Microsoft Zira Desktop,1,0,0,,
+pip-191,3df35f8e4218054d642f01d7835d30b17b20cfe273d8cbb1b321a8c9d0ce069c,wake,hello Pip,Microsoft David Desktop,1,1,1,1066.12,1440.0
+pip-192,000d0fd381cffbb100af1ae4d788f47bd1ecc4bacd8dcf2445de05e5662fee4f,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1000.38,1440.0
+pip-193,12cec92f8891fde95fe30080318ce90ec84fb08b7ed155071df154ee3a86d814,near miss,hey Phil,Microsoft David Desktop,1,0,0,,
+pip-194,0e9bc6d635b601fd92346953abaed906bf0760631b99ed6363cd8ca86246db50,noise,,,,0,0,,
+pip-195,4eeeaccfd2ff23d7a042206adff92c8111e3d775ffb0622b0b6dcd53f7e2a6f1,near miss,hey Phil,Microsoft Zira Desktop,0,0,0,,
+pip-196,7a1a00beebc99e659b67e911bac3f557032d30dbf035c04cc4333af2e4e2df28,noise,,,,0,0,,
+pip-197,0e7c2949ee5dacd1288c7820379b9face7aab1fa97a3d8f513cb484ab643b1c0,near miss,a pip,Microsoft Zira Desktop,1,0,0,,
+pip-198,6984bfd4441d1bc40d14507ce8e76e10e1739bf1f9fc26b4566030889ae83e14,wake,hey Pip,Microsoft Zira Desktop,2,0,1,1202.88,1760.0
+pip-199,25738a69ca1a11b3ac0f627f0df450573ff2f65d09749658a1ab72e1d6000e96,wake,hello Pip,Microsoft David Desktop,2,1,1,820.06,1440.0
+pip-200,92f076b87ba25a12383a3a5d37b9949305a643073f4ade0adfdf94bf11a67d48,near miss,paper clip,Microsoft David Desktop,-2,0,0,,
+pip-201,2b1e503de603878a5ab1d792b009ae4c35995e3477d2c557e656b1eb00acb864,noise,,,,0,0,,
+pip-202,1cc8684b7613ef2f3748a978c24d36b2133a1e4ee4af1dfa54d896a2e517fb3c,wake,hello Pip,Microsoft David Desktop,1,0,1,798.06,1440.0
+pip-203,c6fe9134b6b2cccb0522b190f47fc53ccc2e40cd31eb56b3a193cf8fe07d45c9,near miss,hey Pete,Microsoft David Desktop,-2,0,0,,
+pip-204,a432f0c18630e3b2acdf64577f6733e8a7c3c2c51e1e832cd6568e6077f8932a,near miss,hey Pete,Microsoft David Desktop,-1,0,0,,
+pip-205,e83290fe6ebb18722750feda75a04ca37a420e071a4f5897971dac54122e0bc5,other speech,Put it on the desk,Microsoft Zira Desktop,2,0,0,,
+pip-206,97b5e2ef17ead35a327e7674202eeca52f0ab04c962061da901decc569d994f2,other speech,Good morning,Microsoft David Desktop,1,0,0,,
+pip-207,7d2a9526eb5f4b8e9f7017ec55692aac75118380fc2e870cb05eb9dd9e6b9380,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1321.0,1760.0
+pip-208,3ed9673458f093f63f1cb326cc1a608e960ed6bdd5a1d78d57da66707e28795a,near miss,hey Pete,Microsoft David Desktop,-2,0,0,,
+pip-209,6f6655fdd27ca30f41848313b47291c7431fd9c0947e38212c747e19aff7d2f1,other speech,Please save the project,Microsoft David Desktop,-1,0,0,,
+pip-210,191a7aa084021e7354031f12d18a02f2c7b16c97e509dce328fa127bb96b116d,other speech,Please save the project,Microsoft Zira Desktop,-2,0,0,,
+pip-211,1ac62cd6e1b68b6cc4344c06e6d3941325cc915753bc7088441facd16d9af21d,near miss,hey Phil,Microsoft David Desktop,0,0,0,,
+pip-212,9b3d5d270661ddf279534f2d7ae9e9da80a0b6f8d3920f850bd4e3d2df28edd7,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1467.62,1760.0
+pip-213,e15fbeda4b84000f7e1f50c4a11de00aeecc9cb9e835a0971d81006969e880ef,wake,hello Pip,Microsoft David Desktop,0,0,0,995.25,
+pip-214,df31951927dde7114dbd12cf8917f95bc102cc5bac2df0fe730b643f4495594d,wake,hello Pip,Microsoft David Desktop,2,0,1,906.38,1440.0
+pip-215,d2756a8532eb0dbd5ed1475463d12933dffcb9b533ea5c3e27f90b3742c50fa8,other speech,Please save the project,Microsoft Zira Desktop,0,0,0,,
+pip-216,877f70bf15c53491967f5286e552075af7d91bcda9d87018d48a98f68b47f3d3,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1456.81,1760.0
+pip-217,cd56a54e20aa28ce8a29f8aacb69871e28ee6b291f99fb43f9e48121b0ee6282,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1200.31,1760.0
+pip-218,59b6400b191de8ab77005ac5226c8b9be66905b4ffac1d30b459f6e31cba985a,near miss,hello Pete,Microsoft Zira Desktop,1,0,0,,
+pip-219,a04c09f39c66114424a7aa01350485a9becc7e7134b5af2339b3960ee6bd2634,wake,hey Pip,Microsoft David Desktop,1,0,1,1259.25,1760.0
+pip-220,1029331ae25c8e5bf50f3590310525096740a6513e1492398cee3d3847007be1,other speech,Tell me about it,Microsoft David Desktop,1,0,0,,
+pip-221,f687d32c433ea56a1bacf39bc471510f47ec2e63997140787afd212bf196e705,other speech,Please save the project,Microsoft David Desktop,-1,0,0,,
+pip-222,e0a8ca7adc7d49f5770d979ea487abd0f5b82db528245e86740991f71435e5b6,noise,,,,0,0,,
+pip-223,a83220a2bc07dd51d2b4d0be2ace3950b6754d44db4eff7df153413fd08649e4,near miss,hello chip,Microsoft David Desktop,2,0,0,,
+pip-224,86e4070825f061ecd3b96491493d9772cbd1f9bdeed59fc9d2fb112a734beecd,other speech,What time is it,Microsoft David Desktop,0,0,0,,
+pip-225,62575a77cdde8845402fd804bea4efae4e261a2c79915bb8752e42ebac008b23,wake,hello Pip,Microsoft Zira Desktop,2,0,1,1189.44,1760.0
+pip-226,df8896a7f5c791e2b94058e3eda716fce0d1bc05cb7e772fee4c69eb9068c3dc,noise,,,,0,0,,
+pip-227,09ccd3788a16dfe14f7d2af04b4adf1bb151b84cba01fe6fbedda7965682e2df,near miss,hello chip,Microsoft David Desktop,1,0,0,,
+pip-228,f1c5a57ef589a4b5edee06ef3b98b49f04baf0b26d6f4114f3067af0cb5d2af5,wake,hey Pip,Microsoft David Desktop,1,0,1,652.25,1120.0
+pip-229,2e519a2066d92772f8097456e45a3f249330061c501af6bb1fab8d2ccc6a88a6,wake,hey Pip,Microsoft Zira Desktop,2,0,1,901.69,1440.0
+pip-230,cee10984d99613c4176245a048a7f0cc9be036ba818185f58e32a8893ed690ef,near miss,hey Pete,Microsoft David Desktop,2,0,0,,
+pip-231,4161548c384616cc60f3b2c5851facbf3c728b6fe0723112363cba1f6a1c72e4,other speech,Turn off the light,Microsoft David Desktop,1,0,0,,
+pip-232,acd7b541facf945af7cdc2ae3662c0d0ec0521762323789ee84ce25cbf743de0,near miss,paper clip,Microsoft David Desktop,-1,0,0,,
+pip-233,5add2ed914c043d2a043b8ec0e852e604fd16ba04a6b260e08469acda4859211,wake,hey Pip,Microsoft David Desktop,-1,1,0,779.88,
+pip-234,2ea375a85350a2474ba63b4a0624adf195ac6481d541c7ac95de5c6bf384e14c,noise,,,,0,0,,
+pip-235,e5dce99eeb93ecd48393c5fd05d813e0904b905389810311ec6ae704ad523ce5,near miss,a pip,Microsoft David Desktop,0,0,0,,
+pip-236,9994aa486b9ae343c02892552aa212790a5ef24afc0d3c0fef7bbf703e829440,near miss,paper clip,Microsoft David Desktop,1,0,0,,
+pip-237,034f7da7c8d1bef32558dacb490c959bc3e24c1eb7af4915e6e3a2e054bc0758,near miss,paper clip,Microsoft Zira Desktop,-1,0,0,,
+pip-238,dc56cdc3c638e0f892ab668d61db4b2bbf02f017d27f3286f54fcf56672cbbba,near miss,hello Phillip,Microsoft David Desktop,-1,0,0,,
+pip-239,daf3477a99acd1c066d5400d71e315ade4c7b22638d25154cf90646c4b602b7d,near miss,hey Pete,Microsoft Zira Desktop,-1,0,0,,
+pip-240,15495e106529d1e37f2bcd63e13eb95e9a734b88c390a5c8ba22e8271d537f19,noise,,,,0,0,,
+pip-241,cefa347e755b640cc714683db1e0c30fdf1044f15a101d9573ee66872ce754f3,wake,hello Pip,Microsoft David Desktop,0,0,1,1046.75,1440.0
+pip-242,27fa1f3899cdaea9a21ace4a89ac0cec8c502c3c14da6929ffa48d42eedc5745,other speech,Take a picture,Microsoft David Desktop,2,0,0,,
+pip-243,21f6f08d29c7b35741c5334fecddaca319327092e8e3f540ad7fc538dc805cbd,noise,,,,0,0,,
+pip-244,80120b412b64fc482e61691676cec257aa3de90e008240be921ddddee9725ce0,other speech,Good morning,Microsoft Zira Desktop,0,0,0,,
+pip-245,c07d38134811e34188deff6dd70a6694dd619129af2cb2c6fd5529cf00e77203,near miss,hello tip,Microsoft David Desktop,-2,0,0,,
+pip-246,b24677dc292464b8eff237c7040979f118bad98e0291f99f8adca18cc5dca21b,near miss,hey Phil,Microsoft Zira Desktop,-1,0,0,,
+pip-247,e152ec6212b053ed66b10079dcd7faffba03a2c19a401aa5ea2f76eaaee23255,near miss,a pip,Microsoft David Desktop,-2,0,0,,
+pip-248,50b334845cfbd1f39a04ed8b264dc993d5127dbe24d61daa10ca38452b0d26df,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1300.06,1760.0
+pip-249,fedca2fb2e11625180399f10efea458ca17742bafa265f1fd5cc427cc0c3b79a,other speech,The train is late,Microsoft David Desktop,-2,0,0,,
+pip-250,d68ed80dab246a1291090fa3595260dfd58c30512f67c7dc89b28144084ffb41,other speech,Turn off the light,Microsoft Zira Desktop,0,0,0,,
+pip-251,9ebcf797e9453b8141517eee879d84ed14e5a9d3b99e3a1d8238dc2ab67f7385,noise,,,,0,0,,
+pip-252,14c0f439af722fe9d113a4e94ed9b19cf5358aec11c694a13e7e2f268d1424c3,wake,hey Pip,Microsoft David Desktop,-2,0,1,1255.5,1760.0
+pip-253,c7649b5b3dcc9e9b67bd086005ca6709d07a6f2f4db4c160d95f5e90b29ec9a8,near miss,hey ship,Microsoft David Desktop,0,0,0,,
+pip-254,96631650b587944252b44a75b9def5cd525c5a1918f2cec6af501124c093ed6a,near miss,paper clip,Microsoft David Desktop,2,0,0,,
+pip-255,1f623702f75eabb7da7a109a7263911863a7a9da68491f1af8e9805c623f2ad3,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1230.94,1760.0
+pip-256,f915e53ed57e03d31b36aa23ed545ece1d292d25fc8434d9218b099f2edd4910,wake,hey Pip,Microsoft Zira Desktop,1,0,1,799.19,1440.0
+pip-257,d71a7bd6a845c5b8919bfa1337a63c53f0abf99195e449155f5167bf5ff6b3f6,noise,,,,0,0,,
+pip-258,85fec996701b554ad250e3b6cf95f4417471b22eac20c327c68158bb7a1e3f56,other speech,Good morning,Microsoft David Desktop,-2,0,0,,
+pip-259,7e156d6a00a8fd3a8f94e77c3f90c4c8cd121508f637997532dc766b6a377dca,noise,,,,0,0,,
+pip-260,78e845f11b28aa92b75df92c206724a410f79562d6bfebd0e1ca8a2dc35f9577,wake,hey Pip,Microsoft David Desktop,1,1,1,946.06,1440.0
+pip-261,1765af0c5056b2926a8b0f38432542ebfea6cb023b590581acfd6d1b72ae23e5,near miss,a pip,Microsoft David Desktop,2,0,0,,
+pip-262,e8bf1fee2e4d75cff0adcce48712d33b85e7642611e3ac4a7aac720b603bb40b,noise,,,,0,0,,
+pip-263,a5a697cc6a432c25720fb80e02084c55ffd38c98e1c9983126c7c5fa92b860bd,noise,,,,0,0,,
+pip-264,628b9e625b381f4fd586fcda0d56358bfc5d630a0f527b04e5bcf5fd93c0ea1d,wake,hello Pip,Microsoft David Desktop,-2,1,1,1233.12,1760.0
+pip-265,dd99e6db2c80b92deb781657e4fc735301d33b0091185af2f279a5fa795b00d1,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1292.38,1760.0
+pip-266,025e138aba864042128780bcafce6a85df01f44c5188226a600341d2c089acc8,wake,hey Pip,Microsoft David Desktop,0,1,1,888.19,1440.0
+pip-267,6cdd5e5636d99912265cbbbb541768567d9275bb6f29b4835445369c68461b45,near miss,hello Pete,Microsoft David Desktop,-1,0,0,,
+pip-268,891fee38c788e304ccd210a9978375859c196aafc6512c2ccc68d9d55f7ce478,other speech,Open the notes,Microsoft Zira Desktop,2,0,0,,
+pip-269,b20c6b560060527599e676ea84b381f9b2a2ef4cf0fda3700f90e3bc4926fd98,other speech,Good morning,Microsoft Zira Desktop,-2,0,0,,
+pip-270,8da3b0eec705188a9ebe63fd16cff344c4a899cd3b475a729bd108bd47d41ef7,other speech,Read the next page,Microsoft Zira Desktop,1,0,0,,
+pip-271,6d134d6b0b0276b2ea770c6cb6e144e2853a9eed7e4daa6f2ee0c09ee33c37d0,wake,hello Pip,Microsoft David Desktop,1,1,1,1242.44,1760.0
+pip-272,2c30ec2dbd5115ad4ea90cc421dff18e38f481e3f03909bd43d76c88b6a3ac4f,wake,hello Pip,Microsoft David Desktop,0,1,1,1111.88,1760.0
+pip-273,570e75cc0283b62c1fdbccbe1b33b8f6a660b71ac00ac40a92c35edfec08e788,wake,hello Pip,Microsoft David Desktop,1,0,1,869.94,1440.0
+pip-274,0d813c7e134b2dbc881dab730909fdfe56e52d696994ba84649848f31515dc5a,near miss,hey Phil,Microsoft Zira Desktop,1,0,0,,
+pip-275,e8542ad3bd16857ca61bf45bbbbe9d0f00a177741885388637f7af9481c550b5,wake,hey Pip,Microsoft David Desktop,1,1,1,1053.06,1440.0
+pip-276,85c86501fd9db940802901b44ee9da5129a77177a88c13ac4a153dd9593a7601,other speech,The train is late,Microsoft David Desktop,0,0,0,,
+pip-277,ebd829ac045764d6ebe57cd717e2451d4f904206145e1f38f9265e6512a46e15,other speech,Take a picture,Microsoft Zira Desktop,-2,0,0,,
+pip-278,9166dfef0916aa464d1bc2dfd6cbb24cffc88439fefeb07cdea30ed6c9b1f3e1,noise,,,,0,0,,
+pip-279,0e100637c9c79536ea64112621df0dc8bf7513878df598b894d24d86e66b4a7c,noise,,,,0,0,,
+pip-280,fa5d7024053911beb50082670b17ea2b4b81dc7f031cc08636c3b1d2131832e7,noise,,,,0,0,,
+pip-281,f87986841e8e2295a3c48130520526411db0274fb6678fd506022949ea30e90e,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1149.75,1760.0
+pip-282,d653a22d665d0301d565b4110005bb1284558b5614bcd06d473cb65ec1d48c10,wake,hey Pip,Microsoft David Desktop,-2,1,1,1025.19,1440.0
+pip-283,b0d42255465ca4a3d759d363b1cb16062af60a09b140ec368f30ace8ccc0f60b,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1001.56,1440.0
+pip-284,e49565286bbd96b51c8e5953f2c18eb54b849b5ef74f76d7825146954c06348c,other speech,Read the next page,Microsoft David Desktop,-2,0,0,,
+pip-285,ab1d9b7c354afc3537414a1b0105ae4e478f271e01171ab9a4c3bbdf60c80c2a,other speech,Read the next page,Microsoft David Desktop,1,0,0,,
+pip-286,3fc67f1ab7a61071f678dfb0d3e5f9588b46c0ccd66ba4a2577a80fb901c1e47,wake,hello Pip,Microsoft Zira Desktop,2,0,1,1324.31,1760.0
+pip-287,7153d1f77a518e9f51a3dc879fee64f1bf4f53e77d3e3a06c32168740068ffed,wake,hello Pip,Microsoft David Desktop,0,1,1,828.94,1440.0
+pip-288,85fa110eab83605defc700866d4fca836f8d2c33ffc96c085ad1a618c4688f2f,near miss,hello Phillip,Microsoft David Desktop,-2,0,0,,
+pip-289,1861e861ed3fde0f42605a2e1cc43f15327d6d4bcf8f14329519e16a0be22a02,other speech,Put it on the desk,Microsoft David Desktop,-2,0,0,,
+pip-290,73b189d5574312a095c2dc2bfe0f49b0058b0ac256ab85e93013bdc2613890cd,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,994.06,1440.0
+pip-291,400950fd791489532558d16f1837731482c42b0e4d91f7755543366986c8913c,other speech,The train is late,Microsoft Zira Desktop,-2,0,0,,
+pip-292,de9f96c0978ed5655c0c206042bcad219e666e365c07aac4c9daf8920b04da59,near miss,hello chip,Microsoft David Desktop,-1,0,0,,
+pip-293,ef83a70f5c789294661b6b572889f0ed08ec1f9c76a9df9739e7f63f43c9427a,wake,hey Pip,Microsoft David Desktop,1,1,1,1186.5,1760.0
+pip-294,9bc1ea2f73fcb87209f7872c261b388579fedd46b48a90da0d4b22c80fc52482,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1503.0,2080.0
+pip-295,b4c6e4f429620d895a79ecbdc59f0d371752951c6a59b6120aa3c6e009db4675,near miss,hello tip,Microsoft Zira Desktop,1,0,0,,
+pip-296,7111a602ba3a4cb6b102c905ea51eaaf0ee0a80e935174358e1dd376603bd051,wake,hello Pip,Microsoft David Desktop,-1,1,1,1063.19,1440.0
+pip-297,6279a3dfb3ff52ea0d05683b27e1657bfa0b6c1e8f7b0b51a0cd39a42b4822de,other speech,Please save the project,Microsoft David Desktop,1,0,0,,
+pip-298,bd3fef8703dce1406105fb3e363224fbedf403653956c43622eb6377ddbed155,other speech,The train is late,Microsoft Zira Desktop,0,0,0,,
+pip-299,694dd46fb7d644d7ce0713e74ba1800e6217262f540b7d8b793fc4827e5c07b7,near miss,hey Pete,Microsoft Zira Desktop,0,0,0,,
+pip-300,e137878c450d13b39260fde77bdee5366d5887343f21f53c19285d521e508180,noise,,,,0,0,,
+pip-301,b25764efe4124583222a79888095f6aaa4515f5af52ee2b0edf8e0b2d5b89b85,wake,hello Pip,Microsoft Zira Desktop,2,0,1,916.06,1440.0
+pip-302,78bcbb1c534fbfa34c0d668813fd5e51d3dad3a4c9d9d088c864ec9934b6a918,near miss,hello Pete,Microsoft Zira Desktop,-2,0,0,,
+pip-303,e7d0302b583fd7ce975f210bd6aa121b7ef78fd04dd5456f8f9b4e8af8b7f45c,near miss,hey pick,Microsoft Zira Desktop,-1,0,0,,
+pip-304,ca7e664ca1fba885c85114a67ddf5407645eca400d4bb554602c94c6479f6e9d,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1283.5,1760.0
+pip-305,afa9d414a158842baa81b24c23df2cd266f0891c07eb55cb4c4449b1866212bd,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1202.31,1760.0
+pip-306,db502744b1236d56516ea7a97e451f9f0e9639046634f4edc97d2998c95bbe15,other speech,Tell me about it,Microsoft David Desktop,0,0,0,,
+pip-307,1d1ef205de90d005aff9d438be22c7517cd271f9f180c9fa9593d98c859c06b0,wake,hello Pip,Microsoft Zira Desktop,2,0,1,1030.75,1440.0
+pip-308,ed676a3c75c96e33eee05c0367fad40e0bdb20daee1e3ae17df4127c6eaecd7a,near miss,hey ship,Microsoft Zira Desktop,1,0,0,,
+pip-309,ef73d0262adf000a5bc1db6adb5f89eec6dbb54af9cafe4e1756dfdaa8384954,noise,,,,0,0,,
+pip-310,816407dfc5f2cccf5b451927435cf6b9a92bc2ac12bf5436f90d2d9232e17e54,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1444.69,2080.0
+pip-311,a5f347a10821dac333113fd8861cbd8102609a1c782c387c6023c143f128a803,wake,hello Pip,Microsoft David Desktop,-1,1,1,961.06,1440.0
+pip-312,cd237db616ec5ab425f3e7bb209c52d4575476ae1ee06db6174b510ed9bbc238,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1341.31,1760.0
+pip-313,e95736dffc334832666e60e0ffc2a1557b36ae69c8dee16b948797760d66cea6,wake,hello Pip,Microsoft Zira Desktop,2,0,1,830.69,1440.0
+pip-314,852e3a2e87db2799573fe14b00ec4c31c9466915ce78634d96ecbeb5605aa668,noise,,,,0,0,,
+pip-315,911b6edc3d0565cfd239043ad50186b05ceb17a7a450a52475acb7c88a6172e1,noise,,,,0,0,,
+pip-316,2fe94cb4eeee4491c56529034a6347912e145e3dc772e42203ffb4af272eb13f,other speech,Open the notes,Microsoft David Desktop,-1,0,0,,
+pip-317,eb7c0aa3e564b65d4c9c9b3dde7f064684800c18a61567bcf205288afb961336,near miss,hello Pete,Microsoft David Desktop,1,0,0,,
+pip-318,84bd89ec49da2c0a8da546bcfed6ae9aa4d2ce2f8e6ebbe2be0d859fd5470d44,near miss,hey Pete,Microsoft Zira Desktop,1,0,0,,
+pip-319,d2c1f73d4cd09b3658d5e2549def9affd0a2372d35cf20385144756007cf3a9e,noise,,,,0,0,,
+pip-320,88f4366d21683f6925826be65c3a75e6277d1bbc677e872610becebebf255f23,near miss,a pip,Microsoft Zira Desktop,-1,0,0,,
+pip-321,a6ac6989ee0f975fb5c097f7e11100c33d6e5c646a932ba9a5075bcdafffce0f,noise,,,,0,0,,
+pip-322,632bc524bb7a2c178ea4f94a26e3ab00a77ccf5d201373d2ce941993672fd1af,other speech,Take a picture,Microsoft David Desktop,1,0,0,,
+pip-323,3e9b5fe33f978c89518d22d18a778ae20b986ebb0e55100b1b31f097576666aa,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1082.5,1440.0
+pip-324,b8b384994125e4c953eb8977bc4593c1b17fb3bb3bd3daba960554350c5ecc00,near miss,hey Pete,Microsoft David Desktop,0,0,0,,
+pip-325,43ca44b17c0712a25927c01cd61c67c68f9543d7d6b09b365586d21730c94242,wake,hey Pip,Microsoft David Desktop,2,1,1,868.75,1440.0
+pip-326,7fa506a4d1c810389cebf0c19afa47e4afe9ab7af99fcfe1ea578f65aafeff66,other speech,Please save the project,Microsoft Zira Desktop,-2,0,0,,
+pip-327,7cb0ecf57a8816f8ddb615b7f5dd12674aa8ddbe806a12b4b1319e4b4b7aeed3,near miss,hey Phil,Microsoft David Desktop,-2,0,0,,
+pip-328,f7ce55028852d1f4c3a3d89fa1a4ee5706c030171d5e18ead4c963585691d990,other speech,Please save the project,Microsoft David Desktop,2,0,0,,
+pip-329,ae56f9e418761bec923b7ecb368fd0c62703a35cb76487d0397ea8cfc91c36af,noise,,,,0,0,,
+pip-330,6f04230783191506717e0cbc9a22f320a8d582693be23219952698fe34de49ca,other speech,Read the next page,Microsoft Zira Desktop,0,0,0,,
+pip-331,fb043ce3fb563051d6aa1b3a7703ce9adc1c9ed9d64fca3a409e901bc98471fe,noise,,,,0,0,,
+pip-332,c121b33645127aac233032e2bf17aab6f430b712259bee517c0e795c6b581c00,noise,,,,0,0,,
+pip-333,1b577b380844eb0edc8f57226532585e7529370550fb4ad94ac43e30acd8255f,other speech,Tell me about it,Microsoft Zira Desktop,0,0,0,,
+pip-334,2f711caface569e3f23eea3820123ffc099890dabf34f47f61bbc9b821a4ab71,near miss,hello tip,Microsoft Zira Desktop,0,0,0,,
+pip-335,a34453b6f0fed3c86bce961d2be2528b6af86b1f1843d754ebc0e0f545206c9a,other speech,Read the next page,Microsoft Zira Desktop,-1,0,0,,
+pip-336,5f3d44ecb02e541134964245418a65f13b73daffeea895106b4dac7607399ef1,other speech,What time is it,Microsoft David Desktop,1,0,0,,
+pip-337,7bb7255b307ff46a9174cf09af68711e9d08b266a4532717fd595a76b18ba3c7,near miss,hello Pete,Microsoft David Desktop,2,0,0,,
+pip-338,78a37a29dc580adb04a736b743b64c95b1f34b56386cae054a324efdf8e52799,other speech,Tell me about it,Microsoft David Desktop,-2,0,0,,
+pip-339,3506c4eb45f76875d539d5d130a3471ab1d461e025db996ba0e77098c1ddbf7e,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1229.44,1760.0
+pip-340,9bf5b68efa06ad9a4372dd4b011f76cad71e0fc20ec4544069a61880e7170014,noise,,,,0,0,,
+pip-341,1fd2486842c73b1d458f0ab0a4ffbfe0e460e6319dd2afc1f83b34c68c297b3f,wake,hello Pip,Microsoft David Desktop,2,1,1,715.0,1120.0
+pip-342,f8c46ecdc5d59171e325a89e09e732c07f9eb74539472a9bdabbb939921ad0b7,other speech,Good morning,Microsoft Zira Desktop,-1,0,0,,
+pip-343,80eda20a3ef8b08d13c0de210fabddb54f84520e77e40423f0b5f163e12a655d,near miss,hello tip,Microsoft David Desktop,-2,0,0,,
+pip-344,ecb3cc67d6ec31669adf247d796fc797c9f4d4c8de6c9bc8f3d2868c23f2956f,noise,,,,0,0,,
+pip-345,797b9a06d3332c16eb2eed40560a421ea45c46f4e0181af600aea6a8d1ff5606,other speech,Open the notes,Microsoft Zira Desktop,-2,0,0,,
+pip-346,850cf9fcba93d01d87c460a188b9b2f24608b75235ea8bea8d8fda1d5b6abd3e,wake,hello Pip,Microsoft Zira Desktop,2,0,1,773.56,1440.0
+pip-347,621994c0d030df016dd8ab387fa5ee83b9fb80d40b15fd2222d7ac0cc767e186,near miss,hello chip,Microsoft Zira Desktop,1,0,0,,
+pip-348,2a16eaa7126ff7cf2425463bb664cd00d0bc327387b2aff348ad297df3b8b104,noise,,,,0,0,,
+pip-349,9463c7c54c3659e3afb3c0190e1a261e14a8f0c6267809899c62e60bd5bd67b6,near miss,paper clip,Microsoft David Desktop,-1,0,0,,
+pip-350,8b03f4ab6f946a8cc6e24883b2900d95c6d8d0bdaff6159db4cf2739280058f8,noise,,,,0,0,,
+pip-351,69899f321d632e1dec3230e772718354dfa59a10049b11184905e148c8fff82e,wake,hello Pip,Microsoft David Desktop,2,0,1,730.06,1120.0
+pip-352,ffb578060b6d143f9d767607f412f7023fc74f4bddee34942e2f59f6bfc2cbad,wake,hello Pip,Microsoft David Desktop,-1,1,1,1216.25,1760.0
+pip-353,49c111ee8d4b616bd9b088080dde920426561d41dbe78e82035c8b312242d2a3,near miss,hello chip,Microsoft Zira Desktop,-2,0,0,,
+pip-354,ca615bee4f50d6c38abc133006187ed348f73f4ae21d22235cb717a92a5f1643,wake,hello Pip,Microsoft David Desktop,-2,1,1,1618.44,2080.0
+pip-355,afdda3b9b96fa304b1f1b9923bbe47e9ef6787d63cda5d811676877d000d8226,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1289.0,1760.0
+pip-356,b8008acfcafce032d0ab3f4196b9537f9c2d0e4b3cf970c0c325762f51e9f79a,near miss,hey ship,Microsoft David Desktop,-1,0,0,,
+pip-357,1d1a2153872f2aee328028c38cc71bf43e3fde902a561eb7beea1f089acc02a7,other speech,Read the next page,Microsoft David Desktop,0,0,0,,
+pip-358,85a0ba3fcc7c5ec0ea6e4c064a9a2abf11f50f245ab37a2d9547abea73dff47e,other speech,What time is it,Microsoft David Desktop,-1,0,0,,
+pip-359,07123590c241cb45b561230034a81bcd300f397b3b3f5a733d6201cb68031b12,near miss,hello Phillip,Microsoft David Desktop,-2,0,0,,
+pip-360,6e7a2d3b4e5cd259550375f846926c7109e297dc76edc79b92d4b28e99366bc4,other speech,Read the next page,Microsoft Zira Desktop,-1,0,0,,
+pip-361,ecb9268529cf8145e0f1c07d3fde04b3ef824f6f0eea5f0dac5ee80fbae33609,near miss,a pip,Microsoft David Desktop,1,0,0,,
+pip-362,692f99c628baf4a91ff71eafae94b9418ce7435d0946a0c40e0bd4801ce62d8e,near miss,hello Phillip,Microsoft Zira Desktop,0,0,0,,
+pip-363,ea357d276f0cc7afa8a88fbcd129f7651b78560a1723078f1872883c877a846b,other speech,Open the notes,Microsoft David Desktop,0,0,0,,
+pip-364,c2c8ea03efe227694fd29c5b8f5efbaa8b47c98fc1b7e0234a76545b7a5a6b62,wake,hey Pip,Microsoft Zira Desktop,1,0,1,934.25,1440.0
+pip-365,ebfef8dd59fd5edc7f6489ae66b5d7d62a15b634f5af044dcb7d383c3d056b2e,other speech,Tell me about it,Microsoft Zira Desktop,-2,0,0,,
+pip-366,1cb45a5035c3ab886f985bd357222d3fa794ed43cbab4adc5da42da13ae5bf93,wake,hello Pip,Microsoft David Desktop,-1,0,1,1154.81,1440.0
+pip-367,f847ed261a3dfecbad5f97bcbd397e6b308acfde276ed80129a87a864d21a896,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1285.75,1760.0
+pip-368,9403350cf7e1a271414e72c7eccae20cfc821402f2456089ed25056b7246f4d1,other speech,Turn off the light,Microsoft David Desktop,-1,0,0,,
+pip-369,e084d6ef8ad6d5e03382f63e11680f5e1585809529f91617ada8dea9ea38e430,wake,hey Pip,Microsoft David Desktop,1,0,0,806.81,
+pip-370,dddab959f90d2d9e66fa62d668273f6471acb166dfb1799bd5f0dfac5b36d9a0,noise,,,,0,0,,
+pip-371,33c1229c464c5e3cf00c2ff4f0356dd99544f61de1dc24ea84f6e3e51f685226,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1308.5,1760.0
+pip-372,025a8edd1fcbc5e0d7b69601da06cdf83a10a84cdce709dc7244eff6931d37ee,noise,,,,0,0,,
+pip-373,f29d6a005884006cef949896f2956715c75bfd71dc19420734ab203a5016021b,other speech,Open the notes,Microsoft David Desktop,-1,0,0,,
+pip-374,54e5b9d6e071ebe6cbe3c67f92f49eeed022de3e424e233c7c2359e00d03294c,near miss,hey ship,Microsoft David Desktop,1,0,0,,
+pip-375,557040ec0618ed9f186235fb7ec3156d41a8c3e8478cf0596947c9212536df40,noise,,,,0,0,,
+pip-376,c80971c120e9d72810c061841fe344ea1cfe4c4ddcc16cdef57b1b1c584ef337,near miss,hey ship,Microsoft David Desktop,-2,0,0,,
+pip-377,d4dec9ef483b9490dcbfa4f60b32386102ec89ce455bf97b6566bb2bcbeac718,noise,,,,0,0,,
+pip-378,6d232db79882577ab8b4eeb58461c89fc141001116f9e971285f79adbf66d424,other speech,Put it on the desk,Microsoft Zira Desktop,1,0,0,,
+pip-379,9e8aa557769800f641e3d27a2040088615a13b69d2c3aebcd30b24ca123dd770,wake,hey Pip,Microsoft David Desktop,-1,1,1,1189.94,1760.0
+pip-380,dc4ef50606dfe81223a6bceffd30b34aeb682dca17fa707fb5923cf96d740671,other speech,Tell me about it,Microsoft Zira Desktop,-1,0,0,,
+pip-381,7728ef5f4dec743b405a7c8a91443cdafc30287189ea573dd3ede43265ed1d4b,other speech,Take a picture,Microsoft Zira Desktop,-1,0,0,,
+pip-382,f68420df64043a243873deb053480d5c5b8a72a034658fdcc71e636854788164,near miss,hey Pete,Microsoft David Desktop,1,0,0,,
+pip-383,75f4ee9e4c3c131e9bc9a32c678b5f1e950bf35f6af4bf72c4f0a3ee42a9e91a,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1186.94,1760.0
+pip-384,141d71b03c686db2610d169b34a24cf14942d7d65aa764369da870f1e7faacbb,other speech,Open the notes,Microsoft David Desktop,0,0,0,,
+pip-385,4ff6a45bf0f2bc966cd360d7f93fbf573048e94a8ddaaf4a310fb6fe6fc81a5f,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1136.5,1760.0
+pip-386,0192ee7a6431b7bebeaf95074219e5a3ecc2e308b89cd27343cdf336ea3d7e4e,wake,hello Pip,Microsoft David Desktop,0,1,1,896.25,1440.0
+pip-387,d8ec4a40205d0d41cc0dc14e468a08099d3fd33bd6230f16a70c3ba68ae36581,other speech,What time is it,Microsoft Zira Desktop,-1,0,0,,
+pip-388,050948a1a90d56ae5a0ae24662032eeca9839b56bdebcdfa8b075d3949c58405,wake,hey Pip,Microsoft David Desktop,-1,0,1,1065.38,1440.0
+pip-389,fe69e50cdcf24c7e1badbf1b01a43b7871a19feec42eef2c3d2a95ec262093dd,wake,hello Pip,Microsoft Zira Desktop,2,0,1,1240.75,1760.0
+pip-390,67b19ef42309fe6685f5776e206d3fa68a04819e4d246e04264c40dde9498b52,wake,hey Pip,Microsoft Zira Desktop,1,0,1,688.62,1120.0
+pip-391,4004bd2227928ff9f163a6cdadb2f995c481e4dada5ece040a7b2a04d6e4719f,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1180.38,1760.0
+pip-392,27502ad9231507f235ff3e7aab8e2f859ef7a4999d607b0cddf1dd92511b7f9b,wake,hey Pip,Microsoft David Desktop,2,0,0,858.19,
+pip-393,1e5e4280210356ba62cb3d5b861ab25f06efb9c9339b67e88bff232b6d6e6f71,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1128.19,1440.0
+pip-394,66620d073d52596628b7b6101bcdbdcfb5fb64084e64b7d0a13ac8e01cf79344,wake,hey Pip,Microsoft David Desktop,-1,0,1,1301.56,1760.0
+pip-395,9b7e620513629c9a87911460d787a519e76bfd7e613808efa97b511dd43cb8ab,near miss,paper clip,Microsoft David Desktop,0,0,0,,
+pip-396,68fb562cfed5f944fea916b9043a6dae4554ee522a837ea6c296c2e33648d4d3,near miss,a pip,Microsoft David Desktop,-1,0,0,,
+pip-397,11404ca1e37c293495f7a0176742041879477b14492f895dffbe52eabc93bdff,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1036.38,1440.0
+pip-398,c96cdcb375dd120dc7d2f7a653fb77c09a9baa40ed108d5ad973d8f8b122c40e,other speech,Put it on the desk,Microsoft Zira Desktop,-2,0,0,,
+pip-399,065df9a441596a7db693b17874a8662eb481db3d48a8fe6d75659af77ef88ed4,other speech,Put it on the desk,Microsoft Zira Desktop,0,0,0,,
+pip-400,b1368d09e0860749f7e29e5a1d25d265dd14dcfb5f81f6fbfc4d18b174d47880,wake,hey Pip,Microsoft David Desktop,0,0,1,1190.75,1760.0
+pip-401,474af466d89a4d022b3648d448a4dc539a329b6c857b81f0ed59b9244770cfcf,wake,hey Pip,Microsoft David Desktop,0,1,1,1188.69,1760.0
+pip-402,6acae0409fa05321bec5d2414dd4955878bd5e9a4183360adf077ca88a572b72,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1595.62,2080.0
+pip-403,5af0acf38b49b6bd9441b0af0ca8799531cf2ee5aa87e0072981eec369da83b0,other speech,Take a picture,Microsoft Zira Desktop,0,0,0,,
+pip-404,09937b8ae07eca9d6a7f44695966e15b8c4ecd826c9181eb6900218eb175fc1f,noise,,,,0,0,,
+pip-405,e953b257487803cb8439ab9188918eb1869dc091eea1a87f96027440bc586b26,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1248.81,1760.0
+pip-406,004257602de68ca30c7940a9f0108402ac3767a77093481aa52ea38552ced33d,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1169.75,1760.0
+pip-407,e93441f86d974a6ca9cf682120fd4de4d80ed8990bf38ea7cd1fd77ce9c7977d,wake,hey Pip,Microsoft David Desktop,0,1,1,976.0,1440.0
+pip-408,930f67cc580fb9a83aec28557ba03217332d783a0cfd7be41604c8af7e498298,wake,hey Pip,Microsoft David Desktop,2,0,0,995.06,
+pip-409,b7ef877f412c73895965fab4b0bb9bb6c9814666e12a00bc9bcb9d6a7c39f3b4,noise,,,,0,0,,
+pip-410,3a2f38b357f31f28b9b76d9960a098820c8fd67d1db507b1233bd7397c62044a,near miss,hey pick,Microsoft Zira Desktop,0,0,0,,
+pip-411,0b88691602f5b9e6a93bf29d8b26c7f6c9fd36d0f9162778fd8f0f04c5feece5,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1331.19,1760.0
+pip-412,098ef6e8b1dc9b6565e12935baef73d6abff7a58fa89316705f1aba7b37fadcd,wake,hey Pip,Microsoft David Desktop,-2,0,1,1193.81,1760.0
+pip-413,869e0e635a35b56e234e04d944cad0831cbb06b8669552a8f1c23474430db57f,wake,hey Pip,Microsoft Zira Desktop,1,0,1,1100.69,1440.0
+pip-414,37641b21a0f36b317744a9c6491718c1ea67cd660b7c61cae98a6725e7de431f,other speech,Open the notes,Microsoft David Desktop,-2,0,0,,
+pip-415,a53ff41643c1edb971e4a8584a116d773d4c10ee5f2a7a45c52c859c50032112,noise,,,,0,0,,
+pip-416,fbb9e05175f7902b4801ba44a3f3f77d0fd791ae2fe87843285032b60ebdbcc9,wake,hello Pip,Microsoft David Desktop,0,1,1,1076.69,1440.0
+pip-417,3759e6e9cd46fd28029a1554e3460a3d164ba5e4dbf5ad27a36d6becb2b5b2f2,noise,,,,0,0,,
+pip-418,af72a022183932e208d37b39a5ac77a6fd54a6f9666f546900b7d9612227d235,near miss,paper clip,Microsoft Zira Desktop,2,0,0,,
+pip-419,6fde2cc2217c8137e6a8758dcbcc22e94ce09188239f8ec5ce748ac4a488fea5,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1476.44,1760.0
+pip-420,e66e4c55e3833d0266150c3da65180b3b616d00b4b8f7ebea8cd696d5d56ceb2,near miss,hey pick,Microsoft Zira Desktop,-1,0,0,,
+pip-421,9bc442090b4a4c4ca01509379508c8cd3c7dee708da52ec89d38fd22b74f3234,near miss,paper clip,Microsoft Zira Desktop,-2,0,0,,
+pip-422,45f77589eadd64b69f387a3cd0c8fb4adcb7efaa150f4e8293e03c440950ab60,near miss,hey Phil,Microsoft David Desktop,-1,0,0,,
+pip-423,51f838191d8e4246b5156796b319e4ff238c5be5691cea21b82844eaf749f3e1,wake,hello Pip,Microsoft David Desktop,-1,1,1,1148.69,1760.0
+pip-424,6b6283f039052b219308e64ac6ce89260109ccdc6d42d05e1fcb880bee9b732c,other speech,Tell me about it,Microsoft Zira Desktop,2,0,0,,
+pip-425,195fd585aa80565688d4667922985d9f183c244c6115b2c8394c5ed72b137c07,near miss,hello Phillip,Microsoft Zira Desktop,2,0,0,,
+pip-426,4bd49244c680988e91c7782441148c024ac7cd48429f1ad975b403c95724bcc4,wake,hello Pip,Microsoft Zira Desktop,0,0,1,989.5,1440.0
+pip-427,d495382e0e3605988c23df3fae97010a0fa1764a90f1ca9656af57ca1ff50e1b,other speech,What time is it,Microsoft Zira Desktop,0,0,0,,
+pip-428,52bb81714c2940bffa2856e198cf9ba020e6c8eb0bad1f8972bc4b3748cff1ea,wake,hey Pip,Microsoft David Desktop,0,1,1,1108.12,1440.0
+pip-429,46da0f5a8ead3fba2cb2dc819ef08b825316d9a7bf07288b1d49914fede4b874,wake,hey Pip,Microsoft Zira Desktop,0,0,1,1205.62,1760.0
+pip-430,88e4b11edc38b934fd9e0ef38020317c83f366aa0dc0cf8eead83e995d9f8196,wake,hello Pip,Microsoft David Desktop,-1,1,1,1039.75,1440.0
+pip-431,9ace734e8ec03e88d1637ece8611796c1ef8520442ec58a5c97672c35c846967,other speech,Tell me about it,Microsoft David Desktop,0,0,0,,
+pip-432,2d465e9f92018350c4d9cbac2f3c5e3fba82d9ed824c572f6767fb2b44352713,near miss,a pip,Microsoft Zira Desktop,-2,0,0,,
+pip-433,902178a3803db53ad324ab977b88ef9335a6e7b460e35900a88347ee931f809c,wake,hello Pip,Microsoft Zira Desktop,-1,0,1,1257.62,1760.0
+pip-434,2b311c65c272d6d8f5e8e9ec4fd61f52ca201f327bfd5f284d376b4e050f4596,near miss,hey Phil,Microsoft David Desktop,-2,0,0,,
+pip-435,ef8671524ca35d1cf4b5212edd8d995fb0858c6f0eaa1688132d5315574b4d65,wake,hello Pip,Microsoft Zira Desktop,0,0,1,1245.62,1760.0
+pip-436,badd79c54292645c9fbe62bf422df8504c5ef43e13534a3d50ceba97352b98a0,wake,hello Pip,Microsoft David Desktop,-2,0,1,1285.56,1760.0
+pip-437,c3d723e3925c8b13ee75885659366d263d3754bd3ad842d0784d22299f988dd2,wake,hey Pip,Microsoft Zira Desktop,2,0,1,727.25,1120.0
+pip-438,ed485e1ce596c0eb9c3aeabe04f06a7a8fabea8d5a7ccd92cbb551bc5af27855,near miss,a pip,Microsoft Zira Desktop,0,0,0,,
+pip-439,f3c6058503362e1374806e53cbd902a0a782e21d44a51b15fa31dd00c26319f2,noise,,,,0,0,,
+pip-440,c281531a9ac39652303b1388fb4a812d0e8902028f583438bfbcb03cd25f1977,other speech,Open the notes,Microsoft Zira Desktop,-1,0,0,,
+pip-441,7637607251b72329d039115c01111004e7b4fd8c017c1e1329e29cb87285a1c5,near miss,hey ship,Microsoft David Desktop,-1,0,0,,
+pip-442,aefcb7465cb3571e3503fdb6e315cc0a80da3c7f78aa518dd16c89ffb08d5825,other speech,Open the notes,Microsoft Zira Desktop,1,0,0,,
+pip-443,d48342de36271ce8aff57d3b644b5b53b71ed7b2e364e145b8e01df4fe597853,wake,hello Pip,Microsoft David Desktop,-2,1,1,1003.19,1440.0
+pip-444,3ec96dadf8977936058bf30b47df3bb1d1c70f5690fc104f5942122505bc55db,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1149.5,1760.0
+pip-445,254e818f24ae09afd1f4bddeef4d96d2880cab9fab38ad2497b3033471509ddc,wake,hello Pip,Microsoft David Desktop,-2,0,1,1535.69,2080.0
+pip-446,ed8a0240e62c290e13e8c7e368f3258c782debc165a738a66123489c0caca226,near miss,hello Pete,Microsoft Zira Desktop,2,0,0,,
+pip-447,2ad027a905f9ef56d093213deeee0d4185d35a42c292cd269b514f7917a7ff67,near miss,hello chip,Microsoft Zira Desktop,-1,0,0,,
+pip-448,ef4aff042f55b4f782d2310d0b2576e08ab1bfcb542900e63ce5011547abd6c3,wake,hey Pip,Microsoft David Desktop,2,1,0,1126.81,
+pip-449,ba5e67bfb48dc9f1be2df3f8bef59114303f4bb33646837cd5607f591190a8d3,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1201.31,1760.0
+pip-450,6de7c463785ff04d2d4d8ae62b3af479dca2e4cf860980ae949e9a82940d7303,other speech,The train is late,Microsoft David Desktop,2,0,0,,
+pip-451,d6f4ae46cbbe6dbc16057df54c213292f2ebf5167a963854ed4eacfa927319db,wake,hey Pip,Microsoft Zira Desktop,2,0,1,747.69,1440.0
+pip-452,1ed0fac8d7b4aa504382c8b98502903543181eadbf5e9d448e592ac7afb1b6e2,other speech,Turn off the light,Microsoft Zira Desktop,2,0,0,,
+pip-453,ada7deb119e285e83b2be8c021d4521d9c48f27dc627fb96322d79ee70eb8fa3,near miss,hello chip,Microsoft David Desktop,0,0,0,,
+pip-454,7a38b820979f87dc93422f744e4a8ea8424da2f2b67675ff654934a3ee48bb2f,other speech,What time is it,Microsoft David Desktop,-1,0,0,,
+pip-455,b50df9ca244f3df0daee2c5699e3a6db25a1fde62f8d6fd7cac774eded1096f8,other speech,Please save the project,Microsoft Zira Desktop,2,0,0,,
+pip-456,d03bf8336049f4100a0442ce0f94463c7ba4c69e24fb29254255e5a9420060a6,other speech,Tell me about it,Microsoft Zira Desktop,-2,0,0,,
+pip-457,4459616e744a7edb460dce6835e3943d08c2e17b64605c3b899f32e9862fd038,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1024.38,1440.0
+pip-458,87cc78d77120d2e3ba96a695c8cbd34e94b442e8daeee641080031290836e939,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1484.62,1760.0
+pip-459,e3e2d031e959744dd0f50189265ab5b31e2ded822eb02e4133f3f5bbeec3038e,near miss,hey pick,Microsoft Zira Desktop,-2,0,0,,
+pip-460,48f624c333d0ae915f894cda64ee07397bb2431fd35a3caea9e8dd94be16b8bb,wake,hey Pip,Microsoft David Desktop,1,0,0,776.94,
+pip-461,faf9cfd435ccb16aaeccf7a5a9c760f84414ef8047126e3e80e80e847bd023b1,near miss,hey pick,Microsoft David Desktop,-2,0,0,,
+pip-462,7da0d41555b17be507383402e3ff8b4feefb5b3fe8723ac0d514bd1178feef86,wake,hello Pip,Microsoft David Desktop,-2,1,1,1206.88,1760.0
+pip-463,46dd309207d577ff6bc617b9336363a7c7e09e1d1c6db8897fc421b29c1caf47,noise,,,,0,0,,
+pip-464,d9a105729aa77957e3864e323f82bf0e105fc5889d3ad13fc36adc2c0daf6974,wake,hey Pip,Microsoft David Desktop,1,1,1,635.44,1120.0
+pip-465,dcf0faa61b1e9ecab1471944bb48cb3ea5ca16d80f4b827290ea6bae13310b6f,near miss,hey ship,Microsoft Zira Desktop,-2,0,0,,
+pip-466,60bcc767a10b5ce556867a4664f8a57d9146183db22c03cadb5bb9fc02214f4d,other speech,Take a picture,Microsoft Zira Desktop,2,0,0,,
+pip-467,c7862abdc57d34feb412221084f7bd12153949d83bb0c1756a01b62204f833f5,near miss,hey ship,Microsoft Zira Desktop,2,0,0,,
+pip-468,582190d7a8b5021b8695976d6db6006ec52c731de562f24f1ee099ef5586e1a9,near miss,hello Pete,Microsoft Zira Desktop,-2,0,0,,
+pip-469,c8621441390540807548f15540cc5a9d8b399b4f69b6c6e87e1e627b05396d72,noise,,,,0,0,,
+pip-470,85db7cb99352accdbd55b87cf2b5a213acdde0a0c39cae9bd87c8f62953fed6a,near miss,hey ship,Microsoft Zira Desktop,0,0,0,,
+pip-471,f51e0fc21c9a8ceef39e2943e2b072586dce784db2928a100c2ac949cc698283,near miss,hello Phillip,Microsoft Zira Desktop,-2,0,0,,
+pip-472,bbba50a2df52b9f30656f35c3310b2c693f31f5f494561264023b6c6024782db,other speech,Put it on the desk,Microsoft David Desktop,-2,0,0,,
+pip-473,b761da0a10673e86593f5f45e227cf5ff0d359e53be1b323cdbaace5cb235667,near miss,hello Pete,Microsoft Zira Desktop,-1,0,0,,
+pip-474,cdb4865a20bcfa98c1d893553bd7fa3c37ad9f7a81a8e3253f0831cebfea0563,noise,,,,0,0,,
+pip-475,8231072f2a76b592c3736738cb5e69081c7b1225ad375e9bfc6549d289911406,near miss,hello Pete,Microsoft David Desktop,-2,0,0,,
+pip-476,e7e4eb04c95939bf7448841f8759997cb9749fb6fb4d4d7b0cd27e74e7387204,wake,hey Pip,Microsoft David Desktop,-2,1,1,1394.44,1760.0
+pip-477,b95998bb95ccd6636352fc0528fe33cb2b3d4b47cacb9748e3a54347df1cc283,wake,hey Pip,Microsoft David Desktop,-2,0,1,816.06,1120.0
+pip-478,e47aca5479fb549e37a05ce84502f25ff662e2025e3e62a2f6e46096c331af76,other speech,Open the notes,Microsoft David Desktop,-2,0,0,,
+pip-479,0aa0d472045cc08c195a4a46f68c7d199f95653f16683838914a56383c1a911a,other speech,Open the notes,Microsoft Zira Desktop,-1,0,0,,
+pip-480,b6b0d525677c4fa5b0636d724d50cf689a21689142cc97a8c4fe6a64d97a8758,wake,hello Pip,Microsoft David Desktop,0,0,1,1488.19,2080.0
+pip-481,0a24dede14d30d2725f69c7bb67fea26271c288db2fe0aa00665a049c9ff5fbd,near miss,hello tip,Microsoft Zira Desktop,-2,0,0,,
+pip-482,ad865fc1ba5ca9b617d74628f9e11d60ba835f16f32c76020eba884b0f060e22,near miss,hey Phil,Microsoft Zira Desktop,-2,0,0,,
+pip-483,76a8474283a570f0947100f10a2c466954c91ce385d1ed23cba2e5c1a1fd7e2f,other speech,Open the notes,Microsoft Zira Desktop,0,0,0,,
+pip-484,4b7bac988d05fff0633259fe42aeb89d4e21dd88dc66c051cc61250bfc781c9e,noise,,,,0,0,,
+pip-485,6bd4c07a0a1a37c704ef96dfb61dcd0aa9696e72d1756a95195843469e4a8050,wake,hey Pip,Microsoft David Desktop,2,0,0,700.25,
+pip-486,210a68c4d2e6e47d7f313668ae131df29fabbbf09cf8fa8a0bca527a52aa2ef7,noise,,,,0,0,,
+pip-487,c7aac36c5d160e2e0ec63d7944909510208b8a1981612d2e00a4c34fd6ce5366,other speech,Put it on the desk,Microsoft David Desktop,2,0,0,,
+pip-488,a5de7d1b7bace19479db10988e0b789b6c3b47f6c9dfacedd3cff0fb65d59a9a,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,827.94,1440.0
+pip-489,ad741af5e31510ad78912ef2707cd89c4e9e210fff65f854c96f84f62fd7b8be,near miss,hello chip,Microsoft David Desktop,0,0,0,,
+pip-490,7deb90ef2c3ed371741923e45fbbfc9d7c5b8bd07da702252c8d6481cb1aab83,near miss,hey Pete,Microsoft Zira Desktop,-1,0,0,,
+pip-491,848555320e28fe0d1c1a24be418fc4947e8419b1e35fafd1bc43bdbeb6bb5423,near miss,hello chip,Microsoft Zira Desktop,-2,0,0,,
+pip-492,c3647e0bad0e3053086c81aa2d456a8bd67b2fa770622ea20d9b7aedf5dbc093,other speech,Turn off the light,Microsoft David Desktop,2,0,0,,
+pip-493,379027b190d94418503d32bd97855551676eba0051a9f2eaea8e4305fda845f8,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1472.56,1760.0
+pip-494,b2f5f932facb5fdfcc04e511c8a0176062aa4b68d65795292adfb69a8910beed,other speech,Put it on the desk,Microsoft David Desktop,0,0,0,,
+pip-495,0fd4023594c3b39ad3907190fdb63cec14184ac85c2fba6df296bde54d878f5c,near miss,hello tip,Microsoft Zira Desktop,-2,0,0,,
+pip-496,bfe7f310f85dca3f54dcbd5be1b1ac5d1f7820bdea63efeafe84caed1162749a,other speech,Open the notes,Microsoft Zira Desktop,-2,0,0,,
+pip-497,6fcdc94d3315bf564a52520060cf4fbb01d1175caecd02e1b35dd79bc377584c,wake,hey Pip,Microsoft David Desktop,-2,1,1,1360.19,1760.0
+pip-498,685897bb5f649108034d386a86fa441a7a94496cbad577791b82243df407e720,near miss,hello tip,Microsoft Zira Desktop,-1,0,0,,
+pip-499,471a43949decd2ff05849fc95766df6d55f7bb54a9bfea4f538ce160c419306a,near miss,hello chip,Microsoft Zira Desktop,-1,0,0,,
+pip-500,4301395d9e400ce1cfd66b6059a84b7cafd08c7e92387da2df3dc8a41c7b2652,near miss,hey pick,Microsoft Zira Desktop,1,0,0,,
+pip-501,be4416771ad0d75047f023ddb6e19c2c4d38f6ab1562ccc92ae47572c3b8c374,other speech,What time is it,Microsoft Zira Desktop,-2,0,0,,
+pip-502,c2bf982b9fd62446f7d1a869b174bcd118f35c6794795aa61a776d388d324895,noise,,,,0,0,,
+pip-503,4b3ee66031d6e4dcfd0fd5d2f0aadba3e8e78a827a0717e5535b9d4710b748de,noise,,,,0,0,,
+pip-504,7f73c0a725b7d6abd7df7b133a6c38e1165ebfab8c63d5b9024aa2d1b2a3790b,wake,hey Pip,Microsoft David Desktop,-1,0,1,773.62,1120.0
+pip-505,d22d7d84ac66241a88f26bd66c0fe6c606c41ad56695e10ca7e20bd0374c2a1a,near miss,hello Pete,Microsoft Zira Desktop,-1,0,0,,
+pip-506,1b8f955502c161aa72b56fe779eaa935e538631628f8f4c077184ea418b4b599,wake,hello Pip,Microsoft David Desktop,2,1,1,1058.0,1440.0
+pip-507,03c1721dd00a31429882547e68ef8fd359b615cea676fd5ad63b31efb61532ff,other speech,Good morning,Microsoft David Desktop,-2,0,0,,
+pip-508,b0baca64075edc909009fec25fbdedfa8f012d5856da1899a1b33a9775545a79,noise,,,,0,0,,
+pip-509,922889c9fccf7903ec790b68e2e8f4c7cc26e5456c865a9d3e22307095611daf,noise,,,,0,0,,
+pip-510,fb7f17b1ed1f9921f1807a5a1facd27d9abd676f4ffd42985314d1038b05e1f8,other speech,Tell me about it,Microsoft David Desktop,-2,0,0,,
+pip-511,9e94519c3a8f0b5366a8281c59d18b47051e85c23dc43d53cb6fd186ee09bb0c,near miss,hey Phil,Microsoft David Desktop,-1,0,0,,
+pip-512,885b5ed2010525b5e2e079bd2f752f0e39047c83cee3503a023263156cc36008,other speech,Take a picture,Microsoft Zira Desktop,-1,0,0,,
+pip-513,1a87e27132bce2668f4b5280bbd3f4a3ef3c292311204df3a5156687308975d5,wake,hey Pip,Microsoft Zira Desktop,-2,0,1,1404.56,1760.0
+pip-514,9d966592706715396bf5aa1c5661ae095d455021ed4dba9c02901806d0aaec0a,wake,hello Pip,Microsoft Zira Desktop,0,0,1,971.0,1440.0
+pip-515,f85ff3e336c12f28a61a7886d3924a68c782ab159ea0792376abb363fac644cd,noise,,,,0,0,,
+pip-516,631a7633134bf4d5fe4cda2103c698927ac861eafdecfedd4314a33b0fb918a3,noise,,,,0,0,,
+pip-517,185acaa4435650f25028d34f576bcd76424d6a3fc2363a5ae86600478ff5e2e6,wake,hey Pip,Microsoft Zira Desktop,1,0,1,764.94,1120.0
+pip-518,cf5f1ca7c08b41f57db0e9e42e747f8394f1182a884367b745f0220a6bbd4ffb,near miss,hello Phillip,Microsoft David Desktop,2,0,0,,
+pip-519,b21b7b3321d835501edb030cdb760e70a16dd37aad034c96da448c2a3210ce9f,near miss,hey ship,Microsoft David Desktop,2,0,0,,
+pip-520,ea1c0cd3bf9600f040a79cfc802b958aebc1427495342afc72c4c2160814c797,wake,hey Pip,Microsoft David Desktop,2,0,0,660.06,
+pip-521,2e4613721500108bedb3ea9e436504dfbb28f6919e171c0559233aaa9f65cdd6,noise,,,,0,0,,
+pip-522,8246c3cf563aca8d9b760f70da3313b3fa7f9df82dddbd448588e09c959206d4,other speech,Open the notes,Microsoft David Desktop,2,0,0,,
+pip-523,6f24d2ffcc0452ea6c7bb64335a568afc129a3eccd34b7d72200ba7a261af6ed,wake,hey Pip,Microsoft David Desktop,-2,1,1,1061.81,1440.0
+pip-524,3c096008bf56572df03d9b6f3f5d2046422560d9fdd00cdb583db59effd7197b,near miss,hey pick,Microsoft David Desktop,1,0,0,,
+pip-525,1fcaed0bb80a5c2d8c29c1a65b71c17c67048362ec034fa0607c03accda868a7,near miss,a pip,Microsoft Zira Desktop,2,0,0,,
+pip-526,51484bee66c034a2cf2e2f70ebc8b76ad4315b7c960eac726c38845b1b2c6e2c,near miss,hello tip,Microsoft David Desktop,0,0,0,,
+pip-527,7c79f1739135eff78865417f212534a53c39df10edd670cfb0e4cc8d636253c9,near miss,hello chip,Microsoft David Desktop,-2,0,0,,
+pip-528,07ea64bf09344666e9ced0a85aaefaf43faabb60c20993287faa3e23f1f005da,other speech,Tell me about it,Microsoft David Desktop,2,0,0,,
+pip-529,f37363d0df14939acaea88c354a7ea439e3c55e184bf27f8bfa726d713d2ac6d,wake,hello Pip,Microsoft David Desktop,2,0,1,702.12,1120.0
+pip-530,daca39ff1bdde317627cf1e8e5c44e75ed358fb5b87d50a99bb0449adbe67b47,other speech,Put it on the desk,Microsoft Zira Desktop,-1,0,0,,
+pip-531,e7bdb36c4cd419e88192e04e26e634da3d5025b467d8a6df95eb5b0745722664,near miss,hey ship,Microsoft Zira Desktop,-2,0,0,,
+pip-532,aa24469a3b79e3193e259eba77cd0c4c5b180201544b6565afdfb465d214b115,noise,,,,0,0,,
+pip-533,ce4cacec3107056b5b3d425438ce18c9b8cfb5cf8df147a9eef69bb1f79fd0d7,wake,hey Pip,Microsoft Zira Desktop,0,0,1,963.81,1440.0
+pip-534,7ed82a6c612bd9e64adfdf5d2a1ca9e627dac7397aa82ecf8d9d385919abfaa9,near miss,hello Phillip,Microsoft David Desktop,0,0,0,,
+pip-535,7b9942e993935a1597103063f096cdcd96f1e58069b30a2b4623f6bb94d86ce9,wake,hey Pip,Microsoft Zira Desktop,-1,0,1,1370.62,1760.0
+pip-536,6b24ebae82c1a25e5312fbcdcd2d861003417e6519337ed96c69654a6add9548,wake,hello Pip,Microsoft David Desktop,-2,1,1,1240.19,1760.0
+pip-537,f11a2100cefcebb9dca7a15533c40b36c4d8efa03a3bfc8908d890b497b1ce1c,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1269.75,1760.0
+pip-538,154921ed802e6322a227a9073efa98984e60dcc32deae58a946ababe61f57da7,other speech,The train is late,Microsoft Zira Desktop,1,0,0,,
+pip-539,d393c40270fe1c84fd5d7361cd4ed79b23f720b255bd7ba24679534622b6fbea,near miss,hello chip,Microsoft David Desktop,-2,0,0,,
+pip-540,29d36b4f8cd70e130a3acfcda55324989f57b4fd09bb76e8c090ddeedc6821f8,near miss,hello Phillip,Microsoft David Desktop,1,0,0,,
+pip-541,6dd56876efd837177d2d0603403cbd38153766fe4929fb607f6519fa6e416171,near miss,hello chip,Microsoft Zira Desktop,2,0,0,,
+pip-542,2c807bcf534c444d19b5595988fadbfa3c8e2a21233fccc165fc6e4f8e0c08f7,wake,hello Pip,Microsoft Zira Desktop,1,0,1,1181.5,1760.0
+pip-543,09398f79aaf88d516220af1061249f5f146cd0cac0be60e579a8fa891894ab86,other speech,Read the next page,Microsoft David Desktop,-2,0,0,,
+pip-544,4dc1395570e67e20d537aa6ef2beb9a6233e77a99e9a89ef59887d725c4790d3,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1427.94,1760.0
+pip-545,a4be60949ce9e146133764e69adcf1be2ab5ec03bc05314301235ed685af156f,noise,,,,0,0,,
+pip-546,5ea60a3d94c99c9015d39fb8a784c5b49ee0d7abbd5125d3ec52b639d7ea3ec4,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1556.88,2080.0
+pip-547,24235bb2827a8652db96e8b5b92abef2ef9c3f1c404a73384e1cfa6663182365,wake,hey Pip,Microsoft Zira Desktop,1,0,1,1248.44,1760.0
+pip-548,2e210185857202dcde8f44720a0aa608b648e601bd45a4b655e1416cd574cdf4,other speech,The train is late,Microsoft Zira Desktop,-1,0,0,,
+pip-549,85266bb030a83b8d82ad0df7afeefcab6d85d6cfabed6cf9463c73c2b1bf068d,noise,,,,0,0,,
+pip-550,78915c5001405171d14304b1d548716828f5519d2ba527b0891eb1bd5cbd45ed,other speech,Read the next page,Microsoft David Desktop,2,0,0,,
+pip-551,421e42b3432b7e0d6e7f67e32476e011bd0b27c5f66f12ba37b71185a4b4f993,wake,hello Pip,Microsoft Zira Desktop,-2,0,1,1608.69,2080.0
+pip-552,65d10e33378193b3734fb00f6fc75f98bb4819c355517c61c1c8662ded10149c,wake,hello Pip,Microsoft David Desktop,0,0,1,850.31,1440.0
+pip-553,c659cf37e24f56992cea4fe8bd2a817824a6a2cb062f06253bc0f4ac269e6a9e,near miss,hey pick,Microsoft David Desktop,-1,0,0,,
+pip-554,97618d3542f1c29a3ec13ac9d73df86cfacb745c8af035cd27d254acfe4df219,wake,hello Pip,Microsoft David Desktop,2,1,1,824.88,1440.0
+pip-555,9fc2780ee5efca11a595025acdb876c20d1a733dc968dfae79503734bc47cc47,other speech,What time is it,Microsoft Zira Desktop,-2,0,0,,
+pip-556,97c546b22f931815ad0a2678b3e996f18bedc41575210647fdaa78a9162dee94,other speech,Put it on the desk,Microsoft Zira Desktop,-1,0,0,,
+pip-557,5ec14dc714cde05b54825148443143cc2ccc83b8ab33eb7abc4bc80f4c94bc31,near miss,hello tip,Microsoft David Desktop,2,0,0,,
+pip-558,9131165c67cede59fe2649cd2db4808b1fa4d4628d1740ca0b77d3e8543f1e95,other speech,Please save the project,Microsoft Zira Desktop,-1,0,0,,
+pip-559,52c3d6eefdfebd0df2f7c0ae7ed0f21c31cd41348d68411a3d0e4432a4a7fecc,wake,hello Pip,Microsoft Zira Desktop,1,0,1,865.75,1440.0
+pip-560,9d96879d5d1d303cfbe19b544f854b975f3a76c7bf54063b4dcd7b6f895f9df8,near miss,hey pick,Microsoft David Desktop,2,0,0,,
+pip-561,2048b7e5be28a3e5fc3b45a2683f8dc219ce48e66a2386b8bcbaa880734c04a5,other speech,Read the next page,Microsoft Zira Desktop,2,0,0,,
+pip-562,8f3e4fd859df90db93ec480938c9c16006be91dd995d1b56b20989f7cdf25597,near miss,hey ship,Microsoft David Desktop,-2,0,0,,
+pip-563,f61ac453207b922068ba7840cd7ed4f487904a2ca4154485cca200a2d1a5f13f,wake,hey Pip,Microsoft Zira Desktop,1,0,1,1313.81,1760.0
+pip-564,0ef7398e5831b1690cf09cdcd3e3a7db5d1fcee12f9385b29f8e685eb2af31df,near miss,paper clip,Microsoft David Desktop,0,0,0,,
+pip-565,a306b91256706ae0c595dfcecb45393ff514a4013bd66e03be05b276505faea7,wake,hey Pip,Microsoft David Desktop,0,1,1,930.5,1440.0
+pip-566,2b150a383a70d044d6484ecf78dcca7041cdd569406303264229639a2404fa07,near miss,paper clip,Microsoft Zira Desktop,0,0,0,,
+pip-567,604dad52eb09f11889ea16703742b7ac3015224150e289313ac391cd2f73d775,near miss,hello Pete,Microsoft David Desktop,0,0,0,,
+pip-568,3b50f5cbfb0303c185892da66142f2b2b6eb3d1ab20fe9e9483be0154148a1af,wake,hey Pip,Microsoft David Desktop,-2,1,1,1229.44,1760.0
+pip-569,705e0ec4d2a893a2e003ac662449df98c481573793bf840d44efd338bcffddc8,wake,hello Pip,Microsoft David Desktop,2,0,1,1037.0,1440.0
+pip-570,728670884ab1b6cccaf3f883097d133fdd4d2dce954dcc4a4ca9da777c0f21ca,noise,,,,0,0,,
+pip-571,a63ff6919f9ed3d22842d1686f047d6c79d20913d6ec8ce7c80fdb18e0a3392c,wake,hello Pip,Microsoft David Desktop,2,0,1,755.44,1440.0
+pip-572,eb1f82e163d06cc18cc90739ec5625e24655f8289f7c5248725642ffe860f5e6,wake,hello Pip,Microsoft David Desktop,1,0,1,1155.5,1760.0
+pip-573,0083edd516ca585469617e1931d77c58ea4db4ee331b296ce849aff9aceffa49,near miss,hello tip,Microsoft David Desktop,0,0,0,,
+pip-574,7d26fd9ff35f92c81e9c782ceb952fb7982855f64cc168cd28cfd29d2607a47c,wake,hello Pip,Microsoft David Desktop,0,0,1,925.75,1440.0
+pip-575,f3a79d42332b05e5b0f762d2281ddc4a84a66dd3466721b7301bfb57b6d0b894,other speech,Take a picture,Microsoft David Desktop,-2,0,0,,
+pip-576,d9479c2f57485e264c05e008429ccb95d6723eeb1bdbcc5cd447431595221237,noise,,,,0,0,,
+pip-577,25a118582c6ad704e73b553ae11eda4ba7498eaaf287fc511baee3b63ac7daa3,other speech,What time is it,Microsoft Zira Desktop,2,0,0,,
+pip-578,054690839f9f7fd9ff9cc8bbd4c99b4d9be853fb2ac3019be0438b38aabe7147,noise,,,,0,0,,
+pip-579,96ce0d1c47f895904e4bb14ccc9d54d124230170f3c9749a031f3a9f34c6cdd1,near miss,paper clip,Microsoft Zira Desktop,1,0,0,,
+pip-580,a57e7d2119a9ae0941ca2a610160049386fff686254ae9c13876e5d3d9f7fda4,noise,,,,0,0,,
+pip-581,928cace75d2c8ad4f86c62addf01e515e1cd27b252271997c86186493867f5c5,other speech,Turn off the light,Microsoft Zira Desktop,-2,0,0,,
+pip-582,9e1ec32239e3e9da3ab7a0fc097d8ce6086742631dc0c5c5c8b7911b1ef90379,other speech,Read the next page,Microsoft David Desktop,0,0,0,,
+pip-583,4a4d56aedbdbaf249fa1f8556450dc6b0c5c69f9945632c7028a7576909b9d4b,wake,hey Pip,Microsoft David Desktop,-2,0,1,1114.69,1440.0
+pip-584,332ecfd9abe3bae279e1451f24908f206f37515dba061787d25a5ad3e3cc3265,noise,,,,0,0,,
+pip-585,d44bffdf0b4ebb48ee5f01d80aa49d4993287224972fe6afc660f39354c1afff,near miss,hello tip,Microsoft David Desktop,-1,0,0,,
+pip-586,7e11cb8cde7a129ed8ed630734d95d9abfe418993d1e77030ede9324f2a46553,noise,,,,0,0,,
+pip-587,02328eafa8c36ac9a43a232782222fadbb76fd682d9421e42862b06e674d6533,near miss,hey pick,Microsoft David Desktop,0,0,0,,
+pip-588,29b22aff32ad737422b343c903429c60eba12c3e15d1cbae541132b06b177331,other speech,Turn off the light,Microsoft Zira Desktop,-1,0,0,,
+pip-589,f0d9aab770ffeea8a2a24b1688f3068ede1e71db79165ddc9227769a73c8ddcd,wake,hello Pip,Microsoft Zira Desktop,2,0,1,710.19,1120.0
+pip-590,c0499627a63b510f72ab312527deb09d97930b24ca90382d08560ca0a9b0d3e3,wake,hey Pip,Microsoft Zira Desktop,2,1,1,1272.25,1760.0
+pip-591,646b72026a30615e27ac4015014ad0251417f8b35d1eb195a6443626c7ed95a7,other speech,Good morning,Microsoft Zira Desktop,-1,0,0,,
+pip-592,724dc5b3533ba9256907feab025acc38b9b3cbab3a91bd6a3f66a5fde84df77e,other speech,Put it on the desk,Microsoft David Desktop,1,0,0,,
+pip-593,17422bc7250905d25d0a7c4756a6d6df14cb673fe4bbbc270ad815c756998d99,other speech,Turn off the light,Microsoft David Desktop,-1,0,0,,
+pip-594,e8fb5c8c1f1e701bfd2bbb59c8f11f7991ce3bc9510952fc8db8ec107171896f,near miss,hey Pete,Microsoft David Desktop,-1,0,0,,
+pip-595,865abda36a3be6fb9209e06350662641702948c523140749a1ed6e1125fb4303,wake,hey Pip,Microsoft David Desktop,-1,1,0,728.75,
+pip-596,152a4e6d803b279239b9d3fb9b1dafb39c9fd473d98e66732708e57629565b41,other speech,Tell me about it,Microsoft Zira Desktop,-1,0,0,,
+pip-597,6f8d83f5a193a7a21ac4405992d8be779199b2c5a1f8aedef067ef3bc9125d0a,other speech,Good morning,Microsoft David Desktop,-1,0,0,,
+pip-598,46124208db72734d660fbea2de91d678b980e2e958cb83503618cf0eadabeabc,wake,hello Pip,Microsoft David Desktop,2,1,1,1348.31,1760.0
+pip-599,269653dbfe27c111968a13e9ee63c07775aac395fc281444ad63937a1efa4887,wake,hello Pip,Microsoft Zira Desktop,2,0,1,898.94,1440.0
+pip-600,adb31295f7354beff3c45d223f47b75d4dfa7593c8a357f4c752b80b10978c03,wake,hello Pip,Microsoft David Desktop,0,1,1,940.38,1440.0

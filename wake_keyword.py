@@ -1,0 +1,102 @@
+"""Streaming local wake detection. Only event names leave the detector process."""
+import argparse
+import ctypes
+from ctypes import wintypes
+from importlib.util import find_spec
+import json
+import os
+from pathlib import Path
+import threading
+import wave
+
+
+MODEL_DIR = Path(os.environ.get("LOCALAPPDATA","."))/"PipInference"/"wake-english-20240101"
+SUFFIX = "-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+FILES = ("tokens.txt", "encoder"+SUFFIX, "decoder"+SUFFIX, "joiner"+SUFFIX)
+KEYWORDS = Path(__file__).with_name("wake_keywords.txt")
+RATE = 16000
+BLOCK = 640
+
+
+def installed():
+    return (all((MODEL_DIR/name).is_file() for name in FILES) and
+            find_spec("sherpa_onnx") is not None and find_spec("soundcard") is not None)
+
+
+def load_model():
+    import sherpa_onnx
+    tokens,encoder,decoder,joiner = (str(MODEL_DIR/name) for name in FILES)
+    return sherpa_onnx.KeywordSpotter(tokens=tokens, encoder=encoder, decoder=decoder, joiner=joiner,
+        keywords_file=str(KEYWORDS),num_threads=1,keywords_score=1.0,keywords_threshold=.25,
+        num_trailing_blanks=1)
+
+
+def detected(model, stream, samples, rate=RATE):
+    stream.accept_waveform(rate,samples)
+    while model.is_ready(stream):
+        model.decode_stream(stream)
+        if model.get_result(stream):
+            return True
+    return False
+
+
+def check_file(model, path):
+    import numpy as np
+    stream = model.create_stream()
+    with wave.open(str(path),"rb") as wav:
+        if wav.getsampwidth()!=2:
+            raise ValueError("File input requires a PCM16 WAV.")
+        rate,channels=wav.getframerate(),wav.getnchannels()
+        while pcm := wav.readframes(max(1,round(rate*BLOCK/RATE))):
+            samples=np.frombuffer(pcm,dtype="<i2").astype("float32").reshape(-1,channels)
+            if detected(model,stream,samples.mean(axis=1)/32768.0,rate):
+                return wav.tell()/rate
+    return None
+
+
+def emit(kind,text=""):
+    print(json.dumps({"event":kind,"text":text}),flush=True)
+
+
+def follow_owner(pid):
+    kernel=ctypes.windll.kernel32
+    kernel.OpenProcess.argtypes=(wintypes.DWORD,wintypes.BOOL,wintypes.DWORD)
+    kernel.OpenProcess.restype=wintypes.HANDLE
+    handle=kernel.OpenProcess(0x00100000,False,pid)
+    if not handle:
+        raise OSError("Pip is no longer running.")
+    def wait():
+        kernel.WaitForSingleObject(wintypes.HANDLE(handle),wintypes.DWORD(0xffffffff))
+        os._exit(0)
+    threading.Thread(target=wait,daemon=True).start()
+
+
+def listen(model):
+    import soundcard
+    mic=soundcard.default_microphone()
+    stream=model.create_stream()
+    with mic.recorder(samplerate=RATE,blocksize=BLOCK*2) as recorder:
+        emit("ready",mic.id)
+        while True:
+            samples=recorder.record(numframes=BLOCK).mean(axis=1)
+            if detected(model,stream,samples):
+                break
+    emit("wake")
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wave",type=Path)
+    parser.add_argument("--owner",type=int)
+    args=parser.parse_args()
+    try:
+        if args.owner:
+            follow_owner(args.owner)
+        model=load_model()
+        if args.wave:
+            emit("ready")
+            emit("wake" if check_file(model,args.wave) is not None else "missed")
+        else:
+            listen(model)
+    except Exception as error:
+        emit("error",f"Wake detector unavailable: {error}")

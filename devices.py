@@ -10,6 +10,7 @@ from pathlib import Path
 import socket
 import sqlite3
 import tempfile
+import time
 from threading import Thread
 
 
@@ -95,6 +96,18 @@ def phone_bridge(host, port, secret, notify, capture=None, companion=None):
             parts = self.path.strip("/").split("/")
             if len(parts) < 2 or not hmac.compare_digest(parts[1].encode(), secret.encode()):
                 self.send_error(404)
+                # Let Windows deliver the rejection before closing a socket with an in-flight body.
+                try:
+                    self.connection.shutdown(socket.SHUT_WR)
+                    remaining = int(self.headers.get("Content-Length","0"))
+                    deadline = time.monotonic()+0.25
+                    while remaining>0 and time.monotonic()<deadline:
+                        self.connection.settimeout(max(.001,deadline-time.monotonic()))
+                        chunk=self.rfile.read1(min(remaining,8192))
+                        if not chunk:break
+                        remaining-=len(chunk)
+                except (OSError,ValueError):
+                    pass
                 return
             if len(parts)==3 and parts[0]=="focus" and parts[2] in {"on","off"}:
                 notify(parts[2] == "on")

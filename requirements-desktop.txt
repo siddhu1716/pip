@@ -6,3 +6,5 @@ piper-tts==1.4.2
 google-auth-oauthlib>=1.2,<2
 cryptography>=44,<50
 tokenizers>=0.21,<0.24
+sherpa-onnx==2.0.3
+SoundCard>=0.4.5,<0.5

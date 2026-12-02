@@ -14,6 +14,8 @@ if not exist ".venv\Scripts\python.exe" (
 if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" pip_speech.py
 if errorlevel 1 goto failed
+".venv\Scripts\python.exe" scripts\setup_wake.py
+if errorlevel 1 echo The optional keyword model could not be installed. Pip can use Windows speech. Run setup again to retry.
 ".venv\Scripts\python.exe" scripts\setup_local.py --start
 if errorlevel 1 goto failed
 call "Start Pip.cmd"
