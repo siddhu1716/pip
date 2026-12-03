@@ -13,10 +13,22 @@ final class DeskUITests: XCTestCase {
     }
 
     private func textVisible(_ text: String, in app: XCUIApplication) {
-        // WebKit can expose adjacent display text as a single accessibility node.
-        let named = NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", text, text, text)
-        let match = app.windows["Pip Desk"].descendants(matching: .any).matching(named).firstMatch
-        XCTAssertTrue(match.waitForExistence(timeout: 15), "Missing \(text) in \(app.debugDescription)")
+        // WebKit exposes text in labels, titles and string values. Scrollbars
+        // also appear in this tree, and their numeric values cannot be searched.
+        @MainActor func includesText(_ node: any XCUIElementSnapshot) -> Bool {
+            if node.label.contains(text) || node.title.contains(text) || (node.value as? String)?.contains(text) == true {
+                return true
+            }
+            return node.children.contains { includesText($0) }
+        }
+
+        let window = app.windows["Pip Desk"]
+        let deadline = Date(timeIntervalSinceNow: 15)
+        repeat {
+            if let snapshot = try? window.snapshot(), includesText(snapshot) { return }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        } while Date() < deadline
+        XCTFail("Missing \(text) in \(app.debugDescription)")
     }
 
     func testSaveRestartSearchAndOpenOriginal() throws {
