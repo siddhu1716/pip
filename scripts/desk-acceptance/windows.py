@@ -131,13 +131,17 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
                     f"SELECT CommandLine FROM Win32_Process WHERE ParentProcessId={process.pid} "
                     "AND Name='msedgewebview2.exe'"
                 )
+                virtual_input = False
                 for child in children:
                     args = child.CommandLine or ""
+                    virtual_input |= "--use-fake-device-for-media-stream" in args and str(microphone) in args
                     print("Installed WebView test configuration", {
                         "virtual_microphone": "--use-file-for-fake-audio-capture" in args,
                         "debugger_requested": "--remote-debugging-port=" in args,
                         "temporary_profile": str(webview_profile).lower() in args.lower(),
                     }, flush=True)
+                if not virtual_input:
+                    raise AssertionError("The hosted Desk did not attach the file-backed virtual microphone")
             yield desk, process.pid, win.handle
         except Exception:
             print("Accessible Pip content:", [

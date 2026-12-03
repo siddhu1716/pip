@@ -7,6 +7,7 @@ import sys
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 
 FIXTURE = Path(__file__).with_name("fixtures") / "open-vs-code.wav"
@@ -52,6 +53,48 @@ def microphone_file(work):
         fixture.writeframes(b"\0" * source.getframerate() * source.getsampwidth())
         fixture.writeframes(source.readframes(source.getnframes()))
     return path
+
+
+@contextmanager
+def hosted_microphone(executable, path):
+    if path is None:
+        yield
+        return
+    import winreg
+
+    # Elevated WebView2 hosts ignore additional browser arguments from the
+    # process environment. Configure only Pip's fixture device on the hosted VM.
+    # Microsoft Learn: WebView2 security, "For an elevated host app".
+    if (
+        os.environ.get("GITHUB_ACTIONS") != "true"
+        or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+        or executable.name != "pip-desktop.exe"
+    ):
+        raise RuntimeError(
+            "The virtual device is limited to the disposable installed Desk test"
+        )
+    key_name = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+    flags = (
+        "--use-fake-device-for-media-stream --use-fake-ui-for-media-stream "
+        f'--use-file-for-fake-audio-capture="{path.resolve(strict=True)}%noloop"'
+    )
+    with winreg.CreateKeyEx(
+        winreg.HKEY_LOCAL_MACHINE,
+        key_name,
+        0,
+        winreg.KEY_READ | winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY,
+    ) as key:
+        try:
+            winreg.QueryValueEx(key, executable.name)
+        except FileNotFoundError:
+            pass
+        else:
+            raise RuntimeError("This runner already configures WebView options for Pip")
+        winreg.SetValueEx(key, executable.name, 0, winreg.REG_SZ, flags)
+        try:
+            yield
+        finally:
+            winreg.DeleteValue(key, executable.name)
 
 
 def native_launch(desk, evidence):

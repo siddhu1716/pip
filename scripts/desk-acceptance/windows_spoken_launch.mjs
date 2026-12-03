@@ -1,8 +1,8 @@
 import {readFile, writeFile} from "node:fs/promises";
 import {withDesk} from "./windows_webview.mjs";
 
-const [port, fixture, destination] = process.argv.slice(2);
-async function speak(encoded) {
+const [port, fixture, destination, feedback = "Opening VS Code."] = process.argv.slice(2);
+async function speak(encoded, expected) {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function button(label) {
     for (let i=0;i<160;i++) {
@@ -31,7 +31,7 @@ async function speak(encoded) {
     const status = document.querySelector(".commands-panel p[role=status]");
     await new Promise((resolve,reject) => {
       const reporter = new MutationObserver(() => {
-        if (status.textContent !== "Opening VS Code.") return;
+        if (status.textContent !== expected) return;
         trace.ack_ms = Date.now();
         clearTimeout(timeout);
         reporter.disconnect();
@@ -39,7 +39,7 @@ async function speak(encoded) {
       });
       const timeout = setTimeout(() => {
         reporter.disconnect();
-        reject(Error("No VS Code launch acknowledgement. Desk: " + status.textContent));
+        reject(Error("Transcript: " + document.getElementById("pip-command").value + "; Desk: " + status.textContent));
       }, 15000);
       reporter.observe(status,{childList:true, characterData:true, subtree:true});
       finish.click();
@@ -55,7 +55,7 @@ async function speak(encoded) {
 }
 const encoded = (await readFile(fixture)).toString("base64");
 const trace = await withDesk(port, async read => {
-  const result = await read("Runtime.evaluate", {expression:`(${speak.toString()})(${JSON.stringify(encoded)})`,
+  const result = await read("Runtime.evaluate", {expression:`(${speak.toString()})(${JSON.stringify(encoded)},${JSON.stringify(feedback)})`,
     awaitPromise:true, returnByValue:true, userGesture:true});
   if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? "Speech check failed");
   return result.result.value;

@@ -115,6 +115,7 @@ def provider_stores(work):
 
 def exercise(executable, work, picker_folder, evidence):
     from windows import launch, press_button, control, fill, visible_text, wait_for
+    from windows_spoken_launch import hosted_microphone
 
     env = provider_stores(work)
 
@@ -128,14 +129,17 @@ def exercise(executable, work, picker_folder, evidence):
             from windows_spoken_launch import microphone_file
 
             microphone = microphone_file(work)
-        with launch(
-            executable,
-            profile,
-            picker_folder,
-            extra_env=env,
-            accounting_job=accounting_job,
-            microphone=microphone,
-        ) as (desk, pid, _):
+        with (
+            hosted_microphone(executable, microphone),
+            launch(
+                executable,
+                profile,
+                picker_folder,
+                extra_env=env,
+                accounting_job=accounting_job,
+                microphone=microphone,
+            ) as (desk, pid, _),
+        ):
             press_button(desk, "Commands and sessions")
             if not enabled:
                 for name in (
