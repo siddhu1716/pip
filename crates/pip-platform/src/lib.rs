@@ -20,11 +20,25 @@ pub fn pick_screenshot(parent: &WebviewWindow) -> Result<Option<PathBuf>, String
 }
 
 pub fn pick_legacy_profile(parent: &WebviewWindow) -> Result<Option<PathBuf>, String> {
-    parent
+    let picker = parent
         .dialog()
         .file()
         .set_parent(parent)
-        .set_title("Choose your old Pip folder")
+        .set_title("Choose your old Pip folder");
+    #[cfg(windows)]
+    let picker = {
+        use tauri::Manager;
+        let known = parent
+            .path()
+            .local_data_dir()
+            .ok()
+            .map(|base| base.join("DeskBuddyPersonal"));
+        match known.filter(|folder| folder.join("journal.sqlite").is_file()) {
+            Some(folder) => picker.set_directory(folder),
+            None => picker,
+        }
+    };
+    picker
         .blocking_pick_folder()
         .map(|folder| {
             folder
