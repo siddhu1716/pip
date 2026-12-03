@@ -37,7 +37,8 @@ class ProjectContinuityTest(unittest.TestCase):
                 workspace = Path(folder) / "Orchard"
                 workspace.mkdir()
                 app.j.set("cli_sessions", json.dumps({"Orchard":["Claude", str(workspace), "local-fixture"]}))
-                app.close()
+                with patch("buddy.messagebox.askyesno", return_value=True):
+                    app.close()
                 app = App(tk.Tk(), Path(folder))
                 app.mini.populate_menu()
                 app.mini.resume_menu.invoke("Orchard")
@@ -60,7 +61,8 @@ class ProjectContinuityTest(unittest.TestCase):
                 self.assertIsNone(app.hint_id)
                 self.assertFalse(app.save_hint.winfo_ismapped())
             finally:
-                app.close()
+                with patch("buddy.messagebox.askyesno", return_value=True):
+                    app.close()
 
     def test_switch_projects_and_keep_version_history(self):
         with tempfile.TemporaryDirectory() as folder:

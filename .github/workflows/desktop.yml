@@ -35,3 +35,6 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "PIP_CORE_SETUP_SIM=$build/Release/pip_core_setup.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - run: python -m unittest discover -s tests -v
+      - name: Check pending phone captures in Edge
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests/browser -v

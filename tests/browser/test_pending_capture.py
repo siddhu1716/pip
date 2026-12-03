@@ -35,7 +35,7 @@ class PendingCaptureTest(unittest.TestCase):
                     page.locator('[name="code"]').fill(store.invite("Personal phone","phone"))
                     page.get_by_role("button", name="Pair with Pip").click()
                     expect(page.locator("#desk")).to_be_visible()
-                    page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+                    page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000)
                     page.reload()
                     expect(page.locator("#desk")).to_be_visible()
 
