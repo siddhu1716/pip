@@ -1,3 +1,6 @@
+pub mod migration;
+pub mod work;
+
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Cursor, ErrorKind, Read, Write};
@@ -20,6 +23,7 @@ const COLUMNS: &str = "capture_id, id, filename, project, reason, origin, create
 #[derive(Debug)]
 pub enum LibraryError {
     Input(&'static str),
+    Migration(String),
     Storage(io::Error),
     Database(rusqlite::Error),
 }
@@ -28,6 +32,7 @@ impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Input(message) => f.write_str(message),
+            Self::Migration(message) => f.write_str(message),
             Self::Storage(e) => write!(f, "Pip couldn't access the screenshot or its local library ({e})."),
             Self::Database(_) => f.write_str("Pip couldn't read or write its local library. Check free space and access, then try again."),
         }
@@ -94,7 +99,8 @@ impl Library {
         };
         let mut db = library.connect(true)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        match tx.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))? {
+        let version = tx.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))?;
+        match version {
             0 => {
                 let tables: i64 = tx.query_row(
                     "SELECT count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'",
@@ -108,13 +114,19 @@ impl Library {
                 }
                 tx.execute_batch(include_str!("schema.sql"))?;
             }
-            1 => {}
+            1 | 2 => {}
             _ => {
                 return Err(LibraryError::Input(
                     "This library needs a newer version of Pip.",
                 ))
             }
         }
+        if version < 2 {
+            tx.execute_batch(work::SCHEMA)?;
+            tx.execute_batch(include_str!("migration.sql"))?;
+            tx.pragma_update(None, "user_version", 2)?;
+        }
+        migration::cleanup(&library.root, &tx)?;
         tx.commit()?;
         Ok(library)
     }
