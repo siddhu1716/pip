@@ -101,7 +101,7 @@ class SavedItems:
         else:
             db.execute("INSERT INTO saves(id,kind,source,title,note,project,ocr,added) VALUES(?,?,?,?,?,?,?,?)",
                        (ident,kind,source,title,note,project,ocr,recorded_at))
-            if kind in ("Image","Video","Link"):
+            if kind == "Link":
                 db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
         db.execute("INSERT OR IGNORE INTO source_event(artefact,origin,recorded_at) VALUES(?,?,?)",
                    (ident, origin, recorded_at))

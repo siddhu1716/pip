@@ -309,10 +309,12 @@ class SavesPanel:
         self.app.task("Importing files", collect, done)
 
     def index_next(self):
+        if not self.link_previews.get():
+            return
         from media_context import analyze
         with self.library.connection() as db:
-            row=db.execute("SELECT s.* FROM media_queue q JOIN saves s ON s.id=q.id WHERE q.next_try<=? AND (s.kind!='Link' OR ?)"
-                           " ORDER BY q.attempts,s.added LIMIT 1",(time.time(),self.link_previews.get())).fetchone()
+            row=db.execute("SELECT s.* FROM media_queue q JOIN saves s ON s.id=q.id WHERE q.next_try<=? AND s.kind='Link'"
+                           " ORDER BY q.attempts,s.added LIMIT 1",(time.time(),)).fetchone()
         if not row:return
         item=dict(row)
         self.app.indexing=True

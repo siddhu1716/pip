@@ -111,7 +111,7 @@ def import_library(lib, source):
                             continue
                         db.execute("INSERT INTO saves(" + ",".join(FIELDS) + ") VALUES(" + ",".join("?" for _ in FIELDS) + ")",
                                    tuple(row[f] for f in FIELDS))
-                        if row["kind"] != "Note" and not row["analysis"]:
+                        if row["kind"] == "Link" and not row["analysis"]:
                             db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)", (row["id"],))
                         count += 1
                     for entry in sources:
