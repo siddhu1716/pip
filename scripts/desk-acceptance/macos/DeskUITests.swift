@@ -1,9 +1,22 @@
 import AppKit
-import CryptoKit
 import XCTest
 
 @MainActor
 final class DeskUITests: XCTestCase {
+    private let project = "Desk lamp"
+    private let reason = "Remember the brass retaining hinge"
+
+    private struct Scenario: Decodable {
+        let app: String
+        let source: String
+        let digest: String
+    }
+
+    private func scenario() throws -> Scenario {
+        let config = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Scenario", withExtension: "plist"))
+        return try PropertyListDecoder().decode(Scenario.self, from: Data(contentsOf: config))
+    }
+
     private func control(_ app: XCUIApplication, types: [XCUIElement.ElementType], names: [String]) throws -> XCUIElement {
         let wanted = NSPredicate(format: "elementType IN %@ AND (identifier IN %@ OR label IN %@ OR title IN %@ OR placeholderValue IN %@)",
                                  types.map { NSNumber(value: $0.rawValue) }, names, names, names, names)
@@ -31,17 +44,11 @@ final class DeskUITests: XCTestCase {
         XCTFail("Missing \(text) in \(app.debugDescription)")
     }
 
-    func testSaveRestartSearchAndOpenOriginal() throws {
+    func testSaveAndQuit() throws {
         continueAfterFailure = false
-        let config = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Scenario", withExtension: "plist"))
-        let paths = try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: config))
-        let appURL = URL(fileURLWithPath: try XCTUnwrap(paths["app"]))
-        let source = URL(fileURLWithPath: try XCTUnwrap(paths["source"]))
-        let evidence = URL(fileURLWithPath: try XCTUnwrap(paths["evidence"]))
-        let bytes = try Data(contentsOf: source)
-        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        let project = "Desk lamp"
-        let reason = "Remember the brass retaining hinge"
+        let paths = try scenario()
+        let appURL = URL(fileURLWithPath: paths.app)
+        let source = URL(fileURLWithPath: paths.source)
         let app = XCUIApplication(url: appURL)
         app.launch()
         defer { app.terminate() }
@@ -72,18 +79,19 @@ final class DeskUITests: XCTestCase {
 
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
-        try FileManager.default.moveItem(at: source, to: source.deletingLastPathComponent().appendingPathComponent("moved.png"))
-        // Relaunch the installed executable with outbound IP connections denied for
-        // this process. Launch Services, XCTest and the host runner stay online.
-        let offline = Process()
-        offline.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
-        offline.arguments = ["-f", try XCTUnwrap(paths["policy"]),
-                             try XCTUnwrap(Bundle(url: appURL)?.executableURL).path]
-        try offline.run()
-        defer { if offline.isRunning { offline.terminate() } }
+    }
+
+    func testSearchOfflineAndOpenOriginal() throws {
+        continueAfterFailure = false
+        let paths = try scenario()
+        let source = URL(fileURLWithPath: paths.source)
+        let app = XCUIApplication(url: URL(fileURLWithPath: paths.app))
+        let pidFile = source.deletingLastPathComponent().appendingPathComponent("offline.pid")
+        let pidText = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let offlinePID = try XCTUnwrap(Int32(pidText))
         XCTAssertTrue(app.windows["Pip Desk"].firstMatch.waitForExistence(timeout: 20), "The installed app did not relaunch offline")
         app.activate()
-        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offline.processIdentifier,
+        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offlinePID,
                        "XCTest must drive the offline process")
         let search = try control(app, types: [.searchField, .textField], names: ["Search saved screenshots", "Search by reason, project or filename"])
         search.click()
@@ -96,14 +104,14 @@ final class DeskUITests: XCTestCase {
         }
         let window = app.windows["Pip Desk"].firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        try window.screenshot().pngRepresentation.write(to: evidence.appendingPathComponent("macos-desk.png"))
-        let original = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/app.pipcompanion.desk/originals/\(digest).png")
+        let capture = XCTAttachment(data: window.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        capture.name = "macos-desk"
+        capture.lifetime = .keepAlways
+        add(capture)
         let viewerURL = try XCTUnwrap(NSWorkspace.shared.urlForApplication(toOpen: source.deletingLastPathComponent().appendingPathComponent("moved.png")))
         try control(app, types: [.button], names: ["Open original"]).click()
         let viewer = XCUIApplication(url: viewerURL)
-        let document = viewer.windows.matching(NSPredicate(format: "title CONTAINS %@ OR label CONTAINS %@", digest, digest)).firstMatch
+        let document = viewer.windows.matching(NSPredicate(format: "title CONTAINS %@ OR label CONTAINS %@", paths.digest, paths.digest)).firstMatch
         XCTAssertTrue(document.waitForExistence(timeout: 20), "The PNG viewer did not open the managed original. \(viewer.debugDescription)")
-        XCTAssertEqual(try Data(contentsOf: original), bytes)
     }
 }

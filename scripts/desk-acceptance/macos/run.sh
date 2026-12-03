@@ -19,15 +19,16 @@ evidence="$(cd "$1" && pwd)"
 scratch="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/pip-desk-ui.XXXXXX")"
 cp "$here/project.yml" "$here/DeskUITests.swift" "$scratch/"
 cp "$repo/crates/pip-core/tests/fixtures/screenshot.png" "$scratch/hinge drawing.png"
-python3 - "$scratch" "$app" "$evidence" "$here/offline.sb" <<'PY'
+python3 - "$scratch" "$app" "$here/offline.sb" <<'PY'
 import errno
+import hashlib
 import plistlib
 import socket
 import subprocess
 import sys
 from pathlib import Path
 
-scratch, app, evidence, policy = map(Path, sys.argv[1:])
+scratch, app, policy = map(Path, sys.argv[1:])
 # A real listener distinguishes a sandbox denial from a service being offline.
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
@@ -40,14 +41,47 @@ with socket.socket() as listener:
     if int(check.strip()) not in (errno.EACCES, errno.EPERM):
         raise SystemExit("The offline profile did not deny the test connection.")
 with (scratch / "Scenario.plist").open("wb") as target:
-    plistlib.dump({"app": str(app.resolve()), "source": str(scratch / "hinge drawing.png"),
-                   "evidence": str(evidence), "policy": str(policy)}, target)
+    source = scratch / "hinge drawing.png"
+    plistlib.dump({"app": str(app.resolve()), "source": str(source),
+                   "digest": hashlib.sha256(source.read_bytes()).hexdigest()}, target)
 PY
 
 command -v xcodegen >/dev/null || brew install xcodegen
 cd "$scratch"
 xcodegen generate
-xcodebuild -project DeskAcceptance.xcodeproj -scheme DeskAcceptance -destination 'platform=macOS' \
-  -derivedDataPath "$scratch/build" -resultBundlePath "$evidence/Desk.xcresult" \
-  -parallel-testing-enabled NO test
-test -s "$evidence/macos-desk.png"
+build=(-project DeskAcceptance.xcodeproj -scheme DeskAcceptance -destination 'platform=macOS'
+  -derivedDataPath "$scratch/build" -parallel-testing-enabled NO)
+xcodebuild "${build[@]}" -resultBundlePath "$evidence/Save.xcresult" \
+  -only-testing:DeskUITests/DeskUITests/testSaveAndQuit test
+
+# Keep the UI test host sandboxed. The host shell owns the fixture and relaunches
+# the packaged executable with outbound IP denied for that process only.
+mv "$scratch/hinge drawing.png" "$scratch/moved.png"
+test ! -e "$scratch/hinge drawing.png"
+executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+/usr/bin/sandbox-exec -f "$here/offline.sb" "$app/Contents/MacOS/$executable" >"$scratch/offline.log" 2>&1 &
+offline_pid=$!
+trap 'kill "$offline_pid" 2>/dev/null || true' EXIT
+echo "$offline_pid" > "$scratch/offline.pid"
+xcodebuild "${build[@]}" -resultBundlePath "$evidence/Desk.xcresult" \
+  -only-testing:DeskUITests/DeskUITests/testSearchOfflineAndOpenOriginal test-without-building
+
+digest=$(/usr/libexec/PlistBuddy -c 'Print :digest' "$scratch/Scenario.plist")
+cmp "$scratch/moved.png" "$HOME/Library/Application Support/app.pipcompanion.desk/originals/$digest.png"
+xcrun xcresulttool export attachments --path "$evidence/Desk.xcresult" --output-path "$scratch/attachments"
+python3 - "$scratch/attachments" "$evidence/macos-desk.png" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+attachments, output = map(Path, sys.argv[1:])
+manifest = json.loads((attachments / "manifest.json").read_text())
+captures = [attachments / item["exportedFileName"] for test in manifest for item in test["attachments"]
+            if "macos-desk" in item["suggestedHumanReadableName"]]
+if len(captures) != 1:
+    raise SystemExit(f"Expected one macOS Desk window capture in {manifest}")
+capture = captures[0].read_bytes()
+if not capture.startswith(b"\x89PNG\r\n\x1a\n"):
+    raise SystemExit("The Desk window capture is not a PNG")
+output.write_bytes(capture)
+PY
