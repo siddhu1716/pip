@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import time
 from contextlib import closing
 import uuid
@@ -230,7 +229,8 @@ def measure_session_form(desk, evidence):
 
     uia = IUIA().iuia
     root = desk.element_info.element
-    named = lambda label: uia.CreatePropertyCondition(30005, label)
+    def named(label):
+        return uia.CreatePropertyCondition(30005, label)
     # This last fixture is created only after the Desk restarts. Count all rows
     # before timing to verify that discovery and the cross-surface merge finished.
     wait_for(
