@@ -1,6 +1,6 @@
 # Coordinating Pip on Windows and Apple
 
-Pip helps someone save something worth returning to, remember the next step on a project, and spend a focus session on it. Use the product summary linked from the README for direction. Use the platform source and acceptance results for claims about what works today.
+Follow the [frozen product plan](docs/product-plan.md) for scope, focus behavior, milestones and acceptance. Use the platform source and acceptance results for claims about what works today. The Windows and Apple chats use the same plan.
 
 ## Platform ownership
 

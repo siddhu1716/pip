@@ -1,5 +1,7 @@
 # Pip
 
+[Final product plan, milestones and platform handoff](docs/product-plan.md) · [Download the Word edition](website/dist/Pip-product-summary.docx)
+
 Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk. Start a focus session beside Sprout to work on your next step. Brick-style phone controls and an optional physical companion are on the roadmap.
 
 ![Pip reacting on the desktop](Pip-preview.gif)

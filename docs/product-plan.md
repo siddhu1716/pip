@@ -1,0 +1,76 @@
+# Pip product plan
+Frozen scope for the Windows, macOS, phone and desk companion releases · 3 December 2026
+
+Pip helps a software engineer return to a project and protect the time to work on it. Sprout is the same green, two-leaf character on the laptop, phone and desk. The laptop holds the project memory. A tap on the shared dock starts a personal focus session on the phone.
+
+### The experience we are building
+In the evening, send Pip a screenshot or a reel link and a few words about why it matters. Ask for it back in the same conversation. The next morning, tap the dock. On the laptop Sprout shows the next step and one relevant save. Choose to open the correct folder or coding session. On returning to the dock, finish phone focus and leave the next checkpoint.
+
+- **On the desk.** Give the physical Sprout expressive eyes and an obvious tap spot. Validate the gesture with a passive NFC tag before building the electronics.
+- **On the laptop.** Keep Sprout at the screen edge. Clicking opens Ask, Talk, Circle or Focus. Show the current project, one next step and one relevant save. Expose what the microphone and model are doing.
+- **On the phone.** Support a short message and the share sheet. Keep each person’s app selection, active focus and private captures separate, even when two people use the same dock.
+
+### Scope and focus behavior
+The first release covers physical focus, capture and recall, return to a project, and a small set of desktop actions for engineers. The laptop timer measures work time. Selected apps stay blocked when the laptop timer ends. The owner taps the same dock again to unblock them. If the dock is lost, the owner can recover access on their own phone. Test both paths on each supported phone.
+
+Keep push-to-talk, explanations of a selected screen region, and meeting notes that a person explicitly starts or imports. Keep existing integrations available. Defer screen drawing, shopping, proactive wellness prompts and a wearable voice client. Continuous recording, private Instagram crawling and unrelated app automation are outside the frozen release. New ideas can be discussed after the acceptance gates close.
+
+## What works today
+Evidence snapshot · 3 December 2026. Branch functionality, simulator results, and physical trials are recorded separately.
+
+- **Windows.** On `codex/windows` at `d803682`, Sprout saves notes, links and media in a local SQLite profile, restores checkpoints and timers, answers visual questions, opens folders and VS Code, and starts, resumes or checks linked Claude Code and Copilot sessions. A finished assistant turn and an explicitly completed task have different statuses. All 92 hosted Windows tests passed. [Windows acceptance](https://github.com/siddhu1716/pip/actions/runs/47078404825)
+- **macOS.** On `codex/macos-ios` at `1e04a60`, a full desktop setup adds the shared workflow to the native launcher. The branch includes native capture, speech, Finder and Terminal actions. The Mac build, Windows regression run and iOS Simulator build all passed on that revision. The Mac package is a developer build with ad-hoc signing. [Mac checks](https://github.com/siddhu1716/pip/actions/runs/47088947469) · [Windows checks on the Apple branch](https://github.com/siddhu1716/pip/actions/runs/47088947490) · [iOS Simulator](https://github.com/siddhu1716/pip/actions/runs/47088945426)
+- **Phone focus.** The iOS prototype can request Family Controls permission, apply shields and expose a Shortcut action. Its start path currently contacts the laptop first. Android preview controls desktop focus. Independent offline phone enforcement on real devices is open. [iOS focus code](https://github.com/siddhu1716/pip/blob/1e04a60/mobile/ios/App/PipApp.swift) · [Android preview](https://github.com/siddhu1716/pip/blob/d803682/mobile/README.md)
+- **Phone memory.** The Telegram inbox receives explicit shares while Pip runs. The paired browser can save and search on private Wi-Fi. Simulated phones have separate credentials but search the paired laptop library. Same-chat recall, offline delivery recovery, and a physical two-owner dock test are release work. [Phone setup](https://github.com/siddhu1716/pip/blob/d803682/PHONE_SETUP.md) · [Endpoint checks](https://github.com/siddhu1716/pip/blob/d803682/docs/acceptance.md)
+- **Voice and hardware.** Laptop inference, speech and push-to-talk have fixture coverage. Real-room wake reliability is open. The StickS3 K150 firmware, virtual board, animations and printable shell exist. Physical NFC range, button feel, reconnect, audio and battery life need hardware. [Desktop measurements](https://github.com/siddhu1716/pip/blob/d803682/docs/desktop-companion-report.md) · [Shell and fit gauge](https://github.com/siddhu1716/pip/blob/d803682/wearable/body/README.md)
+
+## Milestones and acceptance
+Work can proceed on independent desktop and phone checks in parallel. A passing simulation closes only the software part of a gate. Record the build, fixture or device, observed result and remaining gaps.
+
+### 1. Protect focus with one shared dock
+The Apple track owns iPhone enforcement and recovery. Apply the selected shields on the phone when the laptop sleeps or Wi-Fi is off. Persist the state through relaunch, handle denied or revoked permission, and support the agreed finish and lost-dock recovery rules. Desktop synchronization can catch up on reconnect.
+
+The Windows track owns the desktop receiver and its compatibility tests. Use one passive tag with two independently configured phones. Starting or ending A’s session must leave B’s session, app choices and private saves alone. A dock tap starts or ends focus on the phone that scanned it. Pairing with a laptop requires that laptop owner’s credentials. Qualify iPhone first. For Android, establish the supported enforcement mechanism for the chosen distribution channel and run the same physical tests before claiming parity.
+
+### 2. Recover yesterday’s material and act on it
+First prove Telegram capture, acknowledgement and private same-chat recall using one link, one screenshot and their reasons. Test repeats, interruption, an unavailable receiver and a request from a different sender. On a phone client, keep a pending capture through a disconnect and show when delivery succeeds. A duplicate retry should yield one durable save.
+
+Use one acceptance story on both desktops. Save two projects with similar material, restart Pip, resume the intended checkpoint, show the original with its reason, and open the correct workspace or linked coding session. Test cancelling a visual or voice request. Then use real saves for a week and record which resurfaced items actually helped someone resume work.
+
+### 3. Qualify the physical Sprout and package the desktop builds
+Bench-test the stock K150 before printing a case. Test the eyes, both buttons, shake, USB reconnect and the tag’s read range in its intended position. Measure battery behavior and test mute, capture and playback on hardware before promising voice from the robot. Keep project memory and inference on the laptop.
+
+Run fresh-install, signed-distribution where applicable, microphone, screen-access and accessibility checks on real Windows and Mac systems. Verify the selected Telegram path with an owner-controlled bot and the phone blocker on real iOS and Android hardware. Track optional Gmail consent separately. Publish platform claims only for checks with evidence.
+
+## Products and technical references
+Each reference supplies an interaction or a test. Studying a reference does not extend Pip’s release scope.
+
+- **Brick.** Study the physical start and return gesture, leaving the dock behind and using one object with independently configured phones. [Brick](https://getbrick.com/)
+- **Opal.** Study how a person chooses apps, sees focus state and understands how a session ends. [Opal](https://opalapp.com/)
+- **Hey Taby.** Study asking about a circled detail, push-to-talk, cancellation and visual explanation. Screen annotation remains later work. [Hey Taby](https://www.heytaby.com/)
+- **Dexter.** Study short typed or spoken commands with visible outcomes. Pip adapts the pattern to opening a project or checking a coding session. [Dexter](https://dextercopilot.ai/)
+- **LivingAI AIBI Pocket Pet.** Use the portable character, recognizable expressions and gentle reminders as design references. User-started meeting capture is Pip’s own design choice. [AIBI](https://living.ai/aibi/)
+- **Kami.** Study sending an item as casually as messaging a friend, recalling it in that conversation, and resurfacing a useful save. For Pip, a project and a reason give the save its context. [Kami](https://kami.so/)
+
+### Earlier engineering references
+- **Phone focus and capture.** Foqos is a reference for an NFC-triggered iPhone focus profile. ActivityWatch and CopyQ are earlier references for opt-in activity and explicit capture. [Foqos](https://github.com/awaseem/foqos) · [ActivityWatch](https://github.com/ActivityWatch/activitywatch) · [CopyQ](https://github.com/hluk/CopyQ)
+- **Reference board and firmware.** StickS3 K150 is the bench target. Pixel-Pets informs gesture behavior, Stack-chan M5Stack-Avatar informs expressions, Xiaozhi ESP32 informs audio transport, M5StickS3 Demo provides diagnostics and Meta Muse Gadget SDK is a board and mobile reference. [Hardware inventory and pinned upstreams](https://github.com/siddhu1716/pip/blob/d803682/README.md#voice-and-upstream-projects)
+- **Other robot studies.** Tiny Engineer, QBIT, TongDou V9 and Sarah Li’s Build a Tiny Desk Robot are references for poses, small displays, voice and laptop-hosted memory. [Original project links](https://github.com/siddhu1716/pip/blob/d803682/README.md#voice-and-upstream-projects)
+
+## Development skills and plugins
+Use tools only for an acceptance question in the frozen plan. Developer tooling is separate from the software a Pip user installs.
+
+- **Implementation.** Use the Codex repo workflow, Git, and the existing platform test suites. Apply the Multica repository’s Karpathy-inspired guidance by stating assumptions, choosing the smallest sufficient change, keeping the diff focused, and verifying the requested outcome. It is third-party guidance and can be read directly in either chat. [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)
+- **Apple interaction.** Use `hig-platforms`, `hig-patterns`, `hig-components-controls` and `hig-components-status` for app selection, permissions, offline focus and recovery. Use `uiuxdesigner:accessibility-audit` for shared checks. Verify keyboard behavior, Narrator on Windows and VoiceOver on Apple hardware.
+- **Product research.** Use `reverse-engineer-anything` for a specific unresolved question about shipped behavior. Start with existing Taby and Dexter reports. Use source inspection for Pip. Measure real behavior when a static package cannot establish latency, power use or microphone reliability. [Taby report](https://github.com/siddhu1716/pip/blob/d803682/docs/voice-stack-review.md) · [Dexter report](https://github.com/siddhu1716/pip/blob/d803682/docs/dexter-windows-review.md)
+- **GitHub and browser testing.** Use the GitHub connector or authenticated GitHub CLI for branch comparisons, scoped PRs and Actions results. Use the browser or Playwright against the phone controller with synthetic data. Use the computer-use plugin for native UI checks when it helps. Xcode and native Windows test tools cover device permissions and desktop actions.
+- **Diagnostics and publishing.** Use WPR/WPA or py-spy for a measured Windows regression, Instruments for a Mac regression, and Ruff with existing tests for Python changes. Use the Documents skill to render and inspect the Word edition. Gmail, Telegram and coding CLIs are product integrations with separate qualification. Use fixtures for routine tests.
+
+## Working agreement and handoff
+Windows owns `codex/windows`, the Windows receiver, Windows acceptance and the Windows side of shared features. Apple owns `codex/macos-ios`, `macos/`, `mobile/ios/` and physical Apple checks. The Android client belongs to the phone focus milestone and needs an Android device owner for qualification. Coordinate changes to shared Python code, the pairing API, focus semantics and checkpoint data through one owner and one example that both platforms can run.
+
+**Development loop.** Fetch both remote branches, pick the next unfinished acceptance case, reproduce it, make the smallest change, and run its focused check plus the applicable suite. Commit and push the tested change to the owning branch. Check CI, fix failures, and record the commit, result, remaining external dependency and next action. Move to another independent case if hardware or an account is unavailable. Stop when all assigned gates have evidence or further progress requires the owner. Use a reviewed integration into `main`.
+
+**First shared example.** One dock, two phones and a sleeping laptop. Phone A starts focus offline while B remains usable. B can start its own session. Restart A, reconnect the laptop, then finish A and check that B keeps its state. Repeat with a lost-dock recovery on A. Record the phone OS, build revision and observed enforcement. Both desktop tracks can test independent focus and project-recall behavior while phones are being qualified.
+
+**Prompt for the Mac Codex chat.** Stay on `codex/macos-ios` and preserve local edits. Fetch origin and read `git show origin/codex/windows:docs/product-plan.md` and the repository’s `AGENTS.md`. Treat the plan as frozen. Start with the iOS focus start path while Windows is asleep, then run the two-phone scenario above. Keep selected apps blocked after timer expiry until the owner taps the same dock again or uses lost-dock recovery. Run focused tests, Mac desktop checks and the iOS Simulator build. Push tested commits to the Apple branch, check CI, record physical-device gaps, and continue through the remaining Apple acceptance cases. Coordinate shared API changes before implementation.
