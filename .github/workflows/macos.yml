@@ -52,6 +52,7 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$RUNNER_TEMP/pip-mac/download/Pip.app/Contents/Resources/Desktop"
           python macos/Checks/desktop.py
+          python -m unittest discover -s tests -p test_desktop_setup.py -v
           python macos/Checks/open_requests.py
           export KEYCHAIN_PATH="$RUNNER_TEMP/pip-test.keychain-db"
           password="$(openssl rand -hex 24)"

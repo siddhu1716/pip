@@ -73,7 +73,7 @@ def launch(home, instance):
         menu = tk.Menu(root)
         actions = tk.Menu(menu, tearoff=False)
         for name, callback in (("Show Sprout", app.reveal_pet), ("Open desk", app.keyboard_desk),
-                               ("Copy checkpoint", lambda: copy_checkpoint(app)), ("Quit Pip", app.close)):
+                               ("Set up Pip…", app.open_setup), ("Copy checkpoint", lambda: copy_checkpoint(app)), ("Quit Pip", app.close)):
             actions.add_command(label=name, command=callback)
         menu.add_cascade(label="Companion", menu=actions)
         root.configure(menu=menu)
@@ -96,6 +96,7 @@ def launch(home, instance):
             subprocess.Popen([sys.executable, str(ROOT / "scripts/setup_local.py"), "--start-installed"])
         from pip_speech import load_voice
         root.after(1800, lambda: threading.Thread(target=load_voice, daemon=True).start())
+        app.first_run()
         root.mainloop()
     except Exception as exc:
         traceback.print_exc()

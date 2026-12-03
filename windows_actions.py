@@ -105,7 +105,7 @@ def vscode_executable():
 def open_editor(folder):
     if sys.platform == "darwin":
         if subprocess.run(["/usr/bin/open", "-a", "Visual Studio Code"] + ([str(folder)] if folder else [])).returncode:
-            raise ValueError("Install Visual Studio Code to open this folder in the editor.")
+            raise ValueError("I couldn’t open VS Code on this Mac. Check that it’s installed.")
         return
     # Launch the executable directly. Paths are arguments even when they contain
     # spaces or command-shell metacharacters.
@@ -120,9 +120,12 @@ def open_named_app(name):
     # Only Windows supplies launch identifiers. The person's words are used for matching.
     command = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
                "ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)")
-    result = subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],
-                            capture_output=True, encoding="utf-8", errors="replace", timeout=12,
-                            creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    try:
+        result = subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],
+                                capture_output=True, encoding="utf-8", errors="replace", timeout=40,
+                                creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("Windows couldn’t load the list of apps. Try asking again in a moment.") from exc
     apps = json.loads(result.stdout)
     query = name.casefold()
     matches = [row for row in apps if row["Name"].casefold() == query]
@@ -134,7 +137,7 @@ def open_named_app(name):
         return f"Opened {app['Name']}.", False
     if matches:
         return "Which app did you mean? " + ", ".join(row["Name"] for row in matches[:5]) + ".", True
-    return "I couldn't find that name. What is the app or folder called?", True
+    return f"I couldn’t find {name} on this PC. Is it listed under another name?", True
 
 
 def change_window(action, target, exclusions, cancelled=lambda: False):

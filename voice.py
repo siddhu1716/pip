@@ -62,9 +62,13 @@ def powershell(script, text="", extra_env=None, timeout=180, cancellation=None):
     return output.decode("utf-8", errors="replace").strip()
 
 
-def speak(text):
+def speak(text, profile="default", key=""):
     with tempfile.TemporaryDirectory() as directory:
-        audio=spoken_wave(text[:6000], directory)
+        if profile == "default":
+            audio = spoken_wave(text[:6000], directory)
+        else:
+            from desktop_speech import selected_wave
+            audio = selected_wave(text[:6000], directory, profile, key)
         if sys.platform == "darwin":
             from macos.audio import play
             return play(audio)

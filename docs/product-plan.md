@@ -4,6 +4,8 @@ Frozen scope for the Windows, macOS, phone and desk companion releases · 3 Dece
 Pip helps a software engineer return to a project and protect the time to work on it. Sprout is the same green, two-leaf character on the laptop, phone and desk. The laptop holds the project memory. A tap on the shared dock starts a personal focus session on the phone.
 
 ### The experience we are building
+
+The first desktop launch walks through meeting Sprout, microphone access, screen help, three local wake-phrase checks, voice choice and one real app-opening request. Permission steps can be skipped and setup reopened from Sprout or the desk. On Mac the native preview offers to install the full desktop before this guide runs. [Six setup screens](validation/desktop-first-run.png) · [Desktop setup reference](voice-stack-review.md#the-first-run-flow)
 In the evening, send Pip a screenshot or a reel link and a few words about why it matters. Ask for it back in the same conversation. The next morning, tap the dock. On the laptop Sprout shows the next step and one relevant save. Choose to open the correct folder or coding session. On returning to the dock, finish phone focus and leave the next checkpoint.
 
 - **On the desk.** Give the physical Sprout expressive eyes and an obvious tap spot. Validate the gesture with a passive NFC tag before building the electronics.

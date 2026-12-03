@@ -4,11 +4,11 @@ import tkinter as tk
 from tkinter import font as tkfont
 from face import MASK
 
-SURFACE = "#202227"
-EDGE = "#393d45"
-TEXT = "#f1f4f8"
-MUTED = "#9fa8b9"
-ACCENT = "#bde9a5"
+SURFACE = "#1c302b"
+EDGE = "#38574b"
+TEXT = "#f4f8f4"
+MUTED = "#b8cbc1"
+ACCENT = "#beebbc"
 
 
 class IconButton(tk.Canvas):

@@ -29,6 +29,12 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
     }
     required init?(coder: NSCoder) { nil }
 
+    @objc private func installDesktop() {
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     override func loadView() {
         let host = NSView(frame: NSRect(x: 0, y: 0, width: 355, height: 535))
         let stack = NSStackView()
@@ -51,6 +57,10 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
             let label = NSTextField(labelWithString: title)
             label.font = .systemFont(ofSize: 16, weight: .semibold)
             return label
+        }
+        if let setup = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command"),
+           FileManager.default.isExecutableFile(atPath: setup.path) {
+            row(NSButton(title: "Set up Pip for voice and desktop actions…", target: self, action: #selector(installDesktop)))
         }
         row(heading("Project checkpoint"))
         for (field, title) in [(project, "Project name"), (nextStep, "Next step")] {

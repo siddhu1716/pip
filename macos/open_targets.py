@@ -29,7 +29,7 @@ def open_named_application(name):
         return f"Opened {matches[0].stem}.", False
     if matches:
         return "Which app did you mean? " + ", ".join(app.stem for app in matches[:5]) + ".", True
-    return "What is the name of the app or project folder?", True
+    return f"I couldn’t find {name} on this Mac. Is it listed under another name?", True
 
 
 def named_save(app, name):
@@ -67,7 +67,7 @@ def request_folder(app, value, editor, notify, choices=None):
         return
     app.actions.pending_folder = FolderQuestion(editor, live)
     if not live:
-        notify("Which project folder should I open? Say its name or full path.")
+        notify("Which project folder should I open? Say its name.")
         return
     labels = [f"{i}. {path.parent.name}/{path.name}" for i, path in enumerate(live, 1)]
     notify("Which folder? Say the parent folder or its number. " + ", ".join(labels))

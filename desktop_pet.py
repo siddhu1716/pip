@@ -228,6 +228,7 @@ class DesktopPet(tk.Toplevel):
         menu.add_checkbutton(label="React to typing and mouse activity", variable=self.enabled, command=self.configure_input)
         menu.add_checkbutton(label="Listen for Hey Pip or Hello Pip", variable=self.app.wake_enabled,
                              command=self.app.configure_wake)
+        menu.add_command(label="Set up Pip…", command=self.app.open_setup)
         menu.add_command(label="Check microphone…", command=self.app.open_mic_check)
         menu.add_command(label="Resume capture" if self.app.capture_paused() else "Pause capture for 15 minutes",
                          command=self.app.toggle_capture_pause)

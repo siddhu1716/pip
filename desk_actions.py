@@ -78,6 +78,8 @@ class DeskActions:
         )
 
     def capture_window(self, hwnd):
+        if self.app.j.get("screen_help") == "off":
+            return self.app.tell("Screen help is off. Enable it in Set up Pip.")
         from PIL import ImageGrab
         from devices import window_context, excluded_window
         def grab():
@@ -123,6 +125,8 @@ class DeskActions:
         panel.entry.selection_range(0, "end")
 
     def select(self, panel, circle=False, explain=False):
+        if self.app.j.get("screen_help") == "off":
+            return self.app.pocket_message.set("Screen help is off. Enable it in Set up Pip.")
         from devices import visible_exclusion
         if self.app.capture_paused() or visible_exclusion(self.app.excluded_apps):
             return self.app.pocket_message.set("Capture is paused or an excluded window is visible.")

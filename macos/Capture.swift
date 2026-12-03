@@ -4,6 +4,9 @@ import ScreenCaptureKit
 // Return a PNG over stdout. No full-screen image is written to the library or a temp file.
 @main struct Capture {
     static func main() async {
+        if Array(CommandLine.arguments.dropFirst()) == ["permission"] {
+            exit(CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() ? 0 : 3)
+        }
         guard CommandLine.arguments.count == 3, let id = UInt32(CommandLine.arguments[2]) else { exit(2) }
         let window = CommandLine.arguments[1] == "window"
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { exit(3) }

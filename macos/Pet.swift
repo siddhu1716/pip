@@ -34,7 +34,7 @@ final class Pet: NSObject, NSApplicationDelegate {
             let controller = Companion(library: library)
             companion = controller
             popover.contentViewController = controller
-            popover.contentSize = NSSize(width: 355, height: 535)
+            popover.contentSize = NSSize(width: 355, height: 570)
             popover.behavior = .transient
             setupMenus()
             controller.focusTitleChanged = { [weak self] title in self?.status?.button?.title = title }
@@ -62,6 +62,10 @@ final class Pet: NSObject, NSApplicationDelegate {
             panel.contentView = button
             self.panel = panel
             panel.orderFrontRegardless()
+            if directory == nil, !UserDefaults.standard.bool(forKey: "PipDidIntroducePreview") {
+                UserDefaults.standard.set(true, forKey: "PipDidIntroducePreview")
+                show()
+            }
         } catch {
             let alert = NSAlert(error: error)
             alert.runModal()

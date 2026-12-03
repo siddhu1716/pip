@@ -28,8 +28,8 @@ from voice import ask_codex, Recorder, SpeechCancellation, transcribe, speak
 from wake_voice import WakeListener
 from cloud_review import review as review_cloud_request
 
-PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
-SANS, MONO = "Segoe UI", "Consolas"
+PAPER, INK, MUTED, LINE = "#f3f6f2", "#192e29", "#4d645c", "#cddbd2"
+SANS, MONO = ("Helvetica Neue", "Menlo") if sys.platform == "darwin" else ("Segoe UI", "Consolas")
 ASSETS = Path(__file__).resolve().parent
 
 
@@ -39,7 +39,7 @@ def label(parent, text, size=10, color=INK, bold=False, wrap=0):
 
 
 def button(parent, title, action, primary=False):
-    return tk.Button(parent, text=title, command=action, bg=OUT if primary else "#e5eadf",
+    return tk.Button(parent, text=title, command=action, bg="#195741" if primary else "#e0ede4",
                      fg="white" if primary else INK, activebackground="#c6d7bd", activeforeground=INK,
                      relief="flat", borderwidth=0, cursor="hand2", padx=12, pady=6, font=(SANS, 10),
                      takefocus=True, highlightthickness=2, highlightcolor="#225f4e", highlightbackground=PAPER)
@@ -92,6 +92,7 @@ class App:
         self.board_preview = None
         self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
         self.rec = Recorder()
+        self.setup_window = None
         self.shortcut_recording = None
         self.mic_mode = ""
         self.busy = set()
@@ -132,16 +133,19 @@ class App:
         style = ttk.Style(self.root)
         style.theme_use("clam")
         style.configure("TNotebook", background=PAPER, borderwidth=0)
-        style.configure("TNotebook.Tab", background="#e4e9df", padding=(14,8), font=(SANS,10))
-        style.map("TNotebook.Tab", background=[("selected", OUT)], foreground=[("selected","white")])
+        style.configure("TNotebook.Tab", background=PAPER, foreground=MUTED, padding=(11,7), font=(SANS,10))
+        style.map("TNotebook.Tab", background=[("selected", "#d9e9dd")], foreground=[("selected", "#164b38")])
         style.configure("Treeview", rowheight=27, font=(SANS,10), background="#fffef8", fieldbackground="#fffef8")
-        header = tk.Frame(root, bg="#203a35", padx=20,pady=9)
+        header = tk.Frame(root, bg=PAPER, padx=18,pady=9)
         header.pack(fill="x")
-        tk.Label(header,text="Pip’s desk",bg="#203a35",fg="#fff4df",font=(SANS,22,"bold")).pack(side="left")
+        self.desk_icon = tk.PhotoImage(master=root, file=str(ASSETS / "phone_web/sprout.png")).subsample(4)
+        tk.Label(header, image=self.desk_icon, bg=PAPER).pack(side="left", padx=(0, 9))
+        tk.Label(header,text="Pip’s desk",bg=PAPER,fg=INK,font=(SANS,20,"bold")).pack(side="left")
         button(header,"Back to pet",self.pocket).pack(side="right")
-        self.record_flag = tk.Label(header,bg="#203a35",fg="#ffd09c",font=(SANS,10,"bold"))
+        button(header,"Set up Pip",self.open_setup).pack(side="right", padx=4)
+        self.record_flag = tk.Label(header,bg=PAPER,fg="#96401e",font=(SANS,10,"bold"))
         self.record_flag.pack(side="right",padx=12)
-        self.privacy_label = tk.Label(header,bg="#203a35",fg="white",font=(SANS,10))
+        self.privacy_label = tk.Label(header,bg=PAPER,fg=MUTED,font=(SANS,10))
         self.privacy_label.pack(side="right",padx=8)
         self.book = ttk.Notebook(root)
         self.book.enable_traversal()
@@ -182,6 +186,19 @@ class App:
                                               self.quick_shortcut, self.explain_circle)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
+
+    def open_setup(self):
+        if self.setup_window is None:
+            from desktop_setup import DesktopSetup
+            self.pause_wake()
+            self.setup_window = DesktopSetup(self)
+        else:
+            self.setup_window.lift()
+            self.setup_window.focus_force()
+
+    def first_run(self):
+        if not self.j.get("setup_complete"):
+            self.root.after_idle(self.open_setup)
 
     def tab(self, title):
         f=tk.Frame(self.book,bg=PAPER,padx=14,pady=12)
@@ -491,7 +508,7 @@ class App:
         self.check(self.chat, "Listen locally for “Hey Pip” or “Hello Pip”", self.wake_enabled, self.configure_wake)
         button(self.chat, "Check microphone…", self.open_mic_check).pack(anchor="w")
         tk.Label(self.chat, textvariable=self.wake_status, bg=PAPER, fg=MUTED, anchor="w").pack(fill="x")
-        label(self.chat,"Offline commands include /find spring hinge, /focus, /finish, /resume and /remember your note.",10,MUTED).pack(anchor="w")
+        label(self.chat,"Try “open VS Code”, “open Downloads” or “find my spring hinge screenshot”.",10,MUTED).pack(anchor="w")
 
     def dictate(self):
         self.record_question(aloud=False)
@@ -509,6 +526,8 @@ class App:
             self.wake_status.set("Wake listening is off.")
 
     def open_mic_check(self):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return self.tell("Finish the setup microphone check first.")
         if self.mic_check is None:
             from mic_check import MicrophoneCheck
             self.mic_check = MicrophoneCheck(self)
@@ -564,6 +583,8 @@ class App:
             self.wake_status.set("Wake listening is paused.")
 
     def sync_wake(self):
+        if self.setup_window is not None:
+            return
         if self.mic_check is not None and self.mic_check.process is not None:
             return
         if not self.wake_enabled.get() or self.closed:
@@ -636,6 +657,8 @@ class App:
             self.ask_model(words, aloud=True, notify=notify)
 
     def record_question(self, aloud, notify=None):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return (notify or self.tell)("Finish the setup microphone check first.")
         if self.capture_paused():
             return (notify or self.tell)("Audio and screen capture is paused.")
         def notice(text):
@@ -798,8 +821,16 @@ class App:
 
     def speak_reply(self):
         text=self.reply
-        if text:self.task("Speaking",lambda:speak(text),lambda _:self.tell("Finished speaking."))
-        else:self.tell("Ask a question first.")
+        if not text:
+            return self.tell("Ask a question first.")
+        profile = self.j.get("desktop_voice") or "default"
+        home = self.j.home
+        def read():
+            if profile == "default":
+                return speak(text)
+            from desktop_speech import cloud_key
+            return speak(text, profile, cloud_key(home) if profile.startswith("cloud:") else "")
+        self.task("Speaking", read, lambda _:self.tell("Finished speaking."))
 
     def handoff(self):
         pending = self.active_dot
@@ -868,6 +899,8 @@ class App:
         button(b,"Open recordings",self.open_recordings).pack(side="left")
 
     def record(self):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return self.tell("Finish the setup microphone check first.")
         if self.capture_paused():
             return self.tell("Audio and screen capture is paused.")
         if self.rec.active and self.mic_mode!="meeting":return self.tell("Stop dictation in Talk first.")
@@ -1150,6 +1183,7 @@ class App:
                         finally:self.events.put(("embedding_done","",count))
                     threading.Thread(target=index_saves,daemon=True).start()
             checking_mic = self.mic_check is not None and self.mic_check.process is not None
+            checking_mic = checking_mic or (self.setup_window is not None and self.setup_window.process is not None)
             state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.active or self.wake.process or checking_mic
                      else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
             if state != self.privacy_state:
@@ -1231,6 +1265,8 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        if self.setup_window is not None:
+            self.setup_window.close()
         self.saved.cancel_search()
         self.accessibility.close()
         if self.question_speech is not None:
@@ -1272,6 +1308,7 @@ if __name__=="__main__":
     root.after(1800, lambda: threading.Thread(target=load_voice, daemon=True).start())
     if "--show" in sys.argv:
         root.after_idle(app.reveal_pet)
+    app.first_run()
     try:
         root.mainloop()
     finally:
