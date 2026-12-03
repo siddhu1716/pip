@@ -1,6 +1,6 @@
 # Pip
 
-Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk.
+Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk. Start a focus session beside Sprout to work on your next step. Brick-style phone controls and an optional physical companion are on the roadmap.
 
 ![Pip reacting on the desktop](Pip-preview.gif)
 
@@ -22,6 +22,7 @@ Windows speech handles dictation by default. To try the English Whisper model fo
 
 | Try this | What happens |
 | --- | --- |
+| Click **Sprout → Focus** | Choose 25 or 50 minutes for your current project. The timer resumes after relaunch and the top-edge dock shows the minutes left. Finish early or let Pip log completion. Phone app blocking is a future milestone. |
 | Tap **Ctrl+Shift+F8** | Opens the small chat beside Sprout and preserves your draft. Hold the shortcut until **Listening** appears, speak, then release F8 to ask. Esc cancels an open recording. |
 | Press **Ctrl+Shift+F9** and circle a detail | On release, Pip explains the selected area in the compact chat. Choosing a cloud provider opens a review first. You can also choose **Circle and explain…** from Sprout’s menu. |
 | Say **“Hey Pip”** or **“Hello Pip”** | Enable wake listening in Sprout’s right-click menu. Say the phrase, pause for the listening prompt, then ask one question aloud. An English Windows speech language and a microphone are required. |
@@ -35,7 +36,7 @@ The [Windows package](https://github.com/siddhu1716/pip/releases/latest/download
 
 ## Try Pip today on Windows
 
-On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Start Pip.cmd** to launch Sprout, the green desktop pet with big eyes. Click Pip to reveal the **pencil** and **voice waveform**. Choose the pencil, type and press **Enter**. Pip answers beside you. The **+** menu saves a copied link or screenshot. Choose the waveform to start a voice question and **Stop & ask** to send it. **Esc** dismisses the controls and keeps your draft, or cancels an active recording. Right-click **Open desk** for the full workspace. Drag Pip to move it, or shake it left and right for spiral eyes. [Character and poses](design/README.md)
+On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Start Pip.cmd** to launch Sprout, the green desktop pet with big eyes. Click Sprout for **Ask**, **Talk**, **Circle** and **Focus**. Choose **Ask**, type and press **Enter**. Pip answers beside you. The **+** menu saves a copied link or screenshot. Choose **Talk** to start a voice question and **Stop & ask** to send it. **Esc** dismisses the controls and keeps your draft, or cancels an active recording. Right-click **Open desk** for the full workspace. Drag Pip to move it, or shake it left and right for spiral eyes. [Character and poses](design/README.md)
 
 1. Right-click Pip → **Open desk**. Set the project to `Workshop`, enter `Choose a hinge finish` as the next step, then **Save checkpoint**.
 2. Choose **Try virtual board**. Its two-eye screen previews the K150 at 240 × 135. Try **A · Pet**, **Shake** and **Tap tag · Start focus**. The gestures use the desktop USB protocol handler. The simulated tag sends the same HTTP request as an iPhone Shortcut to start desk focus. An actual iPhone is needed to check phone-side Focus and app blocking.

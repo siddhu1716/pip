@@ -114,12 +114,8 @@ class Endpoints:
             journal.db.execute("BEGIN IMMEDIATE")
             entries=journal.db.execute("SELECT id,active FROM device_focus WHERE status='ready' ORDER BY created").fetchall()
             if not entries:return False
-            from memory import now
             for row in entries:
-                active=bool(row["active"])
-                if bool(journal.get("focus_since"))!=active:
-                    journal.db.execute("INSERT OR REPLACE INTO settings VALUES('focus_since',?)",(now() if active else "",))
-                    journal._event("Focus", ("Started" if active else "Finished")+" · paired device",journal.get("project"))
+                journal.change_focus(bool(row["active"]), "paired device")
                 journal.db.execute("UPDATE device_focus SET status='applied' WHERE id=?",(row["id"],))
         journal.export()
         return True

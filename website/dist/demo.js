@@ -15,9 +15,9 @@ const examples = {
     "Hold Ctrl+Shift+F8 until Listening appears, speak, then release F8. Tap the same shortcut to type. Windows speech is the default, with local English Whisper available in Memory controls.",
   ],
   focus: [
-    "Bring back my desk lamp project.",
-    "Your checkpoint says the arm is assembled. Next up is measuring the hinge.",
-    "Save a project and its next step on the Desk tab. Choose Resume project from Sprout’s menu to return to it after a break.",
+    "What was the next step on my lamp?",
+    "Measure the hinge. That’s the next step saved for your desk lamp.",
+    "Click Sprout → Focus → 25 min to work on that step. The timer survives a restart. Click Finish focus to end early.",
   ],
 };
 for (const button of document.querySelectorAll("[data-example]")) {

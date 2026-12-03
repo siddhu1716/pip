@@ -48,6 +48,8 @@ class EdgeDock(tk.Toplevel):
             label = "Speaking"
         elif "Thinking" in app.busy:
             label = "Thinking"
+        elif app.active:
+            label = f"Focus {(app.focus_remaining() + 59) // 60}m" if app.focus_deadline else "Focusing"
         elif app.wake.process:
             label = "Wake on"
         else:

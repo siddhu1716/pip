@@ -23,6 +23,42 @@ VK_F8, VK_F9 = 0x77, 0x78
 CTRL_SHIFT_NOREPEAT = 0x4006
 HOLD_SECONDS = 0.35
 
+class DesktopInstance:
+    """Keep one pet per sign-in and let subsequent launches bring it back."""
+    def __init__(self, name="Local\\DeskBuddy-Pip-Personal"):
+        self.kernel = ct.WinDLL("kernel32", use_last_error=True)
+        for function, args, result in (
+            ("CreateEventW", (ct.c_void_p, wt.BOOL, wt.BOOL, wt.LPCWSTR), wt.HANDLE),
+            ("CreateMutexW", (ct.c_void_p, wt.BOOL, wt.LPCWSTR), wt.HANDLE),
+            ("SetEvent", (wt.HANDLE,), wt.BOOL),
+            ("CloseHandle", (wt.HANDLE,), wt.BOOL),
+            ("WaitForSingleObject", (wt.HANDLE, wt.DWORD), wt.DWORD),
+        ):
+            api = getattr(self.kernel, function)
+            api.argtypes, api.restype = args, result
+        self.event = self.kernel.CreateEventW(None, False, False, name + "-Reveal")
+        if not self.event:
+            raise ct.WinError(ct.get_last_error())
+        self.existing_event = ct.get_last_error() == 183
+        self.mutex = self.kernel.CreateMutexW(None, False, name)
+        if not self.mutex:
+            error = ct.WinError(ct.get_last_error())
+            self.kernel.CloseHandle(self.event)
+            raise error
+        self.already_open = ct.get_last_error() == 183
+
+    def requested(self):
+        return self.kernel.WaitForSingleObject(self.event, 0) == 0
+
+    def reveal_existing(self):
+        if self.existing_event:
+            return bool(self.kernel.SetEvent(self.event))
+        return False
+
+    def close(self):
+        self.kernel.CloseHandle(self.mutex)
+        self.kernel.CloseHandle(self.event)
+
 class WindowShortcut:
     def __init__(self, root, capture, open_desk=None, quick_chat=None, explain=None):
         self.hwnd = create_window(

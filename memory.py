@@ -105,14 +105,31 @@ class Journal:
             self._checkpoint_version(uuid.uuid4().hex, project, now(), next_step, goal, state, blocker, resources)
         self.export()
 
-    def focus(self, active, source):
+    def change_focus(self, active, source, deadline=None):
+        """Update the journal inside the caller's write transaction."""
         if bool(self.get("focus_since")) == active:
-            return
+            return False
+        self.db.executemany("INSERT OR REPLACE INTO settings VALUES(?,?)",
+                            (("focus_since", now() if active else ""),
+                             ("focus_deadline", str(deadline) if active and deadline else "")))
+        self._event("Focus", ("Started" if active else "Finished") + " · " + source, self.get("project"))
+        return True
+
+    def focus(self, active, source, deadline=None):
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO settings VALUES('focus_since',?)",
-                            (now() if active else "",))
-            self._event("Focus", ("Started" if active else "Finished") + " · " + source, self.get("project"))
-        self.export()
+            self.db.execute("BEGIN IMMEDIATE")
+            changed = self.change_focus(active, source, deadline)
+        if changed:
+            self.export()
+
+    def expire_focus(self, timestamp):
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            deadline = self.get("focus_deadline")
+            changed = bool(deadline) and float(deadline) <= timestamp and self.change_focus(False, "Timer")
+        if changed:
+            self.export()
+        return changed
 
     def rows(self, term="", limit=200):
         return self.db.execute("""SELECT * FROM events

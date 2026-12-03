@@ -219,6 +219,10 @@ class DesktopPet(tk.Toplevel):
         self.start_xy = None
 
     def observe_pointer(self):
+        if not self.winfo_ismapped():
+            # The folded dock reveals itself on a native pointer event.
+            self.timer = self.after(200, self.observe_pointer)
+            return
         now = time.monotonic()
         px, py = self.winfo_pointerxy()
         # Poll only the left mouse button. The keyboard path above is event-only.

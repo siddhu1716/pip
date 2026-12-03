@@ -4,6 +4,10 @@ Pip runs on the Windows laptop. Sprout gives the user a small place to type, tal
 
 ## Changes you can try
 
+In Windows v0.6.0, clicking Sprout opens four compact controls. **Focus** brings the current project and next step into a 25- or 50-minute session. The session deadline survives a restart. The folded pet shows the minutes remaining and a paired controller can end the session. Starting Pip again reveals the existing pet. The folded pet also stops sampling global pointer movement while it is hidden.
+
+The updated source passed 88 Windows tests, including a restart past the timer deadline, an idempotent paired-device start, a paired finish and the Windows signal for reopening the existing pet. Desktop focus records time spent on a project. Native phone app restrictions and physical NFC testing are later milestones.
+
 | Action | What Pip does |
 | --- | --- |
 | Tap Ctrl+Shift+F8 | Opens the compact composer and keeps the unsent draft. |

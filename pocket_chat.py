@@ -8,7 +8,7 @@ SURFACE = "#202227"
 EDGE = "#393d45"
 TEXT = "#f1f4f8"
 MUTED = "#9fa8b9"
-ACCENT = "#abc9ff"
+ACCENT = "#bde9a5"
 
 
 class IconButton(tk.Canvas):
@@ -63,6 +63,17 @@ class PocketChat(tk.Toplevel):
         self.canvas=tk.Canvas(self,bg=MASK,highlightthickness=0,bd=0)
         self.canvas.pack(fill="both",expand=True)
         self.controls=tk.Frame(self.canvas,bg=SURFACE)
+        self.focus_card = tk.Frame(self.canvas, bg=SURFACE)
+        self.clock = tk.StringVar(self)
+        self.focus_heading = tk.Label(self.focus_card, bg=SURFACE, fg=ACCENT, anchor="w",
+                                     font=("Segoe UI Semibold", 10))
+        self.focus_heading.pack(fill="x")
+        tk.Label(self.focus_card, textvariable=self.clock, bg=SURFACE, fg=TEXT, anchor="w",
+                 font=("Segoe UI Semibold", 24)).pack(fill="x")
+        self.focus_context = tk.Label(self.focus_card, bg=SURFACE, fg=MUTED, anchor="w",
+                                     justify="left", font=("Segoe UI", 10))
+        self.focus_context.pack(fill="x")
+        self.card_window = self.canvas.create_window(17, 10, anchor="nw", window=self.focus_card, state="hidden")
         self.menu=tk.Menu(self,tearoff=False,bg=SURFACE,fg=TEXT,activebackground=EDGE,activeforeground=TEXT)
         self.menu.add_command(label="Save clipboard link or screenshot",
                               command=lambda:self.app.saved.paste(self.app.pocket_message.set))
@@ -97,9 +108,9 @@ class PocketChat(tk.Toplevel):
             button.pack(side="left")
             return button
         button=tk.Button(self.controls,text=symbol,command=command,
-                         font=("Segoe UI",11),
+                         font=("Segoe UI Semibold",10),
                          fg=ACCENT if accent else TEXT,bg=SURFACE,activebackground=EDGE,
-                         activeforeground=TEXT,highlightthickness=0,borderwidth=0,relief="flat",
+                         activeforeground=TEXT,highlightthickness=1,highlightcolor=ACCENT,highlightbackground=SURFACE,borderwidth=0,relief="flat",
                          padx=7,pady=0,cursor="hand2",takefocus=True)
         button.pack(side="left",fill="y")
         button.bind("<Return>",lambda _: button.invoke())
@@ -137,6 +148,31 @@ class PocketChat(tk.Toplevel):
         self.render()
         self.entry.focus_force()
 
+    def focus_view(self):
+        self.mode = "focus"
+        app = self.app
+        self.focus_heading.configure(text=app.j.get("project") or "Desk focus")
+        self.focus_context.configure(text=app.j.get("next") or "Pick one thing to work on.")
+        self.update_clock()
+        self.render()
+        self.controls.winfo_children()[0].focus_set()
+
+    def update_clock(self):
+        if self.app.focus_deadline:
+            minutes, seconds = divmod(self.app.focus_remaining(), 60)
+            value = f"{minutes:02}:{seconds:02}"
+        elif self.app.active:
+            value = "Focusing"
+        else:
+            value = "Session finished" if self.app.focus_just_finished else "Time to focus"
+        if value != self.clock.get():
+            self.clock.set(value)
+
+    def tools_view(self):
+        self.mode = "tools"
+        self.render()
+        self.controls.winfo_children()[0].focus_set()
+
     def voice(self):
         if not self.listening and self.app.rec.active:
             self.mode="write"
@@ -169,7 +205,7 @@ class PocketChat(tk.Toplevel):
                 self.hint.place(x=1,rely=.5,anchor="w")
 
     def feedback(self,*_):
-        if self.visible and self.mode!="tools":
+        if self.visible and self.mode in ("write", "voice"):
             self.layout()
 
     def render(self):
@@ -177,9 +213,17 @@ class PocketChat(tk.Toplevel):
         for widget in self.controls.winfo_children():
             widget.destroy()
         if self.mode=="tools":
-            self.action("write",self.write)
-            tk.Frame(self.controls,width=1,bg=EDGE).pack(side="left",fill="y",pady=5)
-            self.action("voice",self.voice)
+            self.action("Ask",self.write,accent=True)
+            self.action("Talk",self.voice)
+            self.action("Circle",self.app.explain_circle)
+            self.action("Focus",self.focus_view)
+        elif self.mode=="focus":
+            if self.app.active:
+                self.action("Finish focus", lambda: self.app.set_focus(False, "Sprout"), accent=True)
+            else:
+                for minutes in (25, 50):
+                    self.action(f"{minutes} min", lambda m=minutes: self.app.set_focus(True, "Sprout", m), accent=minutes==25)
+            self.action("Back", self.tools_view)
         elif self.mode=="voice":
             self.action("■   Stop & ask",self.voice,accent=True)
             self.action("Cancel",self.dismiss)
@@ -198,10 +242,14 @@ class PocketChat(tk.Toplevel):
         self.layout()
 
     def layout(self):
-        text=self.app.pocket_message.get() if self.mode!="tools" else ""
+        text=self.app.pocket_message.get() if self.mode in ("write", "voice") else ""
         area=self.pet.work_bounds()
-        width=min({"tools":96,"voice":205,"write":340}[self.mode],area.right-area.left)
-        bar_height=44
+        controls_width = self.controls.winfo_reqwidth()
+        if self.mode != "write":
+            self.controls.update_idletasks()
+            controls_width = self.controls.winfo_reqwidth()
+        width=min(max({"tools":206,"focus":294,"voice":205,"write":340}[self.mode], controls_width+24),area.right-area.left)
+        bar_height=max(44, self.controls.winfo_reqheight()+12)
         reply_height=0
         self.canvas.delete("bubble")
         if text:
@@ -239,11 +287,23 @@ class PocketChat(tk.Toplevel):
             self.canvas.itemconfigure(self.preview_window,image="",state="hidden")
             self.thumb = None
         reply_height+=preview_h
+        if self.mode == "focus":
+            self.focus_context.configure(wraplength=width-34)
+            self.canvas.itemconfigure(self.card_window, width=width-34, state="normal")
+            self.focus_card.update_idletasks()
+            card_height = min(self.focus_card.winfo_reqheight(), max(84, area.bottom-area.top-bar_height-28))
+            self.canvas.itemconfigure(self.card_window, height=card_height)
+            reply_height = card_height+16
+            self.bubble(0, 0, width-1, reply_height+bar_height-1, 18)
+        else:
+            self.canvas.itemconfigure(self.card_window,state="hidden")
         self.height=reply_height+bar_height
         self.width=width
-        self.bubble(0,reply_height,width-1,self.height-1,bar_height//2)
+        if self.mode != "focus":
+            self.bubble(0,reply_height,width-1,self.height-1,bar_height//2)
         self.canvas.coords(self.controls_window,width/2,reply_height+bar_height/2)
-        self.canvas.itemconfigure(self.controls_window,width=61 if self.mode=="tools" else width-22,height=28)
+        self.canvas.itemconfigure(self.controls_window,width=min(controls_width,width-16) if self.mode!="write" else width-22,
+                                  height=bar_height-12)
         self.canvas.tag_lower("bubble")
         self.reposition()
 

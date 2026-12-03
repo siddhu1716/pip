@@ -5,8 +5,8 @@ START ON THE DESK
 Double-click Start Pip.cmd. It uses the Python and Tk installed on this PC.
 If you downloaded the ZIP, extract the whole folder first. From a terminal
 you can also use: python buddy.py
-Pip opens as Sprout, a small green character with big eyes. Click Pip, then choose the pencil
-to type or the waveform to record a voice question. Enter sends a typed question.
+Pip opens as Sprout, a small green character with big eyes. Click Pip and choose Ask to type, Talk to record,
+Circle to explain a detail, or Focus to start a 25- or 50-minute session on your next step. Enter sends a typed question.
 Stop & ask sends a voice question. Replies appear beside Pip. In the composer,
 the + menu saves a copied link or screenshot. Esc hides the controls and keeps
 your typed draft, or cancels a recording. Drag the character to move it,

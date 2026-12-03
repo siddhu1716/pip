@@ -16,7 +16,7 @@ class PocketChatTest(unittest.TestCase):
         self.addCleanup(self.home.cleanup)
         self.root=tk.Tk()
         self.app=App(self.root,Path(self.home.name))
-        self.addCleanup(self.app.close)
+        self.addCleanup(lambda: self.app.close() if not self.app.closed else None)
         self.app.actions.provider.set("codex")
         from cloud_review import payload
         preview = patch("buddy.review_cloud_request", side_effect=lambda parent,mode,q,image,lib:
@@ -53,6 +53,69 @@ class PocketChatTest(unittest.TestCase):
         self.panel.write()
         self.assertEqual(self.panel.entry.get(),"unsent question")
         self.assertEqual(self.root.state(),"withdrawn")
+
+    def test_focus_from_sprout_survives_reopen_and_a_paired_finish(self):
+        from memory import Journal
+        app = self.app
+        app.j.checkpoint("Lamp", "Measure the hinge")
+        app.pocket_draft.set("An unfinished question")
+        self.panel.tools_view()
+        buttons = self.panel.controls.winfo_children()
+        self.assertEqual([b["text"] for b in buttons], ["Ask", "Talk", "Circle", "Focus"])
+        buttons[-1].invoke()
+        self.assertEqual(self.panel.focus_context["text"], "Measure the hinge")
+        self.panel.controls.winfo_children()[1].invoke()
+        self.assertIn(app.focus_remaining(), (2999, 3000))
+        self.pet.dock.fold()
+        self.assertEqual(self.pet.dock.label, "Focus 50m")
+        app.reveal_pet()
+        self.assertTrue(self.panel.visible)
+        reopened = Journal(Path(self.home.name)).db
+        try:
+            deadline = reopened.execute("SELECT value FROM settings WHERE key='focus_deadline'").fetchone()[0]
+        finally:
+            reopened.close()
+        self.assertEqual(float(deadline), app.focus_deadline)
+        device = app.endpoints.pair(app.endpoints.invite("Phone","phone"))["id"]
+        app.endpoints.request_focus(device, "keep", True, False)
+        app.endpoints.apply_focus(app.j)
+        self.assertEqual(float(app.j.get("focus_deadline")), app.focus_deadline)
+        app.endpoints.request_focus(device, "end", False, False)
+        app.endpoints.apply_focus(app.j)
+        app.refresh_focus()
+        self.assertFalse(app.active or app.focus_deadline)
+        self.panel.controls.winfo_children()[0].invoke()
+        self.assertIn(app.focus_remaining(), (1499, 1500))
+        self.panel.controls.winfo_children()[0].invoke()
+        self.panel.tools_view()
+        self.panel.controls.winfo_children()[0].invoke()
+        self.assertEqual(self.panel.entry.get(), "An unfinished question")
+
+    def test_expired_focus_finishes_once_on_reopen(self):
+        import tkinter as tk
+        from buddy import App
+        self.app.j.focus(True, "Sprout", deadline=time.time()-1)
+        self.app.close()
+        self.app = App(tk.Tk(), Path(self.home.name))
+        self.assertFalse(self.app.active)
+        self.assertTrue(self.app.focus_just_finished)
+        self.app.update_focus_timer()
+        self.assertFalse(self.app.j.expire_focus(time.time()))
+        self.assertEqual(len([r for r in self.app.j.rows() if r["body"]=="Finished · Timer"]),1)
+
+    def test_relaunch_signals_the_original_pet_once(self):
+        from uuid import uuid4
+        from window_shortcut import DesktopInstance
+        name = "Local\\Pip-test-" + uuid4().hex
+        first = DesktopInstance(name)
+        self.addCleanup(first.close)
+        second = DesktopInstance(name)
+        self.addCleanup(second.close)
+        self.assertFalse(first.already_open)
+        self.assertTrue(second.already_open)
+        self.assertTrue(second.reveal_existing())
+        self.assertTrue(first.requested())
+        self.assertFalse(first.requested())
 
     def test_ask_find_and_errors_stay_in_the_popover(self):
         app=self.app

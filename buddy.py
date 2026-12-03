@@ -1,5 +1,6 @@
 import ctypes
 import gc
+import math
 import os
 from pathlib import Path
 import queue
@@ -65,20 +66,23 @@ def note_area(parent, height=5):
 
 
 class App:
-    def __init__(self, root, home=None):
+    def __init__(self, root, home=None, instance=None):
         # A reopened desktop must finalize the previous Tcl objects on its UI thread.
         gc.collect()
         self.root = root
+        self.instance = instance
         self.root.withdraw()
         self.j = Journal(home or default_home())
         self.library = SavedItems(self.j.home)
         from endpoint_store import Endpoints
         self.endpoints = Endpoints(self.j.home)
+        self.focus_just_finished = self.j.expire_focus(time.time())
         self.endpoints.apply_focus(self.j)
         self.endpoint_service = None
         self.focus_ready = threading.Event()
         self.focus_poll_id = None
         self.active = bool(self.j.get("focus_since"))
+        self.focus_deadline = float(self.j.get("focus_deadline") or 0)
         self.events = queue.Queue()
         self.inbox = PhoneInbox(self)
         self.bridge = self.mini = None
@@ -298,15 +302,44 @@ class App:
         except ValueError as e: return self.tell(e)
         self.quick.delete(0,"end"); self.react("happy"); self.redraw(); self.tell("Memory saved here.")
 
-    def set_focus(self,active,source):
-        self.j.focus(active,source)
+    def set_focus(self,active,source,minutes=None):
+        self.j.focus(active,source,time.time() + minutes * 60 if active and minutes else None)
+        self.focus_just_finished = not active
         self.refresh_focus()
         self.tell("Desk focus is "+("on." if self.active else "off."))
 
     def refresh_focus(self):
         self.active = bool(self.j.get("focus_since"))
+        self.focus_deadline = float(self.j.get("focus_deadline") or 0)
         self.inbox.update_display(self.active, self.expression())
         self.redraw()
+        if self.mini and self.mini.panel and self.mini.panel.visible and self.mini.panel.mode == "focus":
+            self.mini.panel.focus_view()
+
+    def focus_remaining(self):
+        return max(0, math.ceil(self.focus_deadline - time.time()))
+
+    def update_focus_timer(self):
+        if not self.focus_deadline:
+            return
+        if self.focus_remaining() == 0:
+            self.focus_just_finished = self.j.expire_focus(time.time())
+            self.refresh_focus()
+            if self.focus_just_finished:
+                self.tell("Focus finished. " + (self.j.get("next") or "Your session is in the journal."))
+        elif self.mini and self.mini.panel and self.mini.panel.visible and self.mini.panel.mode == "focus":
+            self.mini.panel.update_clock()
+
+    def reveal_pet(self):
+        if self.root.grab_current():
+            self.root.grab_current().lift()
+            return
+        self.pocket()
+        self.mini.dock.reveal()
+        if self.mini.panel and self.mini.panel.visible:
+            self.mini.panel.lift()
+        else:
+            self.mini.quick_chat()
 
     def pocket(self):
         if self.mini:
@@ -1029,6 +1062,9 @@ class App:
 
     def tick(self):
         try:
+            if self.instance and self.instance.requested():
+                self.reveal_pet()
+            self.update_focus_timer()
             self.accessibility.poll()
             self.window_shortcut.dispatch()
             # A cancelled worker can deliver a final event after fast polling stops.
@@ -1186,11 +1222,12 @@ class App:
 if __name__=="__main__":
     import sys
     # Keep a single writer and one floating pet per Windows sign-in.
-    ctypes.windll.kernel32.CreateMutexW.restype=ctypes.c_void_p
-    mutex=ctypes.windll.kernel32.CreateMutexW(None,False,"Local\\DeskBuddy-Pip-Personal")
-    already=ctypes.windll.kernel32.GetLastError()==183
-    if already:
-        ctypes.windll.user32.MessageBoxW(None,"Pip is already open. Right-click the pet to open its desk.","Desk Buddy",64)
+    from window_shortcut import DesktopInstance
+    instance = DesktopInstance()
+    if instance.already_open:
+        if not instance.reveal_existing():
+            ctypes.windll.user32.MessageBoxW(None,"An earlier version of Pip is running. Quit it from Sprout’s menu and open Pip again.","Pip",64)
+        instance.close()
         sys.exit()
     import subprocess
     if (Path(os.environ["LOCALAPPDATA"])/"PipInference"/"installation.json").is_file():
@@ -1199,9 +1236,14 @@ if __name__=="__main__":
     try: ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     except (AttributeError,OSError): pass
     root=tk.Tk()
-    try:app=App(root)
+    try:app=App(root, instance=instance)
     except Exception as err:
         root.withdraw();messagebox.showerror("Pip could not start",str(err));raise
     from pip_speech import load_voice
     root.after(1800, lambda: threading.Thread(target=load_voice, daemon=True).start())
-    root.mainloop()
+    if "--show" in sys.argv:
+        root.after_idle(app.reveal_pet)
+    try:
+        root.mainloop()
+    finally:
+        instance.close()
