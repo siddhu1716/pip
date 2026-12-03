@@ -10,6 +10,56 @@ test.use({
   permissions: ["microphone"],
 });
 
+test("a stalled capture device never announces readiness and releases its track", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Attach a real AudioNode which never delivers a PCM buffer to the Desk.
+    Object.defineProperty(window, "AudioWorkletNode", {
+      value: class extends GainNode {
+        constructor(context: BaseAudioContext) {
+          super(context);
+        }
+        readonly port = new MessageChannel().port1;
+      },
+    });
+    const getMedia = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    navigator.mediaDevices.getUserMedia = async (opts) => {
+      const stream = await getMedia(opts);
+      (window as unknown as { fixtureTrack: MediaStreamTrack }).fixtureTrack =
+        stream.getAudioTracks()[0];
+      return stream;
+    };
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string) =>
+        cmd === "session_state"
+          ? { available: true, enabled: [], rows: [], notices: [] }
+          : [],
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Talk", exact: true }).click();
+  await expect(page.getByText("Opening microphone…")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Microphone audio didn’t start. Try again or type your command.",
+    ),
+  ).toBeVisible({ timeout: 10000 });
+  await expect(
+    page.getByRole("button", { name: "Finish speaking" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { fixtureTrack: MediaStreamTrack }).fixtureTrack
+          .readyState,
+    ),
+  ).toBe("ended");
+});
+
 test("push-to-talk submits a bounded PCM recording once and cancellation releases the mic", async ({
   page,
 }) => {
@@ -26,7 +76,13 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
       async invoke(command: string, args: Uint8Array | { name?: string }) {
         if (command === "session_state")
-          return { available: true, whisper_available: true, enabled: [], rows: [], notices: [] };
+          return {
+            available: true,
+            whisper_available: true,
+            enabled: [],
+            rows: [],
+            notices: [],
+          };
         if (command === "prepare_command_speech") {
           sessionStorage.setItem("prepared", "true");
           return;
@@ -73,7 +129,9 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     )
     .toBe("ended");
   expect(await page.evaluate(() => sessionStorage.getItem("pcm"))).toBeNull();
-  expect(await page.evaluate(() => sessionStorage.getItem("prepared"))).toBe("true");
+  expect(await page.evaluate(() => sessionStorage.getItem("prepared"))).toBe(
+    "true",
+  );
   await talk.click();
   await expect(page.getByText("Listening…", { exact: true })).toBeVisible();
   // Let the fake input device deliver multiple worklet blocks before stopping.

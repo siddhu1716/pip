@@ -161,15 +161,25 @@ export function CommandVoice({
         numberOfOutputs: 0,
       });
       active.node = node;
+      active.timer = window.setTimeout(() => {
+        if (token !== serial.current) return;
+        cancel();
+        message("Microphone audio didn’t start. Try again or type your command.");
+      }, 6000);
       node.port.onmessage = ({ data }) => {
         if (data === "finished") active.finish?.(true);
-        else if (data instanceof Float32Array) active.chunks.push(data);
+        else if (data instanceof Float32Array && data.length > 0) {
+          if (!active.chunks.length) {
+            // A resumed AudioContext can precede the first usable device buffer.
+            clearTimeout(active.timer);
+            active.timer = window.setTimeout(() => void finish(), 30000);
+            setPhase("listening");
+          }
+          active.chunks.push(data);
+        }
       };
       context.createMediaStreamSource(stream).connect(node);
       await context.resume();
-      if (token !== serial.current) return;
-      active.timer = window.setTimeout(() => void finish(), 30000);
-      setPhase("listening");
     } catch {
       if (token === serial.current) {
         release();

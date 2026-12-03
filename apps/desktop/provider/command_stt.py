@@ -54,6 +54,7 @@ PHRASES = (
 def clean_command(text):
     import re
 
+    text = re.sub(r"\bv\.?\s+s\.?\s+code\b", "VS Code", text, flags=re.IGNORECASE)
     tokens = list(re.finditer(r"[\w'+#&-]+(?:\.[\w'+#&-]+)*", text))
     words = [token.group().casefold() for token in tokens]
     # Tiny Whisper sometimes repeats a short phrase through its token limit. Only

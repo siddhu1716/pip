@@ -13,6 +13,12 @@ class Discovery(unittest.TestCase):
     def test_whisper_repetitions_preserve_the_app_name_and_distinct_instructions(self):
         from command_stt import clean_command
 
+        self.assertEqual(clean_command("Open V S Code."), "Open VS Code.")
+        self.assertEqual(
+            clean_command("Open V. S. Code. Open V. S. Code."), "open vs code"
+        )
+        self.assertEqual(clean_command("Do not open V S Code."), "Do not open VS Code.")
+
         for name in ("Calculator", "Notepad++", "Paint.NET", "My Workbench"):
             phrase = "Open the " + name
             self.assertEqual(clean_command(f"{phrase}. {phrase}. Open the"), phrase)

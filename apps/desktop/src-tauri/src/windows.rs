@@ -135,6 +135,8 @@ pub fn launch_app(app: tauri::AppHandle, name: String) -> Result<String, String>
     let target = name.to_lowercase();
     if [
         "vs code",
+        "v s code",
+        "v. s. code",
         "v.s. code",
         "vs. code",
         "vscode",
