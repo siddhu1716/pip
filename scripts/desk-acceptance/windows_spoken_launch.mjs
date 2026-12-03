@@ -46,6 +46,14 @@ async function speak(encoded, expected) {
     });
     trace.heard = document.getElementById("pip-command").value;
     trace.end_to_dispatch_ack_ms = trace.ack_ms - trace.end_ms;
+    // SAPI fixtures include variable trailing silence. Track both the end
+    // of the file and the last audible sample so slower voices compare fairly.
+    const channel = buffer.getChannelData(0);
+    let lastVoiced = channel.length - 1;
+    while (lastVoiced >= 0 && Math.abs(channel[lastVoiced]) < 10 ** (-50 / 20)) lastVoiced--;
+    if (lastVoiced < 0) throw Error("Synthetic speech fixture was silent");
+    trace.fixture_tail_ms = Math.round(1000 * (channel.length - 1 - lastVoiced) / buffer.sampleRate);
+    trace.estimated_speech_end_to_ack_ms = trace.end_to_dispatch_ack_ms + trace.fixture_tail_ms;
     return trace;
   } finally {
     navigator.mediaDevices.getUserMedia = originalMedia;
