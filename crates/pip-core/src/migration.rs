@@ -163,7 +163,11 @@ fn media_name(data: &LegacyItem) -> Result<&str> {
 fn checked_link(url: &str) -> Result<()> {
     let parsed =
         url::Url::parse(url).map_err(|_| error("This saved link is not a valid web address."))?;
-    if !matches!(parsed.scheme(), "http" | "https")
+    if !url
+        .to_ascii_lowercase()
+        .starts_with(&format!("{}://", parsed.scheme()))
+        || url != url.trim()
+        || !matches!(parsed.scheme(), "http" | "https")
         || !parsed.has_host()
         || !parsed.username().is_empty()
         || parsed.password().is_some()
@@ -205,10 +209,13 @@ fn read_only(path: &Path) -> Result<Connection> {
     Ok(db)
 }
 fn validate_db(db: &Connection) -> Result<()> {
-    let result: String = db.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
+    let result: String = db.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
     if result != "ok" {
+        return Err(error("The SQLite database failed its integrity check."));
+    }
+    if db.prepare("PRAGMA foreign_key_check")?.exists([])? {
         return Err(error(
-            "The legacy SQLite backup failed its integrity check.",
+            "The SQLite database contains a broken foreign key reference.",
         ));
     }
     Ok(())
@@ -289,8 +296,15 @@ impl Library {
             "UPDATE legacy_imports SET saves=?1, checkpoints=?2 WHERE id=?3",
             params![saves, checkpoints, id],
         )?;
+        validate_db(&tx)?;
         drop(backup);
-        // The backup sits at its final path before publication. A failed commit drops the stage.
+        // A verified backup owns its lifetime independently of the Desk database.
+        // If the process stops after this rename, the user can still restore the snapshot.
+        fs::rename(
+            staged.path().join(".pip-import"),
+            staged.path().join(".pip-backup"),
+        )?;
+        // An ordinary commit error still removes both temporary directories.
         tx.commit()?;
         let _ = staged.keep();
         let _ = live.keep();
@@ -511,6 +525,9 @@ pub(crate) fn cleanup(root: &Path, db: &Connection) -> Result<()> {
                 continue;
             }
             let dir = safe_child(&parent, &name)?;
+            if !is_active_media && fs::symlink_metadata(dir.join(".pip-backup")).is_ok() {
+                continue;
+            }
             let marker = dir.join(".pip-import");
             if !marker.try_exists()? {
                 continue;
