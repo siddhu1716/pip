@@ -9,6 +9,14 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
     let results = NSTableView()
     let feedback = NSTextField(wrappingLabelWithString: "")
     let checkpointButton = NSButton(title: "Save checkpoint", target: nil, action: nil)
+    let copyCheckpointButton = NSButton(title: "Copy checkpoint", target: nil, action: nil)
+    let shortFocus = NSButton(title: "25 min", target: nil, action: nil)
+    let longFocus = NSButton(title: "50 min", target: nil, action: nil)
+    let finishButton = NSButton(title: "Finish early", target: nil, action: nil)
+    let focusLabel = NSTextField(labelWithString: "")
+    var focusTitleChanged: ((String) -> Void)?
+    private var focusTimer: Timer?
+    private var running: ProjectFocus?
     let saveButton = NSButton(title: "Save item", target: nil, action: nil)
     let removeButton = NSButton(title: "Delete selected", target: nil, action: nil)
     let openButton = NSButton(title: "Open link", target: nil, action: nil)
@@ -21,8 +29,14 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
     }
     required init?(coder: NSCoder) { nil }
 
+    @objc private func installDesktop() {
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     override func loadView() {
-        let host = NSView(frame: NSRect(x: 0, y: 0, width: 355, height: 460))
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 355, height: 535))
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -44,6 +58,10 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
             label.font = .systemFont(ofSize: 16, weight: .semibold)
             return label
         }
+        if let setup = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command"),
+           FileManager.default.isExecutableFile(atPath: setup.path) {
+            row(NSButton(title: "Set up Pip for voice and desktop actions…", target: self, action: #selector(installDesktop)))
+        }
         row(heading("Project checkpoint"))
         for (field, title) in [(project, "Project name"), (nextStep, "Next step")] {
             field.placeholderString = title
@@ -52,8 +70,22 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
         }
         checkpointButton.target = self
         checkpointButton.action = #selector(saveCheckpoint)
-        row(checkpointButton, full: false)
-        stack.setCustomSpacing(14, after: checkpointButton)
+        copyCheckpointButton.target = self
+        copyCheckpointButton.action = #selector(copyCheckpoint)
+        row(NSStackView(views: [checkpointButton, copyCheckpointButton]), full: false)
+        row(heading("Project focus"))
+        shortFocus.tag = 25
+        longFocus.tag = 50
+        for button in [shortFocus, longFocus] {
+            button.target = self
+            button.action = #selector(startFocus(_:))
+            button.setAccessibilityLabel("Start \(button.tag) minutes of focus")
+        }
+        finishButton.target = self
+        finishButton.action = #selector(finishFocus)
+        focusLabel.lineBreakMode = .byTruncatingTail
+        row(focusLabel)
+        row(NSStackView(views: [shortFocus, longFocus, finishButton]), full: false)
         row(heading("Saved items"))
         input.placeholderString = "A note or a link"
         input.setAccessibilityLabel("Note or link to save")
@@ -100,6 +132,7 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
                 nextStep.stringValue = checkpoint.1
             }
             try reload()
+            refreshFocus()
         } catch { feedback.stringValue = error.localizedDescription }
     }
 
@@ -107,6 +140,72 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
         do {
             try library.setCheckpoint(project: project.stringValue, step: nextStep.stringValue)
             feedback.stringValue = "Checkpoint saved on this Mac."
+            refreshFocus()
+        } catch { feedback.stringValue = error.localizedDescription }
+    }
+
+    @objc private func copyCheckpoint() {
+        do {
+            guard let (project, step) = try library.checkpoint() else {
+                throw LibraryError(message: "Save a checkpoint to copy it.")
+            }
+            let text = CopiedCheckpoint(project: project, step: step).text
+            NSPasteboard.general.clearContents()
+            if NSPasteboard.general.setString(text, forType: .string) {
+                feedback.stringValue = "Copied. In My Pip on iPhone, tap Paste."
+            }
+        } catch { feedback.stringValue = error.localizedDescription }
+    }
+
+    @objc private func startFocus(_ sender: NSButton) {
+        do {
+            let session = try library.startFocus(minutes: sender.tag)
+            feedback.stringValue = ""
+            refreshFocus()
+            if query.stringValue.isEmpty, let related = session.relatedItem(in: items),
+               let index = items.firstIndex(where: { $0.id == related.id }) {
+                results.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+                results.scrollRowToVisible(index)
+                feedback.stringValue = "Selected a saved item for this focus session."
+            }
+        } catch { feedback.stringValue = error.localizedDescription }
+    }
+
+    @objc private func finishFocus() {
+        guard let id = running?.id else { return }
+        do {
+            try library.finishFocus(id: id)
+            feedback.stringValue = "Focus finished."
+            refreshFocus()
+        } catch { feedback.stringValue = error.localizedDescription }
+    }
+
+    func refreshFocus() {
+        focusTimer?.invalidate()
+        do {
+            let now = Date()
+            running = try library.activeFocus(now: now)
+            let hasCheckpoint = try library.checkpoint() != nil
+            copyCheckpointButton.isEnabled = hasCheckpoint
+            for button in [shortFocus, longFocus] {
+                button.isHidden = running != nil
+                button.isEnabled = hasCheckpoint
+            }
+            finishButton.isHidden = running == nil
+            focusLabel.isHidden = running == nil
+            guard let session = running else {
+                focusTitleChanged?("Pip")
+                return
+            }
+            let seconds = session.deadline.timeIntervalSince(now)
+            let minutes = max(1, Int(ceil(seconds / 60)))
+            focusLabel.stringValue = "\(minutes) min · \(session.project) · \(session.step)"
+            focusLabel.toolTip = focusLabel.stringValue
+            focusTitleChanged?("Pip · \(minutes)m")
+            let delay = max(0.1, seconds - Double((minutes - 1) * 60))
+            let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in self?.refreshFocus() }
+            focusTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
         } catch { feedback.stringValue = error.localizedDescription }
     }
 

@@ -1,16 +1,18 @@
 """Streaming local wake detection. Only event names leave the detector process."""
 import argparse
+import sys
 import ctypes
 from ctypes import wintypes
 from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
+from desktop_paths import data_root
 import threading
 import wave
 
 
-MODEL_DIR = Path(os.environ.get("LOCALAPPDATA","."))/"PipInference"/"wake-english-20240101"
+MODEL_DIR = data_root()/"PipInference"/"wake-english-20240101"
 SUFFIX = "-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
 FILES = ("tokens.txt", "encoder"+SUFFIX, "decoder"+SUFFIX, "joiner"+SUFFIX)
 KEYWORDS = Path(__file__).with_name("wake_keywords.txt")
@@ -19,10 +21,18 @@ BLOCK = 640
 STANDARD = "standard"
 CAREFUL = "careful"
 MODES = (STANDARD, CAREFUL)
+SETUP_ACTION = "Choose Set up full desktop… in the Pip menu" if sys.platform == "darwin" else "Run Set up Pip.cmd"
 
 
 def block_size(mode):
     return 160 if mode == CAREFUL else BLOCK
+
+
+def microphone_recorder(mic, frames):
+    # Core Audio sets the hardware buffer. SoundCard still returns the requested
+    # number of 16 kHz frames to each caller after resampling.
+    buffer_size = None if sys.platform == "darwin" else 2 * frames
+    return mic.recorder(samplerate=RATE, blocksize=buffer_size)
 
 
 def installed():
@@ -90,6 +100,14 @@ def emit(kind,text=""):
 
 
 def follow_owner(pid):
+    if sys.platform == "darwin":
+        import time
+        def watch():
+            while os.getppid() == pid:
+                time.sleep(1)
+            os._exit(0)
+        threading.Thread(target=watch,daemon=True).start()
+        return
     kernel=ctypes.windll.kernel32
     kernel.OpenProcess.argtypes=(wintypes.DWORD,wintypes.BOOL,wintypes.DWORD)
     kernel.OpenProcess.restype=wintypes.HANDLE
@@ -109,7 +127,7 @@ def listen(model, mode=STANDARD):
         raise RuntimeError("Choose an input in Windows Sound settings.")
     stream=model.create_stream()
     frames = block_size(mode)
-    with mic.recorder(samplerate=RATE,blocksize=frames*2) as recorder:
+    with microphone_recorder(mic, frames) as recorder:
         emit("ready",mic.id)
         while True:
             samples=mono_input(recorder.record(numframes=frames))

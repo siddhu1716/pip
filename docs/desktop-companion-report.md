@@ -1,5 +1,17 @@
 # Pip desktop companion release review
 
+## Windows workspace actions on the development branch
+
+Sprout accepts typed and spoken requests to open VS Code, show a folder, manage a named window, start or resume a linked coding session, and check its last recorded activity. An editable project handoff carries source references, the last completed action and the saved next step into another session. The repeatable commands are in the [desktop guide](../COMPANION.md#windows-actions-from-ask-or-talk).
+
+The Windows suite passed 92 tests on a disposable Windows desktop, including the firmware console fixture. A separate smoke check launched the installed VS Code with a clean profile, verified the requested folder in the window title, and observed maximize, minimize and restore. Windows denied foreground activation on the inactive test desktop. Pip surfaced that outcome. On the interactive desktop the Windows Shell reported the exact requested directory after Pip launched File Explorer.
+
+Claude Code 2.1.330 and GitHub Copilot CLI 1.0.119 each opened a fresh session in a temporary project. A loopback provider returned the expected reply only when the CLI supplied the source URL, last action and next step from Pip’s reviewed handoff for the selected project. Both CLIs passed. Pip read each CLI's own on-disk events, identified the finished Claude reply and the Copilot shutdown after its turn, and kept the task outcome unverified. The regression suite also exercises permission requests, explicit Copilot completion, a subsequent request and a partially written record.
+
+On this laptop, 20 push-to-talk trials replayed the same synthetic English question through the Windows recording worker. The selected Whisper engine, saved hinge note, local model prompt and preloaded Piper voice were held fixed. From the release action, median time to transcript was 1.46 seconds, first displayed reply text took 1.86 seconds and synthesized audio was ready for playback at 3.79 seconds. The corresponding 95th percentiles were 2.02, 2.56 and 4.89 seconds. All 20 replies identified the saved finish. Whisper heard “finished” for “finish” in the repeated question. Playback was redirected, so the measurement ends before physical speaker onset.
+
+Kami's conversational recall informed the daily saved-item command. Windows keeps one pick per project and local date. Dexter's typed and spoken commands informed how the same requested action reaches the desktop handler. Taby's screen selection remains a separate input for visual questions. [Kami](https://kami.so/) · [Dexter](https://dextercopilot.ai/) · [Taby](https://www.heytaby.com/)
+
 Pip runs on the Windows laptop. Sprout gives the user a small place to type, talk, or ask about a screen detail. The laptop holds the memory and runs local inference. A paired phone or robot can send a question to that same library.
 
 ## Changes you can try

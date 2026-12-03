@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 enum Bridge {
     static var defaults: UserDefaults {
@@ -18,13 +19,18 @@ enum Bridge {
         guard let url = parts.url else { throw URLError(.badURL) }
         return url
     }
-    static func send(_ action: String, data: Data, type: String = "text/plain", note: String = "", pairing: String? = nil) async throws -> String {
+    static func destination(_ pairing: String? = defaults.string(forKey: "pair")) -> String? {
+        guard let pairing, let url = try? endpoint(pairing, "capture") else { return nil }
+        return SHA256.hash(data: Data(url.lastPathComponent.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+    static func send(_ action: String, data: Data, type: String = "text/plain", note: String = "", pairing: String? = nil, timeout: TimeInterval = 145) async throws -> String {
         let url = try endpoint(pairing ?? defaults.string(forKey: "pair") ?? "", action)
-        var req = URLRequest(url: url, timeoutInterval: 145)
+        var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = "POST"; req.setValue(type, forHTTPHeaderField: "Content-Type")
         if !note.isEmpty { req.setValue(Data(note.utf8).base64EncodedString(), forHTTPHeaderField:"X-Pip-Note") }
         let (output, response) = try await URLSession.shared.upload(for: req, from: data, delegate: LocalOnly())
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        let expected = action.hasPrefix("focus:") ? 202 : action == "capture" ? 201 : 200
+        guard (response as? HTTPURLResponse)?.statusCode == expected else { throw URLError(.badServerResponse) }
         return String(decoding: output, as: UTF8.self)
     }
 }

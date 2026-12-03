@@ -7,6 +7,7 @@ import uuid
 import json
 from datetime import datetime
 from pathlib import Path
+from desktop_paths import data_root
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -17,7 +18,7 @@ def now():
 
 
 def default_home():
-    return Path(os.getenv("DESKBUDDY_DATA_DIR") or (Path(os.environ["LOCALAPPDATA"]) / "DeskBuddyPersonal"))
+    return Path(os.getenv("DESKBUDDY_DATA_DIR") or (data_root() / "DeskBuddyPersonal"))
 
 
 class Journal:

@@ -6,7 +6,7 @@ from ctypes import wintypes as wt
 import os
 import time
 
-from desktop_pet import (
+from windows_pet_api import (
     SubclassProc,
     create_window,
     install_subclass,

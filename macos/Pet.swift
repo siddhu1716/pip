@@ -34,9 +34,13 @@ final class Pet: NSObject, NSApplicationDelegate {
             let controller = Companion(library: library)
             companion = controller
             popover.contentViewController = controller
-            popover.contentSize = NSSize(width: 355, height: 460)
+            popover.contentSize = NSSize(width: 355, height: 570)
             popover.behavior = .transient
             setupMenus()
+            controller.focusTitleChanged = { [weak self] title in self?.status?.button?.title = title }
+            controller.refreshFocus()
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
+                                                              name: NSWorkspace.didWakeNotification, object: nil)
             let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
             let panel = NSPanel(contentRect: NSRect(x: frame.maxX - 115, y: frame.minY + 30, width: 86, height: 86),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -58,6 +62,10 @@ final class Pet: NSObject, NSApplicationDelegate {
             panel.contentView = button
             self.panel = panel
             panel.orderFrontRegardless()
+            if directory == nil, !UserDefaults.standard.bool(forKey: "PipDidIntroducePreview") {
+                UserDefaults.standard.set(true, forKey: "PipDidIntroducePreview")
+                show()
+            }
         } catch {
             let alert = NSAlert(error: error)
             alert.runModal()
@@ -71,6 +79,9 @@ final class Pet: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         let open = menu.addItem(withTitle: "Open Pip", action: #selector(show), keyEquivalent: "")
         open.target = self
+        if let setup = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command"), FileManager.default.isExecutableFile(atPath: setup.path) {
+            menu.addItem(withTitle: "Set up full desktop…", action: #selector(installDesktop), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Pip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
@@ -93,10 +104,19 @@ final class Pet: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
 
+    @objc private func installDesktop() {
+        if let script = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command") {
+            NSWorkspace.shared.open(script)
+        }
+    }
+
     @objc func toggle() { if popover.isShown { popover.performClose(nil) } else { show() } }
+
+    @objc private func didWake(_ note: Notification) { companion?.refreshFocus() }
 
     @objc func show() {
         guard let panel = panel else { return }
+        companion?.refreshFocus()
         panel.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minX)

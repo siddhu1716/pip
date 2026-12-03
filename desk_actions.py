@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+from desktop_paths import open_item
 import re
 import subprocess
 import sys
@@ -25,6 +26,9 @@ class DeskActions:
         self.selecting = False
         self.cancel_selection = None
         self.matches = []
+        self.shown_match = None
+        self.awaiting_open_name = False
+        self.pending_folder = None
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
     def mode(self):
@@ -59,7 +63,7 @@ class DeskActions:
                 capture_output=True,
                 text=True,
                 errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if result.returncode:
                 raise ValueError((result.stderr or result.stdout)[-400:])
@@ -74,8 +78,16 @@ class DeskActions:
         )
 
     def capture_window(self, hwnd):
+        if self.app.j.get("screen_help") == "off":
+            return self.app.tell("Screen help is off. Enable it in Set up Pip.")
         from PIL import ImageGrab
         from devices import window_context, excluded_window
+        def grab():
+            if sys.platform == "darwin":
+                from macos.desktop import snapshot
+                return snapshot("window", hwnd)
+            return ImageGrab.grab(window=hwnd)
+
         if self.app.capture_paused() or excluded_window(window_context(hwnd), self.app.excluded_apps):
             return self.app.tell("Capture is paused or this app is excluded.")
         generation = self.app.privacy_generation
@@ -100,7 +112,7 @@ class DeskActions:
             self.app.mini.quick_chat(write=True)
             self.app.pocket_message.set("Couldn’t capture this window. Use + → Point at my screen to select an area.")
 
-        self.app.task("Capturing window", lambda: None if blocked() else ImageGrab.grab(window=hwnd), preview, failed)
+        self.app.task("Capturing window", lambda: None if blocked() else grab(), preview, failed)
 
     def attach(self, panel, image, label):
         self.region_version += 1
@@ -113,6 +125,8 @@ class DeskActions:
         panel.entry.selection_range(0, "end")
 
     def select(self, panel, circle=False, explain=False):
+        if self.app.j.get("screen_help") == "off":
+            return self.app.pocket_message.set("Screen help is off. Enable it in Set up Pip.")
         from devices import visible_exclusion
         if self.app.capture_paused() or visible_exclusion(self.app.excluded_apps):
             return self.app.pocket_message.set("Capture is paused or an excluded window is visible.")
@@ -231,21 +245,90 @@ class DeskActions:
     def open_original(self):
         if not self.matches:
             return self.app.pocket_message.set("Find a saved item first.")
-        item = self.matches[0]
+        try:
+            self.open_item(self.matches[0], self.app.pocket_message.set)
+        except (OSError, ValueError) as error:
+            self.app.pocket_message.set(str(error))
+
+    def open_item(self, item, notify):
         if item["kind"] == "Link":
-            webbrowser.open(item["source"])
+            if not webbrowser.open(item["source"]):
+                raise OSError("The browser could not open this link.")
         elif item["kind"] == "Note":
-            self.app.pocket_message.set(item["source"])
+            notify(item["source"])
+            return
         else:
-            os.startfile(self.app.library.media / item["source"])
+            path = self.app.library.media / item["source"]
+            if not path.is_file():
+                raise ValueError("The saved original is missing from this library.")
+            open_item(path)
+        notify("Opened " + item["title"] + ".")
 
     def report_search(self, items):
         self.matches = items
+        self.shown_match = items[0] if items else None
         if not items:
             return "No matching saves."
-        return self.app.library.describe(items[0], 350) + "\n\n+  ·  Open found original"
+        return self.app.library.describe(items[0], 350) + '\n\nSay “open this” to see the original.'
 
     def handle(self, words, notify):
+        shown = self.shown_match
+        self.shown_match = None
+        utterance = words.casefold().strip(" ?!.,")
+        if self.pending_folder is not None:
+            from macos.open_targets import answer_folder
+            if answer_folder(self.app, words, notify):
+                return True
+        if re.fullmatch(r"(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?open "
+                        r"(?:it|this|that)(?: (?:one|thing|item|save|link|screenshot))?(?:,? please)?", utterance):
+            selected = self.app.saved.selected() if self.app.saved.frame.winfo_viewable() else None
+            item = None if self.region is not None else (shown or selected)
+            ident = item["id"] if item else None
+            if sys.platform == "darwin" and not ident and self.region is None and self.app.save_hint.winfo_viewable():
+                ident = self.app.hint_id
+            if ident:
+                with self.app.library.connection() as db:
+                    item = db.execute("SELECT * FROM saves WHERE id=?", (ident,)).fetchone()
+            if item:
+                self.awaiting_open_name = False
+                try:
+                    self.open_item(item, notify)
+                except (OSError, ValueError) as error:
+                    notify(str(error))
+            else:
+                self.awaiting_open_name = True
+                notify("What would you like me to open?")
+            return True
+        if self.awaiting_open_name:
+            self.awaiting_open_name = False
+            if utterance in ("cancel", "never mind", "nevermind"):
+                notify("Okay.")
+                return True
+            from windows_actions import open_command
+            reply = open_command(words)
+            if not words.startswith("/") and not re.match(r"^(open|launch|start|find|show|check|is|what|why|how|save|stop|finish|resume|switch)\b", reply, re.I):
+                if sys.platform == "darwin":
+                    from macos.open_targets import named_save
+                    item = named_save(self.app, reply)
+                    if item:
+                        if self.region is not None:
+                            self.drop_region()
+                        try:
+                            self.open_item(item, notify)
+                        except (OSError, ValueError) as error:
+                            notify(str(error))
+                        return True
+                words = "Open " + words
+            if self.region is not None and re.match(r"^(open|launch|start)\s", words, re.I):
+                self.drop_region()
+        if self.region is None and words.casefold().strip(" .?!").replace("’", "'") in (
+            "today's save", "show today's save", "show me today's save", "revisit a save",
+        ):
+            from datetime import date
+            day = None if words.casefold().strip(" .?!") == "revisit a save" else date.today().isoformat()
+            item = self.app.library.revisit(self.app.j.get("project"), day=day)
+            notify(self.report_search([item] if item else []))
+            return True
         if words.casefold() in (
             "/tools",
             "/sessions",
@@ -255,6 +338,15 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
+        if self.region is None or re.match(r"^(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?"
+                                           r"(?:please )?(?:open|launch)\b", words, re.I):
+            from windows_actions import workspace_request
+            try:
+                if workspace_request(self.app, words, notify):
+                    return True
+            except (OSError, ValueError) as error:
+                notify(str(error))
+                return True
         from conversation import checkpoint_reply, chat_capture, greeting
         hello = greeting(words)
         if hello:

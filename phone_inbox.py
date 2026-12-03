@@ -1,4 +1,5 @@
 """Desktop wiring for personal phone capture. Tokens stay under the Windows user's DPAPI key."""
+import sys
 import base64
 import ctypes
 from ctypes import wintypes
@@ -11,6 +12,9 @@ from messaging import TelegramClient, TelegramError, TelegramInbox
 
 
 def protect(value, decrypt=False):
+    if sys.platform == "darwin":
+        from macos.credentials import protect as mac_protect
+        return mac_protect(value, decrypt)
     class Blob(ctypes.Structure):
         _fields_=[("size",wintypes.DWORD),("data",ctypes.c_void_p)]
 
@@ -86,9 +90,9 @@ class PhoneInbox:
         state=self.bot.state()
         if state["owner"]:
             return self.app.tell("Paired. Forward a message, photo or reel to your personal bot.")
-        self.app.copy("/pair "+state["code"])
+        self.app.copy(state["code"])
         self.next_poll=0
-        self.app.tell("Pairing command copied. Send it in your bot’s private Telegram chat, then forward an item.")
+        self.app.tell("Pairing code copied. Paste it in your bot’s private chat, then share an item.")
 
     def pause(self):
         self.app.j.set("telegram_enabled","off")

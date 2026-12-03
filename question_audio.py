@@ -8,7 +8,7 @@ import sys
 import threading
 import wave
 
-from wake_keyword import BLOCK, RATE, follow_owner, mono_input
+from wake_keyword import BLOCK, RATE, follow_owner, microphone_recorder, mono_input
 
 
 @contextmanager
@@ -20,7 +20,7 @@ def input_blocks(fixture):
         mic = soundcard.default_microphone()
         if mic is None:
             raise OSError("Choose an input in Windows Sound settings.")
-        with mic.recorder(samplerate=RATE, blocksize=2 * BLOCK) as stream:
+        with microphone_recorder(mic, BLOCK) as stream:
             def read():
                 mono = mono_input(stream.record(BLOCK))
                 return (np.clip(mono, -1, 1) * 32767).astype("<i2").tobytes()
@@ -64,7 +64,7 @@ def launch(fixture=None):
     if fixture is not None:
         args.append(str(fixture))
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+                            stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     ready = []
     reader = threading.Thread(target=lambda: ready.append(proc.stdout.readline(32)), daemon=True)
     reader.start()

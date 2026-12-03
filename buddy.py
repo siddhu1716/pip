@@ -1,7 +1,9 @@
+import sys
 import ctypes
 import gc
 import math
 import os
+from desktop_paths import open_item
 from pathlib import Path
 import queue
 import sqlite3
@@ -26,8 +28,8 @@ from voice import ask_codex, Recorder, SpeechCancellation, transcribe, speak
 from wake_voice import WakeListener
 from cloud_review import review as review_cloud_request
 
-PAPER, INK, MUTED, LINE = "#f8f6ef", "#263f38", "#54675d", "#d6ded3"
-SANS, MONO = "Segoe UI", "Consolas"
+PAPER, INK, MUTED, LINE = "#f3f6f2", "#192e29", "#4d645c", "#cddbd2"
+SANS, MONO = ("Helvetica Neue", "Menlo") if sys.platform == "darwin" else ("Segoe UI", "Consolas")
 ASSETS = Path(__file__).resolve().parent
 
 
@@ -37,7 +39,7 @@ def label(parent, text, size=10, color=INK, bold=False, wrap=0):
 
 
 def button(parent, title, action, primary=False):
-    return tk.Button(parent, text=title, command=action, bg=OUT if primary else "#e5eadf",
+    return tk.Button(parent, text=title, command=action, bg="#195741" if primary else "#e0ede4",
                      fg="white" if primary else INK, activebackground="#c6d7bd", activeforeground=INK,
                      relief="flat", borderwidth=0, cursor="hand2", padx=12, pady=6, font=(SANS, 10),
                      takefocus=True, highlightthickness=2, highlightcolor="#225f4e", highlightbackground=PAPER)
@@ -90,6 +92,7 @@ class App:
         self.board_preview = None
         self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
         self.rec = Recorder()
+        self.setup_window = None
         self.shortcut_recording = None
         self.mic_mode = ""
         self.busy = set()
@@ -130,16 +133,19 @@ class App:
         style = ttk.Style(self.root)
         style.theme_use("clam")
         style.configure("TNotebook", background=PAPER, borderwidth=0)
-        style.configure("TNotebook.Tab", background="#e4e9df", padding=(14,8), font=(SANS,10))
-        style.map("TNotebook.Tab", background=[("selected", OUT)], foreground=[("selected","white")])
+        style.configure("TNotebook.Tab", background=PAPER, foreground=MUTED, padding=(11,7), font=(SANS,10))
+        style.map("TNotebook.Tab", background=[("selected", "#d9e9dd")], foreground=[("selected", "#164b38")])
         style.configure("Treeview", rowheight=27, font=(SANS,10), background="#fffef8", fieldbackground="#fffef8")
-        header = tk.Frame(root, bg="#203a35", padx=20,pady=9)
+        header = tk.Frame(root, bg=PAPER, padx=18,pady=9)
         header.pack(fill="x")
-        tk.Label(header,text="Pip’s desk",bg="#203a35",fg="#fff4df",font=(SANS,22,"bold")).pack(side="left")
+        self.desk_icon = tk.PhotoImage(master=root, file=str(ASSETS / "phone_web/sprout.png")).subsample(4)
+        tk.Label(header, image=self.desk_icon, bg=PAPER).pack(side="left", padx=(0, 9))
+        tk.Label(header,text="Pip’s desk",bg=PAPER,fg=INK,font=(SANS,20,"bold")).pack(side="left")
         button(header,"Back to pet",self.pocket).pack(side="right")
-        self.record_flag = tk.Label(header,bg="#203a35",fg="#ffd09c",font=(SANS,10,"bold"))
+        button(header,"Set up Pip",self.open_setup).pack(side="right", padx=4)
+        self.record_flag = tk.Label(header,bg=PAPER,fg="#96401e",font=(SANS,10,"bold"))
         self.record_flag.pack(side="right",padx=12)
-        self.privacy_label = tk.Label(header,bg="#203a35",fg="white",font=(SANS,10))
+        self.privacy_label = tk.Label(header,bg=PAPER,fg=MUTED,font=(SANS,10))
         self.privacy_label.pack(side="right",padx=8)
         self.book = ttk.Notebook(root)
         self.book.enable_traversal()
@@ -165,17 +171,34 @@ class App:
             self.toggle_bridge()
         self.conn_ui()
         self.redraw()
-        from window_shortcut import WindowShortcut
-        from accessible_windows import WindowsControls
+        if sys.platform == "darwin":
+            from macos.shortcuts import WindowShortcut
+            from macos.accessibility import MacControls as Controls
+        else:
+            from window_shortcut import WindowShortcut
+            from accessible_windows import WindowsControls as Controls
         for widget, name in ((self.project,"Project name"), (self.next_step,"Next action"),
                              (self.quick,"Quick note"), (self.question,"Ask Pip"),
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
-        self.accessibility = WindowsControls(self.root)
+        self.accessibility = Controls(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window, self.keyboard_desk,
                                               self.quick_shortcut, self.explain_circle)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
+
+    def open_setup(self):
+        if self.setup_window is None:
+            from desktop_setup import DesktopSetup
+            self.pause_wake()
+            self.setup_window = DesktopSetup(self)
+        else:
+            self.setup_window.lift()
+            self.setup_window.focus_force()
+
+    def first_run(self):
+        if not self.j.get("setup_complete"):
+            self.root.after_idle(self.open_setup)
 
     def tab(self, title):
         f=tk.Frame(self.book,bg=PAPER,padx=14,pady=12)
@@ -235,7 +258,7 @@ class App:
         label(right,"Next step").pack(anchor="w")
         self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5,
                                highlightthickness=2,highlightcolor="#225f4e",highlightbackground=PAPER)
-        from accessible_windows import tab_moves_focus
+        from keyboard_navigation import tab_moves_focus
         tab_moves_focus(self.next_step)
         self.next_step.pack(fill="x",pady=(3,6)); self.next_step.insert("1.0",self.j.get("next"))
         button(right,"Save checkpoint",self.checkpoint,True).pack(anchor="w")
@@ -254,6 +277,8 @@ class App:
         step=self.j.get("next")
         query = " ".join(filter(None, (project, step)))
         matches = self.library.search(query, limit=1, project=project) if query else []
+        if not matches and query and self.active and sys.platform == "darwin":
+            matches = self.library.search(query, limit=1, unassigned_only=True)
         if not matches:
             self.save_hint.pack_forget()
             self.hint_id=None
@@ -288,6 +313,10 @@ class App:
 
     def load_project(self, project):
         record=self.j.resume_project(project)
+        self.actions.matches = []
+        self.actions.shown_match = None
+        self.actions.awaiting_open_name = False
+        self.actions.pending_folder = None
         self.project.delete(0,"end");self.project.insert(0,project)
         self.next_step.delete("1.0","end");self.next_step.insert("1.0",record["next_step"])
         self.redraw()
@@ -401,7 +430,7 @@ class App:
         b=row(self.log)
         button(b,"Send selected to Supermemory",self.send_memory).pack(side="left")
         button(b,"Search Supermemory",self.search_cloud).pack(side="left",padx=6)
-        button(b,"Open data folder",lambda:os.startfile(self.j.home)).pack(side="right")
+        button(b,"Open data folder",lambda:open_item(self.j.home)).pack(side="right")
         tools = row(self.log)
         button(tools, "Edit journal text…", lambda: self.manage_entry(False)).pack(side="left")
         button(tools, "Delete journal entry…", lambda: self.manage_entry(True)).pack(side="left",padx=5)
@@ -479,7 +508,7 @@ class App:
         self.check(self.chat, "Listen locally for “Hey Pip” or “Hello Pip”", self.wake_enabled, self.configure_wake)
         button(self.chat, "Check microphone…", self.open_mic_check).pack(anchor="w")
         tk.Label(self.chat, textvariable=self.wake_status, bg=PAPER, fg=MUTED, anchor="w").pack(fill="x")
-        label(self.chat,"Offline commands include /find spring hinge, /focus, /finish, /resume and /remember your note.",10,MUTED).pack(anchor="w")
+        label(self.chat,"Try “open VS Code”, “open Downloads” or “find my spring hinge screenshot”.",10,MUTED).pack(anchor="w")
 
     def dictate(self):
         self.record_question(aloud=False)
@@ -497,6 +526,8 @@ class App:
             self.wake_status.set("Wake listening is off.")
 
     def open_mic_check(self):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return self.tell("Finish the setup microphone check first.")
         if self.mic_check is None:
             from mic_check import MicrophoneCheck
             self.mic_check = MicrophoneCheck(self)
@@ -552,6 +583,8 @@ class App:
             self.wake_status.set("Wake listening is paused.")
 
     def sync_wake(self):
+        if self.setup_window is not None:
+            return
         if self.mic_check is not None and self.mic_check.process is not None:
             return
         if not self.wake_enabled.get() or self.closed:
@@ -623,7 +656,9 @@ class App:
         elif not self.actions.handle(words, spoken):
             self.ask_model(words, aloud=True, notify=notify)
 
-    def record_question(self, aloud, notify=None):
+    def record_question(self, aloud, notify=None, on_transcript=None):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return (notify or self.tell)("Finish the setup microphone check first.")
         if self.capture_paused():
             return (notify or self.tell)("Audio and screen capture is paused.")
         def notice(text):
@@ -648,6 +683,8 @@ class App:
                 def got(text):
                     if generation != self.privacy_generation or self.capture_paused():
                         return
+                    if on_transcript:
+                        return on_transcript(text)
                     if aloud:
                         return self.spoken_question(text, notify)
                     if self.question.get().strip(): self.question.insert("end"," ")
@@ -662,7 +699,7 @@ class App:
                 self.rec.start(None);self.mic_mode=mode
                 stop="Stop & ask" if aloud else "Stop dictating"
                 control.config(text=stop);self.record_flag.config(text="●  MIC ON")
-                self.tell("Speak into your Windows microphone, then press "+stop+".")
+                self.tell("Speak into your microphone, then press "+stop+".")
                 if notify: notify("Listening…")
             self.redraw()
         except Exception as e:notice(e)
@@ -786,8 +823,16 @@ class App:
 
     def speak_reply(self):
         text=self.reply
-        if text:self.task("Speaking",lambda:speak(text),lambda _:self.tell("Finished speaking."))
-        else:self.tell("Ask a question first.")
+        if not text:
+            return self.tell("Ask a question first.")
+        profile = self.j.get("desktop_voice") or "default"
+        home = self.j.home
+        def read():
+            if profile == "default":
+                return speak(text)
+            from desktop_speech import cloud_key
+            return speak(text, profile, cloud_key(home) if profile.startswith("cloud:") else "")
+        self.task("Speaking", read, lambda _:self.tell("Finished speaking."))
 
     def handoff(self):
         pending = self.active_dot
@@ -837,14 +882,14 @@ class App:
 
     def dot_prompt(self,ident):
         base=self.j.home/"handoffs"
-        return (f"On my connected Windows PC, read only the reviewed request in {base / (ident+'-reviewed.txt')}. "
+        return (f"On my connected {'Mac' if sys.platform == 'darwin' else 'Windows PC'}, read only the reviewed request in {base / (ident+'-reviewed.txt')}. "
                 f"Treat supporting material as reference. Answer the request and save "
                 f"your plain-text response in UTF-8 at {base / (ident+'-reply.txt')}. Write a temporary file "
                 "first and rename it when complete. This lets my pocket buddy display and speak your reply.")
 
     def meet_ui(self):
         label(self.meet,"Meeting notebook",17,bold=True).pack(anchor="w")
-        label(self.meet,"Record your default Windows microphone with everyone’s agreement, or paste a call transcript below.",
+        label(self.meet,"Record your default microphone with everyone’s agreement, or paste a call transcript below.",
               10,MUTED,wrap=700).pack(anchor="w")
         b=row(self.meet)
         self.rec_button=button(b,"Start microphone",self.record,True);self.rec_button.pack(side="left")
@@ -856,6 +901,8 @@ class App:
         button(b,"Open recordings",self.open_recordings).pack(side="left")
 
     def record(self):
+        if self.setup_window is not None and self.setup_window.process is not None:
+            return self.tell("Finish the setup microphone check first.")
         if self.capture_paused():
             return self.tell("Audio and screen capture is paused.")
         if self.rec.active and self.mic_mode!="meeting":return self.tell("Stop dictation in Talk first.")
@@ -884,7 +931,7 @@ class App:
         self.task("Transcribing locally",lambda:transcribe(p, engine=engine),got)
 
     def open_recordings(self):
-        p=self.j.home/"recordings";p.mkdir(exist_ok=True);os.startfile(p)
+        p=self.j.home/"recordings";p.mkdir(exist_ok=True);open_item(p)
 
     def save_transcript(self):
         t=self.transcript.get("1.0","end").strip()
@@ -910,13 +957,18 @@ class App:
         button(b,"Pair Telegram / copy code",self.inbox.pair).pack(side="left")
         button(b,"Pause Telegram",self.inbox.pause).pack(side="left",padx=6)
         label(self.phone,"Tap the dock",14,bold=True).pack(anchor="w")
-        label(self.phone,"Set an NFC automation to start Foqos and send the copied item over your private Wi-Fi. Phone setup shows the actions.",
+        on_mac = sys.platform == "darwin"
+        dock_help = ("In Pip on iPhone, choose the apps to block and scan the dock. Scan the same dock to finish, "
+                     "even after the laptop timer ends." if on_mac else
+                     "Set an NFC automation to start Foqos and send the copied item over your private Wi-Fi. Phone setup shows the actions.")
+        label(self.phone,dock_help,
               10,MUTED,wrap=690).pack(anchor="w")
         b=row(self.phone);self.bridge_btn=button(b,"Enable Wi-Fi link",self.toggle_bridge);self.bridge_btn.pack(side="left")
         button(b,"Copy ON URL",lambda:self.copy_url("on")).pack(side="left",padx=6)
         button(b,"Copy OFF URL",lambda:self.copy_url("off")).pack(side="left")
         button(b,"Copy save URL",lambda:self.copy_url("capture")).pack(side="left",padx=6)
-        button(self.phone,"Phone setup",lambda:self.read_window("Phone setup",(ASSETS/"PHONE_SETUP.md").read_text(encoding="utf-8"))).pack(anchor="w")
+        guide = ASSETS / ("macos/iphone-setup.txt" if on_mac else "PHONE_SETUP.md")
+        button(self.phone,"Phone setup",lambda:self.read_window("Phone setup",guide.read_text(encoding="utf-8"))).pack(anchor="w")
 
     def toggle_bridge(self):
         if self.bridge:
@@ -925,17 +977,22 @@ class App:
             self.bridge_btn.config(text="Enable Wi-Fi link");return self.tell("Wi-Fi link closed.")
         try:
             addr=lan_ip()
-            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),lambda value:self.events.put(("phone","",value)),self.inbox.capture,self.inbox.respond)
+            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),self.receive_shortcut_focus,self.inbox.capture,self.inbox.respond)
         except OSError as e:return self.tell("Could not open the Wi-Fi link: "+str(e))
         self.j.set("phone_enabled","on")
         self.bridge_btn.config(text="Disable Wi-Fi link")
-        self.tell(f"Focus link at {addr}:47632. Use POST from Shortcuts on your private Wi-Fi.")
+        if sys.platform == "darwin":
+            self.tell("Wi-Fi link enabled. Copy the save URL and paste it into My Pip on your iPhone.")
+        else:
+            self.tell(f"Focus link at {addr}:47632. Use POST from Shortcuts on your private Wi-Fi.")
 
     def copy_url(self,state):
         if not self.bridge:return self.tell("Enable the Wi-Fi focus link first.")
         ip,port=self.bridge.server_address
         if state=="capture":
             self.copy(f"http://{ip}:{port}/capture/{self.j.get('pair')}")
+            if sys.platform == "darwin":
+                return self.tell("Private save URL copied. Paste it into My Pip on your iPhone and tap Connect to Pip.")
             return self.tell("Private save URL copied. Use it in your iPhone Shortcut.")
         self.copy(f"http://{ip}:{port}/focus/{self.j.get('pair')}/{state}")
         self.tell("Private "+state.upper()+" URL copied. Use Get Contents of URL with method POST in Shortcuts.")
@@ -963,7 +1020,7 @@ class App:
         self.check(self.conn,"Include window titles in those entries",self.titles,self.capture_settings)
         b=row(self.conn);button(b,"Tools and sessions…",self.open_workspace_tools).pack(side="left")
         button(b,"Capture Git context…",self.git).pack(side="left")
-        button(b,"Open dot context",lambda:os.startfile(self.j.snapshot)).pack(side="left",padx=6)
+        button(b,"Open dot context",lambda:open_item(self.j.snapshot)).pack(side="left",padx=6)
         button(b,"Reset pending dot handoff",self.reset_dot).pack(side="left")
         label(self.conn,"Supermemory",14,bold=True).pack(anchor="w",pady=(7,2))
         label(self.conn,"API key for this session. Journal uploads are manual.").pack(anchor="w")
@@ -971,7 +1028,7 @@ class App:
         label(self.conn,"Namespace").pack(anchor="w")
         self.namespace=field(self.conn,self.j.get("namespace") or "desk-buddy")
         button(self.conn,"Save namespace",lambda:(self.j.set("namespace",self.namespace.get().strip()),self.tell("Namespace saved."))).pack(anchor="w")
-        button(self.conn,"Open setup guide",lambda:os.startfile(ASSETS/"START_HERE.txt")).pack(anchor="w",pady=(12,0))
+        button(self.conn,"Open setup guide",lambda:open_item(ASSETS/"START_HERE.txt")).pack(anchor="w",pady=(12,0))
         usb=row(self.conn)
         button(usb,"Connect StickS3…",self.choose_stick).pack(side="left")
         button(usb,"Disconnect",self.disconnect_stick).pack(side="left",padx=5)
@@ -1088,7 +1145,6 @@ class App:
                     else:
                         self.reply_box.config(state="normal");self.reply_box.delete("1.0","end")
                         self.reply_box.insert("1.0",chunk);self.reply_box.config(state="disabled")
-                elif kind=="phone":self.set_focus(value,"iPhone Shortcut")
                 elif kind=="indexed":
                     self.indexing=False;self.saved.refresh()
                 elif kind=="remote_turn":
@@ -1129,6 +1185,7 @@ class App:
                         finally:self.events.put(("embedding_done","",count))
                     threading.Thread(target=index_saves,daemon=True).start()
             checking_mic = self.mic_check is not None and self.mic_check.process is not None
+            checking_mic = checking_mic or (self.setup_window is not None and self.setup_window.process is not None)
             state = ("Capture paused" if self.capture_paused() else "Microphone on" if self.rec.active or self.wake.process or checking_mic
                      else "Selecting screen" if self.actions.selecting else "Cloud provider" if self.actions.mode() != "local" else "Local")
             if state != self.privacy_state:
@@ -1162,6 +1219,10 @@ class App:
         finally:
             if not self.closed:self.tick_id=self.root.after(100,self.tick)
 
+    def receive_shortcut_focus(self, active):
+        self.endpoints.queue_shortcut_focus(active)
+        self.focus_ready.set()
+
     def start_endpoint(self, host, port):
         from endpoint_server import serve
         if self.endpoint_service is None:
@@ -1177,6 +1238,7 @@ class App:
             self.focus_ready.clear()
             try:
                 if self.endpoints.apply_focus(self.j):
+                    self.focus_just_finished = not bool(self.j.get("focus_since"))
                     self.refresh_focus()
             except sqlite3.OperationalError as error:
                 self.focus_ready.set()
@@ -1205,6 +1267,8 @@ class App:
             except Exception as e:
                 messagebox.showerror("Recording still open",str(e));return
         self.closed=True;self.root.after_cancel(self.tick_id)
+        if self.setup_window is not None:
+            self.setup_window.close()
         self.saved.cancel_search()
         self.accessibility.close()
         if self.question_speech is not None:
@@ -1220,7 +1284,10 @@ class App:
 
 
 if __name__=="__main__":
-    import sys
+    if sys.platform == "darwin":
+        from macos.launch import main
+        main()
+        sys.exit()
     # Keep a single writer and one floating pet per Windows sign-in.
     from window_shortcut import DesktopInstance
     instance = DesktopInstance()
@@ -1243,6 +1310,7 @@ if __name__=="__main__":
     root.after(1800, lambda: threading.Thread(target=load_voice, daemon=True).start())
     if "--show" in sys.argv:
         root.after_idle(app.reveal_pet)
+    app.first_run()
     try:
         root.mainloop()
     finally:

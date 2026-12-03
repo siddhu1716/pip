@@ -7,10 +7,13 @@ struct LaptopOverview: Decodable {
 }
 
 struct MyPip: View {
+    @EnvironmentObject var focus: PhoneFocus
     @State private var address = Bridge.defaults.string(forKey: "pair") ?? ""
     @State private var laptop: LaptopOverview?
     @State private var status = ""
     @State private var busy = false
+    @AppStorage("macCheckpoint") private var macCheckpoint = ""
+    @State private var pasteError = ""
 
     var body: some View {
         NavigationStack {
@@ -40,6 +43,27 @@ struct MyPip: View {
                     }.disabled(busy)
                 }
                 Section {
+                    if let checkpoint = CopiedCheckpoint.read(macCheckpoint) {
+                        LabeledContent("Project", value: checkpoint.project)
+                        LabeledContent("Next step", value: checkpoint.step)
+                        Button("Remove from this iPhone", role: .destructive) {
+                            macCheckpoint = ""
+                            pasteError = ""
+                        }
+                    }
+                    PasteButton(payloadType: String.self) { strings in
+                        if let checkpoint = strings.compactMap(CopiedCheckpoint.read).first {
+                            macCheckpoint = checkpoint.text
+                            pasteError = ""
+                        } else {
+                            pasteError = "Copy a saved checkpoint from Sprout on your Mac."
+                        }
+                    }
+                    if !pasteError.isEmpty { Text(pasteError).foregroundStyle(.secondary) }
+                } header: { Text("Mac checkpoint") } footer: {
+                    Text("Choose Copy checkpoint in Sprout on your Mac. With Universal Clipboard, paste it here to keep a copy on this iPhone.")
+                }
+                Section {
                     SecureField("Private save URL", text: $address)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onChange(of: address) { _, _ in laptop = nil }
@@ -58,8 +82,11 @@ struct MyPip: View {
             let raw = try await Bridge.send("overview", data: Data(), pairing: target)
             let info = try JSONDecoder().decode(LaptopOverview.self, from: Data(raw.utf8))
             guard info.companion == "Pip", address == target else { return }
+            let previous = Bridge.destination()
             Bridge.defaults.set(target, forKey: "pair")
             laptop = info; status = ""
+            await focus.paired(previous: previous)
+            await CaptureDelivery.shared.refresh()
         } catch {
             if address == target { laptop = nil; status = "Couldn’t reach Pip. Check the private URL, Wi-Fi and laptop receiver." }
         }

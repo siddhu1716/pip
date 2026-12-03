@@ -57,7 +57,7 @@ class PhoneCaptureTest(unittest.TestCase):
         api=Mock(bot="12")
         inbox=TelegramInbox(self.lib,api)
         def message(uid,chat=9,**value):
-            return {"update_id":uid,"message":{"chat":{"id":chat,"type":"private"},"from":{"id":chat},**value}}
+            return {"update_id":uid,"message":{"message_id":uid,"chat":{"id":chat,"type":"private"},"from":{"id":chat},**value}}
         pair="/pair "+inbox.state()["code"]
         api.api.return_value=[message(1,text="too soon"),message(2,text=pair),message(3,99,text="other user"),
                               message(4,text="hinge drawing"),message(5,text="https://example.org/hinge")]
@@ -84,6 +84,101 @@ class PhoneCaptureTest(unittest.TestCase):
         self.assertEqual(len(self.lib.search("diagram", origin="Telegram")), 1)
         self.assertFalse(self.lib.search("other user"))
         self.assertEqual(inbox.state()["cursor"],7)
+
+    def test_telegram_returns_chat_original_after_restart_and_retries_one_durable_save(self):
+        client = Mock(bot="first")
+        inbox = TelegramInbox(self.lib,client)
+        outgoing = []
+        updates = []
+        def api(method, data):
+            if method == "getUpdates":
+                return [row for row in updates if row["update_id"] >= data["offset"]]
+            outgoing.append((method,data))
+        client.api.side_effect = api
+        def send(uid, owner=9, **body):
+            updates.append({"update_id":uid,"message":{"message_id":uid,"chat":{"id":owner,"type":"private"},
+                            "from":{"id":owner},**body}})
+        def download(ident, folder, suffix):
+            path = folder / ("screenshot" + suffix)
+            path.write_bytes(b"original screenshot")
+            return path
+        client.download.side_effect = download
+        send(1,text=inbox.state()["code"])
+        send(2,text="https://example.org/latch\nkeep the brass latch specification")
+        send(3,photo=[{"file_id":"original-photo","width":100,"height":90}],caption="magnetic torsion diagram")
+        with patch("saved_items.windows_capture",return_value="dimensions"):
+            with patch.object(inbox,"reply",side_effect=TelegramError("offline")):
+                with self.assertRaises(TelegramError):
+                    inbox.poll("Workshop")
+            self.assertEqual(inbox.state()["cursor"],2)
+            reopened = TelegramInbox(self.lib,client)
+            items,_ = reopened.poll("Workshop")
+        self.assertEqual(len(items),2)
+        self.assertEqual(len(self.lib.search(origin="Telegram")),2)
+        self.assertEqual(client.download.call_count,1)
+        self.assertEqual(len(outgoing),2)
+        self.assertTrue(all(data["text"].startswith("Saved") for method,data in outgoing))
+        self.lib.link("https://example.org/latch","private unshared client note")
+        self.lib.message("desktop-only zirconium",origin="Telegram")
+        send(4,text="Show me the latch link")
+        send(5,text="Can you find my torsion screenshot?")
+        send(6,text="/find zirconium")
+        send(7,owner=77,text="/find latch")
+        send(8,text="/find unshared")
+        items,_ = reopened.poll("Workshop")
+        self.assertFalse(items)
+        responses = outgoing[2:]
+        self.assertEqual(len(responses),4)
+        self.assertEqual(responses[0],("sendMessage",{"chat_id":9,"text":updates[1]["message"]["text"]}))
+        self.assertEqual(responses[1],("sendPhoto",{"chat_id":9,"photo":"original-photo","caption":"magnetic torsion diagram"}))
+        self.assertTrue(all("No matching share" in data["text"] for _,data in responses[2:]))
+        other = TelegramInbox(self.lib,Mock(bot="another"))
+        self.assertIn("No matching share",other.recall(9,"torsion")[1]["text"])
+        from memory_archive import delete_save
+        delete_save(self.lib,self.lib.search("torsion")[0]["id"])
+        self.assertIn("No matching share",reopened.recall(9,"torsion")[1]["text"])
+
+    def test_shortcut_receipt_survives_restart_and_is_private_to_its_owner(self):
+        from endpoint_store import Endpoints
+
+        homes = [self.j.home, Path(self.tmp.name) / "second-owner"]
+        other = Journal(homes[1])
+        self.addCleanup(other.db.close)
+        journals = [self.j, other]
+        urls = []
+        for journal in journals:
+            store = Endpoints(journal.home)
+            server = phone_bridge("127.0.0.1", 0, journal.get("pair"), store.queue_shortcut_focus)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            urls.append(f"http://127.0.0.1:{server.server_port}/focus/")
+
+        def tap(endpoint, credential, state):
+            url = urls[endpoint] + credential + "/" + state
+            with urlopen(Request(url, data=b""), timeout=5) as response:
+                return response.status
+
+        first_key, second_key = (journal.get("pair") for journal in journals)
+        with self.assertRaises(HTTPError) as denied:
+            tap(1, first_key, "on")
+        self.assertEqual(denied.exception.code, 404)
+        self.assertEqual(tap(0, first_key, "on"), 202)
+        self.assertEqual(tap(0, first_key, "on"), 202)
+        # Reopen the profile before the desktop event loop has consumed either receipt.
+        restarted = Journal(homes[0])
+        self.addCleanup(restarted.db.close)
+        first, second = (Endpoints(home) for home in homes)
+        self.assertTrue(first.apply_focus(restarted))
+        self.assertFalse(second.apply_focus(other))
+        self.assertEqual(len([row for row in restarted.rows() if row["kind"] == "Focus"]), 1)
+        self.assertFalse(other.get("focus_since"))
+        self.assertEqual(tap(1, second_key, "on"), 202)
+        self.assertTrue(second.apply_focus(other))
+        self.assertEqual(tap(0, first_key, "off"), 202)
+        self.assertTrue(first.apply_focus(restarted))
+        self.assertFalse(restarted.get("focus_since"))
+        self.assertTrue(other.get("focus_since"))
+        self.assertFalse(first.apply_focus(restarted))
 
     def test_local_sync_dry_run_repeat_edits_and_interruption(self):
         ident=self.lib.message("https://example.org/hinge")

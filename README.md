@@ -1,5 +1,9 @@
 # Pip
 
+[Current Windows and Mac engineering handover](docs/pip-handover.md) · [Legacy product plan and acceptance](docs/product-plan.md) · [Earlier product summary in Word](website/dist/Pip-product-summary.docx)
+
+Windows and Mac development share `codex/s0-unify` for Sprint 0. Both chats test the same revision and integrate reviewed changes into `main`. The `legacy/` branches preserve the pre-migration apps.
+
 Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk. Start a focus session beside Sprout to work on your next step. Brick-style phone controls and an optional physical companion are on the roadmap.
 
 ![Pip reacting on the desktop](Pip-preview.gif)
@@ -8,7 +12,7 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 [Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
 
-**Looking for Pip on Mac?** The native developer preview has a floating Sprout, a menu-bar entry, searchable local notes and links, and one project checkpoint. Its library lives on the Mac. Voice and screen explanations are currently Windows features. The iPhone and Android browser controller remains in device testing. [Mac preview](https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0) · [Mac setup and source](macos/README.md) · [Product summary and roadmap (Word)](https://siddhu1716.github.io/pip/Pip-product-summary.docx)
+**Looking for Pip on Mac?** The published native preview includes Sprout, local saves and a project checkpoint. The Apple development branch also runs the shared desktop with voice, screen explanations, timed focus, meetings and pairing. Follow the Mac setup guide to run that build. The iPhone and Android browser controller remains in device testing. [Mac preview](https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0) · [Mac setup and source](macos/README.md) · [Product summary and roadmap (Word)](https://siddhu1716.github.io/pip/Pip-product-summary.docx)
 
 ## How Pip works
 
@@ -41,7 +45,7 @@ On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Star
 1. Right-click Pip → **Open desk**. Set the project to `Workshop`, enter `Choose a hinge finish` as the next step, then **Save checkpoint**.
 2. Choose **Try virtual board**. Its two-eye screen previews the K150 at 240 × 135. Try **A · Pet**, **Shake** and **Tap tag · Start focus**. The gestures use the desktop USB protocol handler. The simulated tag sends the same HTTP request as an iPhone Shortcut to start desk focus. An actual iPhone is needed to check phone-side Focus and app blocking.
 3. Enter `Workshop hinge finish: saffron enamel` and choose **Send link or note**. Or use **Send image…** with your own screenshot. The preview submits it through the real phone receiver, bound to this PC, into your normal SQLite library.
-4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` Pip uses the installed local model by default. For offline recall, type `/find hinge`. Quit and restart Pip and repeat that lookup.
+4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` Pip uses the installed local model by default. For offline recall, ask “find my saved hinge note”. Quit and restart Pip and repeat that lookup.
 5. For a spoken turn, use **Talk → Ask aloud**, speak a question, then **Stop & ask**. Pip transcribes using Windows speech, includes matching saves in the model request, and speaks the answer through the PC. **Dictate** lets you review the words before sending.
 
 ## Start on Windows
@@ -49,7 +53,7 @@ On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Star
 1. Install Python 3 with Tk. The desktop app has been exercised on Windows with Python 3.12.
 2. Clone the repository and double-click **Start Pip.cmd**. If an older copy of Pip is running, right-click its character and choose **Quit Pip** first. Both copies use the same local journal.
 3. Copy a reel link or take a screenshot with **Win + Shift + S**. Right-click the character, choose **Save to Pip**, add a short reason, and click **Paste link or screenshot**.
-4. Use **Desk** to save a checkpoint, or type `/find magnetic clip` in **Talk**. **Revisit a save** rotates through earlier saves for the active project.
+4. Use **Desk** to save a checkpoint, or ask “find my saved magnetic clip” in **Talk**. **Revisit a save** rotates through earlier saves for the active project.
 
 For daily phone capture, forward a message, reel or screenshot to Pip's private Telegram bot, or use an iPhone NFC Shortcut to start focus and send an explicitly copied item over Wi-Fi. [One-time phone setup and local memory sync](PHONE_SETUP.md)
 

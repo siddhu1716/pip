@@ -1,14 +1,14 @@
-"""The small write/voice launcher attached to the floating Windows pet."""
+"""The small write/voice launcher attached to the floating pet."""
 import math
 import tkinter as tk
 from tkinter import font as tkfont
 from face import MASK
 
-SURFACE = "#202227"
-EDGE = "#393d45"
-TEXT = "#f1f4f8"
-MUTED = "#9fa8b9"
-ACCENT = "#bde9a5"
+SURFACE = "#1c302b"
+EDGE = "#38574b"
+TEXT = "#f4f8f4"
+MUTED = "#b8cbc1"
+ACCENT = "#beebbc"
 
 
 class IconButton(tk.Canvas):
@@ -16,6 +16,7 @@ class IconButton(tk.Canvas):
         super().__init__(master,width=30,height=28,bg=SURFACE,bd=0,highlightthickness=0,
                          takefocus=True,cursor="hand2")
         self.command=command
+        self.accessibility_label = {"voice": "Talk", "write": "Write", "add": "More actions", "send": "Send"}.get(icon, icon)
         self.icon=icon
         self.bind("<ButtonRelease-1>",lambda _:self.invoke())
         self.bind("<Return>",lambda _:self.invoke())
@@ -42,7 +43,10 @@ class IconButton(tk.Canvas):
             for x,half in ((6,2),(10,5),(14,9),(18,6),(22,3)):
                 self.create_line(x,14-half,x,14+half,width=2,fill=color,capstyle="round")
         elif self.icon=="write":
-            self.create_text(15,14,text="\ue70f",font=("Segoe MDL2 Assets",12),fill=color)
+            if self.tk.call("tk", "windowingsystem") == "aqua":
+                self.create_line(9,20,11,14,20,5,24,9,15,18,9,20,fill=color,width=2)
+            else:
+                self.create_text(15,14,text="\ue70f",font=("Segoe MDL2 Assets",12),fill=color)
         elif self.icon=="add":
             self.create_line(8,14,22,14,width=2,fill=color)
             self.create_line(15,7,15,21,width=2,fill=color)
@@ -58,7 +62,8 @@ class PocketChat(tk.Toplevel):
         self.pet, self.app = pet, pet.app
         self.title("Pip quick chat")
         self.overrideredirect(True)
-        self.attributes("-topmost",True,"-transparentcolor",MASK)
+        from face import make_floating
+        make_floating(self)
         self.configure(bg=MASK)
         self.canvas=tk.Canvas(self,bg=MASK,highlightthickness=0,bd=0)
         self.canvas.pack(fill="both",expand=True)
@@ -84,8 +89,13 @@ class PocketChat(tk.Toplevel):
         self.menu.add_command(label="Remember selected area…",command=self.app.actions.save_region)
         self.menu.add_command(label="Clear selected area",command=self.app.actions.forget_region)
         self.menu.add_command(label="Open found original",command=self.app.actions.open_original)
+        self.menu.add_command(label="Today's save", command=lambda: self.app.actions.handle("Today's save", self.app.pocket_message.set))
+        self.menu.add_command(label="Desktop action examples", command=self.show_actions)
         self.app.actions.provider_menu(self.menu)
         self.menu.add_command(label="Tools and sessions…",command=lambda:self.app.open_workspace_tools())
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            from macos.launch import copy_checkpoint
+            self.menu.add_command(label="Copy checkpoint for iPhone", command=lambda:copy_checkpoint(self.app))
         self.menu.add_command(label="Open full desk",command=lambda:self.app.open_tab(self.app.desk))
         self.message=tk.Text(self.canvas,width=1,height=1,wrap="word",font=("Segoe UI",10),
                              fg=TEXT,bg=SURFACE,selectbackground="#40567b",relief="flat",
@@ -190,6 +200,11 @@ class PocketChat(tk.Toplevel):
         if words and self.app.submit_question(words,compact=True):
             self.app.pocket_draft.set("")
         return "break"
+
+    def show_actions(self):
+        from windows_actions import EXAMPLES
+        self.app.pocket_message.set(EXAMPLES)
+        self.write()
 
     def add(self):
         try:

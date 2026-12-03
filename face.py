@@ -1,5 +1,6 @@
 """Pip's full-body character and transient input reactions."""
 import ctypes
+import sys
 import math
 from pathlib import Path
 import time
@@ -8,7 +9,15 @@ import tkinter as tk
 
 SKY = "#f9e7c7"
 OUT = "#304a43"
-MASK = "#ff00ff"
+MASK = "systemTransparent" if sys.platform == "darwin" else "#ff00ff"
+
+
+def make_floating(window):
+    window.attributes("-topmost", True)
+    if sys.platform == "darwin":
+        window.attributes("-transparent", True)
+    else:
+        window.attributes("-transparentcolor", MASK)
 
 
 class Buddy(tk.Canvas):
@@ -29,7 +38,11 @@ class Buddy(tk.Canvas):
         self.facing_right = False
         self.pose_since = self.born
         system_motion = ctypes.c_int(1)
-        ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(system_motion), 0)
+        if sys.platform == "darwin":
+            from AppKit import NSWorkspace
+            system_motion.value = not NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+        else:
+            ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(system_motion), 0)
         self.motion = bool(system_motion.value)
         self.last_x = self.direction = self.turns = 0
         self.pressed = False

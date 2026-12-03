@@ -25,6 +25,8 @@ targets:
       properties:
         CFBundleDisplayName: Pip
         UILaunchScreen: {}
+        NFCReaderUsageDescription: Identify your Pip dock to start or finish focus on this iPhone.
+        NSFaceIDUsageDescription: Confirm you own this iPhone before recovering a lost Pip dock.
         NSSupportsLiveActivities: true
         PipAppGroup: $(PIP_GROUP)
         NSLocalNetworkUsageDescription: Send your captures and questions to your paired Pip laptop.
@@ -47,7 +49,7 @@ targets:
   SendToPip:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/Bridge.swift]
+    sources: [Share, Shared/Bridge.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).share
@@ -68,3 +70,20 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsImageWithMaxCount: 1
               NSExtensionActivationSupportsMovieWithMaxCount: 1
+  PipTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PhoneTests, Checks/PhoneScenarios.swift]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).tests
+    dependencies:
+      - target: Pip
+schemes:
+  Pip:
+    build:
+      targets:
+        Pip: all
+    test:
+      targets: [PipTests]

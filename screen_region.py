@@ -1,5 +1,6 @@
 """A one-shot Windows screen selection. The full frame lives only in memory."""
 
+import sys
 import ctypes
 import tkinter as tk
 from PIL import ImageGrab, ImageTk
@@ -19,15 +20,19 @@ def crop_bounds(points, size, circle=False):
 
 
 def select_region(parent, callback, circle=False):
-    user = ctypes.windll.user32
-    left, top = user.GetSystemMetrics(76), user.GetSystemMetrics(77)
-    frame = ImageGrab.grab(all_screens=True)
+    if sys.platform == "darwin":
+        from macos.desktop import screen_frame
+        frame, left, top = screen_frame()
+    else:
+        user = ctypes.windll.user32
+        left, top = user.GetSystemMetrics(76), user.GetSystemMetrics(77)
+        frame = ImageGrab.grab(all_screens=True)
     width, height = frame.size
     overlay = tk.Toplevel(parent)
     overlay.withdraw()
     overlay.overrideredirect(True)
     overlay.attributes("-topmost", True)
-    overlay.geometry(f"{width}x{height}+0+0")
+    overlay.geometry(f"{width}x{height}+{left}+{top}" if sys.platform == "darwin" else f"{width}x{height}+0+0")
     canvas = tk.Canvas(overlay, highlightthickness=0, cursor="crosshair")
     canvas.pack(fill="both", expand=True)
     photo = ImageTk.PhotoImage(frame, master=overlay)
@@ -83,8 +88,9 @@ def select_region(parent, callback, circle=False):
     overlay.bind("<Escape>", lambda _: finish())
     overlay.deiconify()
     overlay.update_idletasks()
-    hwnd = user.GetParent(overlay.winfo_id()) or overlay.winfo_id()
-    user.SetWindowPos(hwnd, -1, left, top, width, height, 0x0040)
+    if sys.platform != "darwin":
+        hwnd = user.GetParent(overlay.winfo_id()) or overlay.winfo_id()
+        user.SetWindowPos(hwnd, -1, left, top, width, height, 0x0040)
     overlay.focus_force()
     overlay.grab_set()
     return finish

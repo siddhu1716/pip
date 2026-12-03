@@ -1,6 +1,5 @@
 """Install the pinned English keyword model. The microphone is never opened by setup."""
 from contextlib import closing
-import msvcrt
 import os
 from pathlib import Path
 import shutil
@@ -8,7 +7,7 @@ import sys
 import tarfile
 import tempfile
 
-from setup_local import data_dir, download
+from setup_local import data_dir, download, lock_setup
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from wake_keyword import FILES, MODEL_DIR
@@ -24,7 +23,7 @@ def install():
     root.mkdir(parents=True,exist_ok=True)
     with (root/"wake-install.lock").open("a+b") as lock:
         lock.seek(0)
-        msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+        lock_setup(lock)
         download(root,ARCHIVE,ASSETS)
         with tarfile.open(root/ARCHIVE,"r:bz2") as tar, tempfile.TemporaryDirectory(dir=root) as stage:
             for name in FILES:

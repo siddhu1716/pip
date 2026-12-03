@@ -25,6 +25,7 @@ class Endpoints:
                     request_key TEXT NOT NULL,active INTEGER NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,
                     UNIQUE(device,request_key));
                 CREATE TABLE IF NOT EXISTS endpoint_audit(id INTEGER PRIMARY KEY,device TEXT,action TEXT NOT NULL,at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS shortcut_focus(active INTEGER NOT NULL, created REAL NOT NULL);
             """)
 
     @contextmanager
@@ -108,14 +109,26 @@ class Endpoints:
             if changed:self.audit(db,reviewer,"approved focus" if allow else "declined focus")
         return bool(changed)
 
+    def queue_shortcut_focus(self, active):
+        with self.db() as db:
+            db.execute("INSERT INTO shortcut_focus(active,created) VALUES(?,?)", (active,time.time()))
+
     def apply_focus(self,journal):
         # Both the journal and the receipt commit in the same SQLite transaction.
         with journal.db:
             journal.db.execute("BEGIN IMMEDIATE")
-            entries=journal.db.execute("SELECT id,active FROM device_focus WHERE status='ready' ORDER BY created").fetchall()
+            entries=journal.db.execute("""
+                SELECT id,active,created,'paired device' AS source,rowid AS sequence
+                  FROM device_focus WHERE status='ready'
+                UNION ALL
+                SELECT NULL,active,created,'iPhone Shortcut',rowid FROM shortcut_focus
+                ORDER BY created,sequence
+            """).fetchall()
             if not entries:return False
             for row in entries:
-                journal.change_focus(bool(row["active"]), "paired device")
-                journal.db.execute("UPDATE device_focus SET status='applied' WHERE id=?",(row["id"],))
+                journal.change_focus(bool(row["active"]), row["source"])
+                if row["id"] is not None:
+                    journal.db.execute("UPDATE device_focus SET status='applied' WHERE id=?",(row["id"],))
+            journal.db.execute("DELETE FROM shortcut_focus")
         journal.export()
         return True

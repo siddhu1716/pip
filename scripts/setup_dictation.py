@@ -1,11 +1,10 @@
 """Install and verify the optional English Whisper model used by Pip's short voice turns."""
-import msvcrt
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from local_dictation import DECODER, ENCODER, TOKENS, model_dir
-from scripts.setup_local import download
+from scripts.setup_local import download, lock_setup
 
 
 REVISION = "d026532c022fa99fd789d6b32446a1df7b6bfc43"
@@ -23,7 +22,7 @@ def install():
     with (directory / "install.lock").open("a+b") as lock:
         lock.seek(0)
         try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            lock_setup(lock)
         except OSError as error:
             raise RuntimeError("Whisper setup is already running. Try again when it finishes.") from error
         for name in ASSETS:

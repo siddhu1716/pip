@@ -2,12 +2,13 @@
 from functools import lru_cache
 import os
 from pathlib import Path
+from desktop_paths import data_root
 
 @lru_cache(maxsize=1)
 def engine():
     import onnxruntime as ort
     from tokenizers import Tokenizer
-    root = Path(os.environ["LOCALAPPDATA"]) / "PipInference" / "search-ranker"
+    root = data_root() / "PipInference" / "search-ranker"
     for file in ("tokenizer.json", "model_quint8_avx2.onnx"):
         if not (root / file).is_file():
             raise FileNotFoundError(file)

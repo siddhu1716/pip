@@ -1,5 +1,6 @@
 """An eyes-only simulator using the same paired HTTPS endpoint as a physical robot."""
 import json
+import sys
 import queue
 import ssl
 import threading
@@ -159,9 +160,12 @@ class VirtualRobot(tk.Toplevel):
             self.ptt.config(text="Start voice question")
         generation = self.app.privacy_generation
         def send():
-            import winsound
             result=self.client.request("voice",raw=audio,timeout=150)
             if not self.closed and generation == self.app.privacy_generation:
+                if sys.platform == "darwin":
+                    from macos.audio import play
+                    return play(result)
+                import winsound
                 winsound.PlaySound(result,winsound.SND_MEMORY|winsound.SND_NODEFAULT)
         self.run(send,lambda _:self.status.set("Spoken reply received."))
 

@@ -1,5 +1,30 @@
 # Local memory records
 
+## Phase 0 inventory
+
+| Input | Records and semantics to retain |
+| --- | --- |
+| Full Windows and Mac desktop profiles | `journal.sqlite` holds `saves`, multiple `source_event` origins per artefact, `events`, versioned `project_checkpoint` records and profile `settings`. `saved-media/` holds original image/video bytes. `saves_fts` and `save_vector` are derived. The same database can also contain device, invitation, focus-delivery and audit tables. |
+| Native Mac preview | `library.sqlite3` holds integer-keyed `saves(id,body)`, a singleton `checkpoint(project,step)` and `focus_sessions` with start, deadline and optional end. Older inputs may lack the focus table. Its importer reads the original in a SQLite read transaction and marks completed imports. [Native layout](../macos/Library.swift) · [Existing importer](../macos/migrate.py) |
+| Portable library | The archive carries selected save fields, origins and managed originals. It is an artefact interchange format. An operating profile additionally holds checkpoints, focus, journal and settings. [Archive implementation](../memory_archive.py) |
+
+### Mapping into the shared core
+
+Keep the full desktop's existing content ID. Image and video IDs hash the original bytes. For links and notes retain Pip's canonicalization and type-specific hashing so existing references resolve. A media source is the managed filename; a link source is its original URL; a note source contains its text. Keep these meanings separate when populating `type`, `source`, `source_uri`, `content_hash`, creation time and user context. Preserve provenance records and project membership. Assign a stable project ID for each legacy project and retain its display name. Preserve unassigned items. Keep checkpoint version IDs and `supersedes_id` intact.
+
+For the Mac preview, classify URL-only rows as links and other rows as notes using the existing importer fixtures. Keep their native source identity or a stable import mapping. Record the preview origin. An unknown original save time or confidence stays unknown; record import time separately. If a preview has already been imported into a full profile, reconcile the content and checkpoint mapping before inserting. A completed focus session must stay completed. An expired deadline must not restart focus or unblock a phone. Define retention explicitly for new records and preserve user-authored text on repeat imports.
+
+### Migration and recovery acceptance
+
+1. Start from disposable copies of a full Windows profile, a full Mac profile and a native Mac preview. Capture a consistent SQLite backup, managed originals and their hashes, record counts and checkpoint lineage. Coordinate with writers before copying media. Keep backups under the same user's local account.
+2. Import into a sibling profile using versioned, additive migrations. Stage originals and record an import mapping and completion state. An interrupted import must be recoverable without modifying the source. Verify identical record IDs and hashes after a second run. Rebuild FTS and embeddings from the imported records.
+3. Check both profiles with SQLite integrity and foreign-key checks. Reopen an original after moving its source, search by its reason, resume the correct project and expire a focus timer offline. Validate empty profiles, repeated notes, multiple origins, missing media and an input that became unreadable. Surface an unresolved original by name.
+4. Switch to the new profile only after checks pass. Roll back by returning to the original profile. Keep the source and backup available through acceptance. Preserve the ability to export new work created after cutover before rollback. Credentials, bearer URLs, OS grants and consent settings require their own migration decision.
+
+The first shared screenshot test uses a synthetic profile. The later 50-item round trip adds export, import and delete, including derived objects. A local Phase 0 probe already recovered the same PNG bytes by reason after a library reopen and source move in the Python implementation. It exercised the reference behavior for the future port.
+
+## Existing desktop behavior
+
 An artefact is an explicit save. Its durable ID is the digest of a canonical URL, note text or original media bytes. A record includes the type, source, display title, creation time, project, reason, derived OCR and analysis. The original source URL or exact media is preserved. Repeated submissions can add a reason to the same artefact.
 
 Preferences are explicit journal events. Project checkpoints describe the user's current objective and next action. Episodes represent timed journal entries. Journal settings and connector credentials belong to the profile. An artefact archive is for the saved library and its originals.

@@ -139,6 +139,9 @@ def serve(home,host,port,store,inbox,focus_changed):
                     if not isinstance(words,str) or not words.strip():raise ValueError("Enter search words.")
                     return self.respond(200,{"result":inbox.respond("search",words.encode())})
                 if route in ("/v1/save","/v1/image"):
+                    expected = self.headers.get("X-Pip-Device")
+                    if expected is not None and expected != peer["id"]:
+                        return self.respond(409, {"error":"Pairing changed. Reopen My Pip before saving."})
                     with tempfile.TemporaryDirectory() as folder:
                         if route=="/v1/image":
                             if raw.startswith(b"\x89PNG\r\n\x1a\n"):ext=".png"

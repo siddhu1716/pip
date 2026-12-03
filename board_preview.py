@@ -55,7 +55,8 @@ class BoardPreview(tk.Toplevel):
         super().__init__(app.root)
         self.app, self.port = app, port
         self.title("Pip • Virtual board")
-        self.iconbitmap(str(Path(__file__).with_name("pip.ico")))
+        if self.tk.call("tk", "windowingsystem") == "win32":
+            self.iconbitmap(str(Path(__file__).with_name("pip.ico")))
         self.configure(bg="#faf6ed", padx=18, pady=14)
         self.resizable(False,False)
         self.protocol("WM_DELETE_WINDOW",app.disconnect_stick)
@@ -115,7 +116,7 @@ class BoardPreview(tk.Toplevel):
         try:
             if self.server is None:
                 self.server=phone_bridge("127.0.0.1",0,self.secret,
-                                        lambda active:self.app.events.put(("phone","",active)),self.app.inbox.capture)
+                                        self.app.receive_shortcut_focus,self.app.inbox.capture)
         except OSError as err:
             self.feedback.set(str(err))
             return

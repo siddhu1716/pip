@@ -134,11 +134,12 @@ def query_vector(query, model):
     return embed([instruction + query], model)[0]
 
 
-def search(lib, query, limit, project="", kind="", since="", semantic=False, origin=""):
+def search(lib, query, limit, project="", kind="", since="", semantic=False, origin="", *, unassigned_only=False):
     from saved_items import IMAGES, VIDEOS, tokens
     terms=sorted(tokens(query))[:32]
     filters=[];params=[]
     if project: filters.append("s.project=?");params.append(project)
+    if unassigned_only: filters.append("s.project=''")
     if kind: filters.append("s.kind=?");params.append(kind)
     if origin:
         filters.append("EXISTS (SELECT 1 FROM source_event e WHERE e.artefact=s.id AND e.origin=?)")

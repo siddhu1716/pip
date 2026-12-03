@@ -1,4 +1,5 @@
 """The personal collection of links, screenshots and video files explicitly sent to Pip."""
+import sys
 from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime
 import hashlib
@@ -31,6 +32,9 @@ def split_link(shared):
 
 
 def windows_capture(mode, path):
+    if sys.platform == "darwin":
+        from macos.desktop import capture
+        return capture(mode, path)
     args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
             "-File", str(Path(__file__).with_name("capture.ps1")), mode, str(path)]
     return subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=35,
@@ -55,6 +59,10 @@ class SavedItems:
                 );
                 CREATE TABLE IF NOT EXISTS inbox_files (
                     path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS daily_save (
+                    project TEXT PRIMARY KEY, day TEXT NOT NULL,
+                    pick TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE
                 );
             """)
 
@@ -244,9 +252,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin=""):
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False):
         from retrieval import search
-        return search(self, query, limit, project, kind, since, semantic, origin)
+        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only)
 
     def related(self, query):
         rows = self.search(query, limit=3)
@@ -276,12 +284,19 @@ class SavedItems:
         with self.connection() as db:
             db.execute("UPDATE saves SET note=? WHERE id=?", (note.strip(),ident))
 
-    def revisit(self, project):
+    def revisit(self, project, *, day=None):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
+            if day:
+                previous = db.execute("""SELECT s.* FROM saves s JOIN daily_save d ON d.pick=s.id
+                                         WHERE d.project=? AND d.day=?""", (project, day)).fetchone()
+                if previous:
+                    return dict(previous)
             item = db.execute("""SELECT * FROM saves ORDER BY (project=? AND project!='') DESC,
                                  visited ASC,added ASC,rowid ASC LIMIT 1""", (project,)).fetchone()
             if item:
                 db.execute("UPDATE saves SET visited=? WHERE id=?",
                            (datetime.now().isoformat(timespec="microseconds"), item["id"]))
+                if day:
+                    db.execute("INSERT OR REPLACE INTO daily_save VALUES(?,?,?)", (project, day, item["id"]))
                 return dict(item)

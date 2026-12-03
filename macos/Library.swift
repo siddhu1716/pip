@@ -11,6 +11,38 @@ struct SavedItem {
     let text: String
 }
 
+struct ProjectFocus {
+    let id: Int64
+    let project: String
+    let step: String
+    let deadline: Date
+
+    func relatedItem(in items: [SavedItem]) -> SavedItem? {
+        let common: Set<String> = ["an", "and", "are", "as", "at", "be", "by", "do", "for", "from",
+                                   "in", "is", "it", "my", "of", "on", "or", "our", "that", "the",
+                                   "this", "to", "with"]
+        func words(_ text: String) -> Set<String> {
+            let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            return Set(folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { $0.count > 1 }).subtracting(common)
+        }
+        let stepWords = words(step)
+        let projectWords = words(project)
+        var best: SavedItem?
+        var bestScore = 0
+        // Library order is newest first, so ties keep the most recent save.
+        for item in items {
+            let terms = words(item.text)
+            let score = 2 * stepWords.intersection(terms).count + projectWords.intersection(terms).count
+            if score > bestScore {
+                best = item
+                bestScore = score
+            }
+        }
+        return best
+    }
+}
+
 final class Library {
     private var db: OpaquePointer?
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -34,6 +66,10 @@ final class Library {
         let schema = """
         CREATE TABLE IF NOT EXISTS saves(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS checkpoint(id INTEGER PRIMARY KEY CHECK(id=1), project TEXT NOT NULL, step TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS focus_sessions(
+            id INTEGER PRIMARY KEY, project TEXT NOT NULL, step TEXT NOT NULL,
+            started REAL NOT NULL, deadline REAL NOT NULL, ended REAL);
+        CREATE UNIQUE INDEX IF NOT EXISTS one_active_focus ON focus_sessions((1)) WHERE ended IS NULL;
         """
         guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { throw failure() }
     }
@@ -98,5 +134,52 @@ final class Library {
             default: throw failure()
             }
         }
+    }
+
+    func activeFocus(now: Date = Date()) throws -> ProjectFocus? {
+        try execute("UPDATE focus_sessions SET ended=deadline WHERE ended IS NULL AND deadline<=?",
+                    [String(now.timeIntervalSince1970)])
+        return try statement("SELECT id,project,step,deadline FROM focus_sessions WHERE ended IS NULL", []) { stmt in
+            switch sqlite3_step(stmt) {
+            case SQLITE_DONE: return nil
+            case SQLITE_ROW:
+                return ProjectFocus(id: sqlite3_column_int64(stmt, 0),
+                                    project: String(cString: sqlite3_column_text(stmt, 1)),
+                                    step: String(cString: sqlite3_column_text(stmt, 2)),
+                                    deadline: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 3)))
+            default: throw failure()
+            }
+        }
+    }
+
+    func startFocus(minutes: Int, now: Date = Date()) throws -> ProjectFocus {
+        guard [25, 50].contains(minutes) else { throw LibraryError(message: "Choose 25 or 50 minutes.") }
+        try execute("BEGIN IMMEDIATE", [])
+        do {
+            let session: ProjectFocus
+            if let running = try activeFocus(now: now) {
+                session = running
+            } else {
+                let start = now.timeIntervalSince1970
+                try execute("""
+                    INSERT INTO focus_sessions(project,step,started,deadline)
+                    SELECT project,step,?,? FROM checkpoint WHERE id=1
+                    """, [String(start), String(start + Double(minutes * 60))])
+                guard let started = try activeFocus(now: now) else {
+                    throw LibraryError(message: "Save a project checkpoint before starting focus.")
+                }
+                session = started
+            }
+            try execute("COMMIT", [])
+            return session
+        } catch {
+            try? execute("ROLLBACK", [])
+            throw error
+        }
+    }
+
+    func finishFocus(id: Int64, now: Date = Date()) throws {
+        try execute("UPDATE focus_sessions SET ended=min(deadline,max(started,CAST(? AS REAL))) WHERE id=? AND ended IS NULL",
+                    [String(now.timeIntervalSince1970), String(id)])
     }
 }

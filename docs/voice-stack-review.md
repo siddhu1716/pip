@@ -10,6 +10,14 @@ On December 3, 2026 we inspected the installed Windows copy of Taby 1.0.14 with 
 
 Direct evidence came from `dist/main/wake-word/compose.js`, `wake-word-worker-source.js`, `listen-models.js`, `local-listen-router.js`, `parakeet-worker-source.js`, `local-voice-router.js` and `kokoro-tts-provider.js`. The installed `resources/app.asar` SHA-256 was `2dca67552898cbb2d44139839fc3f426060c97cb2705d3062be27df390681957`. The REA JavaScript analysis covered the selected speech modules. Its evidence ID was `ev_9ba6a1f9d2ec862011d3756bd5f033a2156e682f88269e7efb39979b09457d2f`. Taby also documents Parakeet dictation publicly. [Taby dictation](https://www.heytaby.com/speech-to-text)
 
+## The first-run flow
+
+REA 6.4.0 traced the onboarding service, voice initialization, step analytics and desktop contracts in the installed Taby 1.0.14 package. Its active sequence is **Hello → Brain → Allow → Desk → Open → Aloud**. The renderer’s setup copy also asks for three repetitions of the wake phrase. This was a package inspection. We did not sign into Taby or measure its recognition accuracy. REA evidence ID `ev_2139aae9b52142be0156bd817a50202f970844ee2bd72a8587a9d62f1ebe98cc`. [Taby](https://www.heytaby.com/)
+
+Pip’s first run introduces Sprout, checks the microphone, offers on-demand screen help, verifies three “Hey Pip” takes locally, previews a voice, and lets the person try a real request. Wake listening is opt-in. The stored practice result is a count of recognized takes. Raw recordings are discarded. The desktop uses the chosen voice for future spoken replies. Local choices include installed system voices. Cloud choices send the reply text to OpenAI using the person’s key. The cloud setting applies to desktop speech. [OpenAI speech API](https://developers.openai.com/api/docs/guides/text-to-speech/)
+
+The compact listening and reply surface takes a cue from Dexter. Kami’s conversational interface informed the editable first request. Sprout’s artwork, screens and desktop actions are Pip’s own. [Dexter](https://dextercopilot.ai/) · [Kami](https://kami.so/)
+
 ## Open-source implementations to compare
 
 - **Wake detection.** Pip currently uses sherpa-onnx. openWakeWord offers a comparison with shared audio features, phrase-specific classifiers and optional custom verification. Use identical audio on both and measure false wakes on names such as “Tip” as well as missed commands. [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) · [openWakeWord](https://github.com/dscripka/openWakeWord)
