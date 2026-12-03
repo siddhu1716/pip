@@ -22,7 +22,10 @@ def launch(playwright, executable, denied):
     with socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
-    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}")
+    # Keep the local WebView2 inspector reachable while external HTTP is unavailable
+    # from launch, including before the page's request assertions are attached.
+    args = f"--remote-debugging-port={port} --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=*.localhost;localhost;127.0.0.1"
+    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=args)
     process = subprocess.Popen([executable], env=env)
     endpoint = f"http://127.0.0.1:{port}"
     try:
@@ -100,12 +103,14 @@ def check(executable, evidence):
             for label in (chosen.name, "Desk lamp", "Desktop file picker"):
                 expect(result.get_by_text(label, exact=True)).to_be_visible()
             page.screenshot(path=evidence / "windows-recovered.png")
-            result.get_by_role("button", name="Open original").click()
+            open_original = result.get_by_role("button", name="Open original")
+            open_original.click()
             recovered = profile / "originals" / f"{digest}.png"
             deadline = time.monotonic() + 8
             while not recovered.exists() and time.monotonic() < deadline:
                 time.sleep(.1)
             assert recovered.read_bytes() == original_bytes
+            expect(open_original).to_be_enabled(timeout=10000)
             expect(page.get_by_role("alert")).to_have_count(0)
         assert not denied, f"Unexpected outgoing web requests: {denied}"
     print(f"Installed Desk recovered {digest} after a clean restart and source move.")
