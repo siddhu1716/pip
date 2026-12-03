@@ -17,9 +17,9 @@ final class ShareController: SLComposeServiceViewController {
                 let content = mime=="text/plain" ? data + Data(("\n"+note).utf8) : data
                 let queue = try CaptureQueue.shared()
                 let pairing = Bridge.defaults.string(forKey: "pair") ?? ""
-                try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
+                let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
                 try? await queue.sendPending(pairing: pairing)
-                let pending = try queue.items().contains { $0.destination == Bridge.destination(pairing) }
+                let pending = queue.contains(id)
                 let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Delivered to your laptop",
                     message: pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
                 notice.addAction(UIAlertAction(title: "Done", style: .default) { _ in self.extensionContext?.completeRequest(returningItems: nil) })

@@ -1,6 +1,11 @@
 name: Build and check Pip for Mac
 on:
   workflow_dispatch:
+    inputs:
+      fresh_install:
+        description: Verify the complete developer installer on a clean Apple Silicon runner
+        type: boolean
+        default: false
   push:
     branches: [main, 'codex/macos-ios']
     paths: ['macos/**', '*.py', 'scripts/**', 'phone_web/**', 'requirements-desktop.txt', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
@@ -13,7 +18,7 @@ jobs:
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Build universal Mac app
@@ -52,8 +57,33 @@ jobs:
           security create-keychain -p "$password" "$KEYCHAIN_PATH"
           trap 'security delete-keychain "$KEYCHAIN_PATH"' EXIT
           security unlock-keychain -p "$password" "$KEYCHAIN_PATH"
+          mkdir -p "$RUNNER_TEMP/return-journey"
+          python macos/Checks/project_return.py "$RUNNER_TEMP/return-journey" prepare
+          python macos/Checks/project_return.py "$RUNNER_TEMP/return-journey" resume
           cd "$RUNNER_TEMP"
+          PYTHONPATH="$PYTHONPATH:$GITHUB_WORKSPACE/tests" python -m unittest -v test_private_question.PrivateQuestionTest.test_dismiss_pause_and_close_discard_the_open_recording
           python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -p test_project_continuity.py -v
+      - name: Qualify a fresh developer installation
+        if: matrix.os == 'macos-15' && inputs.fresh_install
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/pip-mac/download/Pip.app"
+          runtime="$HOME/Library/Application Support/Pip/DesktopRuntime"
+          test ! -e "$runtime/desktop-v1.ready"
+          PIP_PYTHON="$(command -v python)" "$app/Contents/Resources/Desktop/macos/setup_desktop.command"
+          test -f "$runtime/desktop-v1.ready"
+          codesign --verify --strict "$app"
+          export DESKBUDDY_DATA_DIR="$RUNNER_TEMP/first-launch"
+          "$app/Contents/MacOS/Pip" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do
+            [ -s "$DESKBUDDY_DATA_DIR/journal.sqlite" ] && break
+            kill -0 "$pid"
+            sleep 1
+          done
+          test -s "$DESKBUDDY_DATA_DIR/journal.sqlite"
+          "$runtime/venv/bin/python3" -c 'import json, urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8097/v1/models"))["data"]'
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'macos-15'
         with:

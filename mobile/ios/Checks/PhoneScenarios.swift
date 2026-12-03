@@ -33,6 +33,8 @@ private func rejected(_ operation: () throws -> Void) throws {
     try require(calls == 1 && a.pending?.active == true, "Offline update disappeared")
     a = try aFile.load(); b = try bFile.load()
     try require(a.session?.choice == aChoice && b.session?.choice == bChoice, "Selections crossed on relaunch")
+    try require(a.shields(approved: false) == .needsPermission && b.shields(approved: true) == .apply(bChoice), "Permission loss crossed owners")
+    try require(a.shields(approved: true) == .apply(aChoice), "Restoring permission lost the selected apps")
     await syncA("B") { _ in calls += 1 }
     try require(calls == 1 && a.pending != nil, "Sent A's update to B")
     await syncA("A") { _ in calls += 1 }
@@ -49,6 +51,7 @@ private func rejected(_ operation: () throws -> Void) throws {
     try rejected { try a.recover(expected: a.session?.id, authenticated: false, destination: "A") }
     try rejected { try a.recover(expected: UUID(), authenticated: true, destination: "A") }
     try a.recover(expected: a.session?.id, authenticated: true, destination: "A"); try aFile.write(a)
+    try require(a.shields(approved: true) == .clear, "Recovered phone kept its shield request")
     try require(a.session == nil && a.dock == nil && a.pending?.active == false, "Owner recovery failed")
     try require(try bFile.load().session?.choice == bChoice, "A's recovery changed B")
     await syncA("A") { _ in calls += 1 }

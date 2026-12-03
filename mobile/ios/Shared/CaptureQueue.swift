@@ -27,11 +27,16 @@ struct CaptureQueue {
         try url.setResourceValues(values)
     }
 
-    func enqueue(_ data: Data, type: String, reason: String, destination: String?) throws {
+    @discardableResult
+    func enqueue(_ data: Data, type: String, reason: String, destination: String?) throws -> UUID {
         guard let destination else { throw PhoneError.message("Pair your laptop in My Pip before saving captures.") }
         let limit = type.hasPrefix("image/") ? 16 * 1024 * 1024 : type.hasPrefix("video/") ? 64 * 1024 * 1024 : 262144
         guard !data.isEmpty, data.count <= limit, reason.utf8.count <= 4096 else {
             throw PhoneError.message("The capture or its reason is too large or empty.")
+        }
+        if type == "text/plain" {
+            let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty && text.count <= 65536 else { throw PhoneError.message("Send between 1 and 65,536 characters.") }
         }
         try prepare()
         let item = PhoneCapture(id: UUID(), destination: destination, type: type, reason: reason, created: Date())
@@ -41,6 +46,11 @@ struct CaptureQueue {
         try data.write(to: stage.appendingPathComponent("body"))
         try JSONEncoder().encode(item).write(to: stage.appendingPathComponent("item.json"))
         try FileManager.default.moveItem(at: stage, to: folder(item))
+        return item.id
+    }
+
+    func contains(_ id: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent(id.uuidString).path)
     }
 
     private func folder(_ item: PhoneCapture) -> URL { root.appendingPathComponent(item.id.uuidString) }
@@ -49,7 +59,10 @@ struct CaptureQueue {
         try prepare()
         return try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { UUID(uuidString: $0.lastPathComponent) != nil }
-            .map { try JSONDecoder().decode(PhoneCapture.self, from: Data(contentsOf: $0.appendingPathComponent("item.json"))) }
+            .compactMap { directory in
+                do { return try JSONDecoder().decode(PhoneCapture.self, from: Data(contentsOf: directory.appendingPathComponent("item.json"))) }
+                catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+            }
             .sorted { $0.created < $1.created }
     }
 
@@ -65,7 +78,10 @@ struct CaptureQueue {
         let fd = open(root.appendingPathComponent(".delivery-lock").path, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else { throw PhoneError.message("Could not open the pending captures.") }
         defer { close(fd) }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { return }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            if errno == EWOULDBLOCK { return }
+            throw PhoneError.message("Could not lock the pending captures for delivery.")
+        }
         for item in try items() where item.destination == destination {
             try Task.checkCancellation()
             let data = try Data(contentsOf: folder(item).appendingPathComponent("body"), options: .mappedIfSafe)

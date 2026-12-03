@@ -58,8 +58,9 @@ struct DockView: View {
                 Section("On this iPhone") {
                     LabeledContent("Phone focus", value: focus.storageFailed ? "Unavailable" : active ? "Active" : "Off")
                     if active {
-                        Text(approved ? "Your selected apps stay blocked after the laptop timer ends. Scan the same dock to finish." :
-                                "Screen Time permission is needed to enforce this session. Restore access or recover your dock.")
+                        if focus.selectionUnavailable { Text("Your previous selection cannot be restored. Use lost-dock recovery, then choose your apps again.") }
+                        else { Text(approved ? "Your selected apps stay blocked after the laptop timer ends. Scan the same dock to finish." :
+                                "Screen Time permission is needed to enforce this session. Restore access or recover your dock.") }
                     }
                     if !approved {
                         Button("Allow Screen Time access") {
@@ -136,11 +137,12 @@ struct Companion: View {
             defer { busy = false }
             do {
                 if action == "capture" {
-                    try CaptureQueue.shared().enqueue(Data(text.utf8), type: "text/plain", reason: "", destination: Bridge.destination())
+                    let queue = try CaptureQueue.shared()
+                    let id = try queue.enqueue(Data(text.utf8), type: "text/plain", reason: "", destination: Bridge.destination())
                     text = ""
                     response = "Capture queued on this iPhone."
                     await delivery.refresh()
-                    if delivery.pending == 0 && delivery.last != nil { response = "Delivered to your laptop." }
+                    if !queue.contains(id) { response = "Delivered to your laptop." }
                 } else { response = try await Bridge.send(action, data: Data(text.utf8)) }
             } catch { response = error.localizedDescription }
         }

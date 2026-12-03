@@ -8,6 +8,7 @@ import SwiftUI
     static let shared = PhoneFocus()
     @Published private(set) var record = DockFocus()
     @Published var message = ""
+    @Published private(set) var selectionUnavailable = false
     @Published private(set) var scanning = false
     @Published private(set) var storageFailed = false
     private var syncing = false
@@ -57,9 +58,16 @@ import SwiftUI
 
     func reconcile() {
         guard !storageFailed else { return }
-        if let session = record.session {
-            guard AuthorizationCenter.shared.authorizationStatus == .approved,
-                  let selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: session.choice) else {
+        selectionUnavailable = false
+        switch record.shields(approved: AuthorizationCenter.shared.authorizationStatus == .approved) {
+        case .clear:
+            store.clearAllSettings()
+            endActivities()
+        case .needsPermission:
+            endActivities()
+        case .apply(let snapshot):
+            guard let session = record.session, let selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: snapshot) else {
+                selectionUnavailable = true
                 endActivities()
                 return
             }
@@ -70,9 +78,6 @@ import SwiftUI
             if ActivityAuthorizationInfo().areActivitiesEnabled && Activity<PipFocus>.activities.isEmpty {
                 _ = try? Activity.request(attributes: PipFocus(title: "Phone focus"), content: .init(state: .init(start: session.start), staleDate: nil))
             }
-        } else {
-            store.clearAllSettings()
-            endActivities()
         }
     }
 
@@ -88,6 +93,7 @@ import SwiftUI
             let authenticated = try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Reset your Pip dock on this iPhone.")
             var next = record
             try next.recover(expected: expected, authenticated: authenticated, destination: Bridge.destination())
+            if storageFailed { next.queue(Bridge.destination()) }
             try commit(next)
             storageFailed = false
             reconcile()

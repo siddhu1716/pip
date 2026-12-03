@@ -7,6 +7,10 @@ enum PhoneError: LocalizedError {
     }
 }
 
+enum ShieldDecision: Equatable {
+    case clear, needsPermission, apply(Data)
+}
+
 struct DockSession: Codable, Equatable {
     let id: UUID
     let dock: String?
@@ -26,6 +30,11 @@ struct DockFocus: Codable {
     var session: DockSession?
     var pending: FocusUpdate?
     var dock: String?
+
+    func shields(approved: Bool) -> ShieldDecision {
+        guard let session else { return .clear }
+        return approved ? .apply(session.choice) : .needsPermission
+    }
 
     mutating func tap(_ tag: String, choice: Data?, approved: Bool, destination: String?) throws {
         guard !tag.isEmpty else { throw PhoneError.message("Scan one Pip dock.") }

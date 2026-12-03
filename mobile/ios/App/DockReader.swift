@@ -30,7 +30,7 @@ final class DockReader: NSObject, NFCTagReaderSessionDelegate {
     }
     func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
         guard session === reader, completion != nil else { return }
-        guard tags.count == 1, case let .miFare(tag) = tags[0], !tag.identifier.isEmpty else {
+        guard tags.count == 1, case let .miFare(tag) = tags[0], tag.mifareFamily == .ultralight, !tag.identifier.isEmpty else {
             session.invalidate(errorMessage: "Use one passive NTAG dock. Move other tags away and scan again.")
             return
         }
