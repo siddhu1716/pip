@@ -47,6 +47,11 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$RUNNER_TEMP/pip-mac/download/Pip.app/Contents/Resources/Desktop"
           python macos/Checks/desktop.py
+          export KEYCHAIN_PATH="$RUNNER_TEMP/pip-test.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$KEYCHAIN_PATH"
+          trap 'security delete-keychain "$KEYCHAIN_PATH"' EXIT
+          security unlock-keychain -p "$password" "$KEYCHAIN_PATH"
           cd "$RUNNER_TEMP"
           python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -p test_project_continuity.py -v
       - uses: actions/upload-artifact@v4

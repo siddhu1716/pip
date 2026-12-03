@@ -27,8 +27,16 @@ def context(home, address):
     cert_path=home/"endpoint-certificate.pem"
     if not state.exists():
         key=ec.generate_private_key(ec.SECP256R1());name=socket.gethostname();now=datetime.now(timezone.utc)
-        subject=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,name)])
-        names=[x509.DNSName(name),x509.DNSName("localhost"),x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+        # A fully qualified hostname can be longer than the X.509 common-name limit.
+        common_name = name if len(name.encode("utf-8")) <= 64 else "Pip Desktop"
+        subject=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,common_name)])
+        names=[x509.DNSName("localhost"),x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+        try:
+            dns_name = name.encode("idna").decode("ascii")
+        except UnicodeError:
+            dns_name = None
+        if dns_name and dns_name != "localhost":
+            names.append(x509.DNSName(dns_name))
         addr=ipaddress.ip_address(address)
         if addr!=ipaddress.ip_address("127.0.0.1"):names.append(x509.IPAddress(addr))
         else:
