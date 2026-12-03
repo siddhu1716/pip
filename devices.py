@@ -110,7 +110,11 @@ def phone_bridge(host, port, secret, notify, capture=None, companion=None):
                     pass
                 return
             if len(parts)==3 and parts[0]=="focus" and parts[2] in {"on","off"}:
-                notify(parts[2] == "on")
+                try:
+                    notify(parts[2] == "on")
+                except (OSError,sqlite3.Error):
+                    self.send_error(503, "Could not store focus. Try again.")
+                    return
                 status=202
             elif len(parts)==2 and parts[0]=="capture" and capture:
                 status=self.capture_item()

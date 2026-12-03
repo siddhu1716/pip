@@ -925,7 +925,7 @@ class App:
             self.bridge_btn.config(text="Enable Wi-Fi link");return self.tell("Wi-Fi link closed.")
         try:
             addr=lan_ip()
-            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),lambda value:self.events.put(("phone","",value)),self.inbox.capture,self.inbox.respond)
+            self.bridge=phone_bridge(addr,47632,self.j.get("pair"),self.receive_shortcut_focus,self.inbox.capture,self.inbox.respond)
         except OSError as e:return self.tell("Could not open the Wi-Fi link: "+str(e))
         self.j.set("phone_enabled","on")
         self.bridge_btn.config(text="Disable Wi-Fi link")
@@ -1088,7 +1088,6 @@ class App:
                     else:
                         self.reply_box.config(state="normal");self.reply_box.delete("1.0","end")
                         self.reply_box.insert("1.0",chunk);self.reply_box.config(state="disabled")
-                elif kind=="phone":self.set_focus(value,"iPhone Shortcut")
                 elif kind=="indexed":
                     self.indexing=False;self.saved.refresh()
                 elif kind=="remote_turn":
@@ -1162,6 +1161,10 @@ class App:
         finally:
             if not self.closed:self.tick_id=self.root.after(100,self.tick)
 
+    def receive_shortcut_focus(self, active):
+        self.endpoints.queue_shortcut_focus(active)
+        self.focus_ready.set()
+
     def start_endpoint(self, host, port):
         from endpoint_server import serve
         if self.endpoint_service is None:
@@ -1177,6 +1180,7 @@ class App:
             self.focus_ready.clear()
             try:
                 if self.endpoints.apply_focus(self.j):
+                    self.focus_just_finished = not bool(self.j.get("focus_since"))
                     self.refresh_focus()
             except sqlite3.OperationalError as error:
                 self.focus_ready.set()

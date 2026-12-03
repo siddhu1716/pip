@@ -115,7 +115,7 @@ class BoardPreview(tk.Toplevel):
         try:
             if self.server is None:
                 self.server=phone_bridge("127.0.0.1",0,self.secret,
-                                        lambda active:self.app.events.put(("phone","",active)),self.app.inbox.capture)
+                                        self.app.receive_shortcut_focus,self.app.inbox.capture)
         except OSError as err:
             self.feedback.set(str(err))
             return

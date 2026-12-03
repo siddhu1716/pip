@@ -1,5 +1,13 @@
 # Pip v0.4 Windows acceptance
 
+## Frozen release checks on 3 December 2026
+
+- Two independent Windows profiles each received dock commands over a loopback HTTP connection. A repeated start produced one journal event. An accepted start survived reopening the first profile before the UI processed it. Ending its session left the other profile active. Using the first owner's credential on the second receiver returned HTTP 404.
+- The paired Telegram conversation acknowledged a link and a photo in a simulated Bot API session. After restart, `/find` returned the original link or photo with the owner's words. A failed acknowledgement retried with one durable save. Another sender, another bot and a desktop-only note produced no private result. Deleting the desktop save also removed it from chat recall.
+- These checks use synthetic profiles and Telegram responses. Physical tag recognition, actual phone shields after timer expiry, lost-dock recovery and delivery from an owner-operated Telegram chat require device trials. The desktop timer reports only the laptop's focus state.
+
+## Earlier desktop acceptance
+
 Tested December 2, 2026 on a plugged-in Windows laptop using fresh profiles. The phone and robot tests ran against the desktop process over HTTPS. All saved content in the tests was synthetic.
 
 | Journey | Observed result |
