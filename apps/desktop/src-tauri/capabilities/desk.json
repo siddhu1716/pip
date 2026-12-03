@@ -17,6 +17,16 @@
     "allow-save-checkpoint",
     "allow-resume-checkpoint",
     "allow-start-focus",
-    "allow-finish-focus"
+    "allow-finish-focus",
+    "allow-session-state",
+    "allow-classify-session-question",
+    "allow-open-session-project",
+    "allow-enable-session-source",
+    "allow-enable-session-hooks",
+    "allow-refresh-sessions",
+    "allow-reopen-session",
+    "allow-launch-app",
+    "allow-transcribe-command",
+    "allow-synthesize-reply"
   ]
 }

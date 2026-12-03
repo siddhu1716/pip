@@ -2751,6 +2751,7 @@ dependencies = [
  "image",
  "rusqlite",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "url",
@@ -2758,11 +2759,13 @@ dependencies = [
 
 [[package]]
 name = "pip-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pip-core",
  "pip-platform",
+ "reqwest",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2774,6 +2777,7 @@ dependencies = [
 name = "pip-platform"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "tauri",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",

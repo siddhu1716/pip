@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ProjectWork } from "./ProjectWork";
+import { Commands } from "./Commands";
 import { ImportedSave, ProfileImport } from "./ProfileImport";
 import { profile } from "./work";
 import type { LegacyItem } from "./work";
@@ -204,6 +205,7 @@ const views = {
   Screenshots: ["Screenshot desk", "Keep the original and the reason you saved it."],
   "Project work": ["Project work", "Leave a next step and pick up where you stopped."],
   "Profile import": ["Profile import", "Bring saved work from an earlier version of Pip."],
+  "Commands and sessions": ["Commands and sessions", "Ask Pip to open an app or check your coding sessions."],
 } as const;
 type View = keyof typeof views;
 
@@ -238,6 +240,7 @@ export function Desk() {
         </div>
         {view === "Project work" && <ProjectWork />}
         {view === "Profile import" && <ProfileImport />}
+        {view === "Commands and sessions" && <Commands />}
       </main>
       <nav className="desk-nav" aria-label="Desk views">
         {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => navigate(name)}>{name}</button>)}

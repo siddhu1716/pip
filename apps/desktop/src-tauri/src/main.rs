@@ -8,6 +8,10 @@ use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 
 mod continuity;
+mod router;
+mod sessions;
+mod whisper;
+mod windows;
 
 #[derive(Serialize)]
 struct Selection {
@@ -118,7 +122,15 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let profile = app.path().app_data_dir()?;
-            app.manage(Mutex::new(Desk::new(&profile)?));
+            let desk = Desk::new(&profile)?;
+            let library = Arc::clone(&desk.library);
+            app.manage(Mutex::new(desk));
+            app.manage(whisper::Whisper::default());
+            app.manage(sessions::Sessions::new(
+                &profile,
+                &app.path().resource_dir()?,
+                library,
+            )?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -137,6 +149,16 @@ fn main() {
             continuity::resume_checkpoint,
             continuity::start_focus,
             continuity::finish_focus,
+            sessions::session_state,
+            router::classify_session_question,
+            sessions::open_session_project,
+            sessions::enable_session_source,
+            sessions::enable_session_hooks,
+            sessions::refresh_sessions,
+            sessions::reopen_session,
+            windows::launch_app,
+            windows::transcribe_command,
+            windows::synthesize_reply,
         ])
         .run(tauri::generate_context!())
         .expect("open Pip Desk");

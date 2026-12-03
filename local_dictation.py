@@ -10,9 +10,7 @@ import wave
 
 RATE = 16000
 MAX_SECONDS = 30
-ENCODER = "tiny.en-encoder.int8.onnx"
-DECODER = "tiny.en-decoder.int8.onnx"
-TOKENS = "tiny.en-tokens.txt"
+from scripts.whisper_assets import DECODER, ENCODER, TOKENS
 
 
 def model_dir():

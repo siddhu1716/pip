@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+base64 = "0.23"
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-opener = "2"

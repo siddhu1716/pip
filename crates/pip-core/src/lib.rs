@@ -1,4 +1,5 @@
 pub mod migration;
+pub mod sessions;
 pub mod work;
 
 use std::fmt;

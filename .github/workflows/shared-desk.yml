@@ -5,6 +5,7 @@ on:
     paths:
       - 'Cargo.*'
       - 'crates/**'
+      - 'scripts/whisper_assets.py'
       - 'apps/desktop/**'
       - 'website/dist/assets/sprout-wave.webp'
       - 'website/dist/assets/sprout-icon.png'
@@ -44,6 +45,19 @@ jobs:
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.12'
+      - name: Test and bundle local session discovery
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install -r apps/desktop/provider/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s apps/desktop/provider
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./apps/desktop/provider/build.ps1
       - name: Add Rust targets
         shell: bash
         run: |

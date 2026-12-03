@@ -1,0 +1,66 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Speech.Recognition;
+using System.Speech.Synthesis;
+
+// Runs only for an explicit command or spoken reply. Audio stays in memory.
+internal static class SpeechWorker {
+    static SpeechRecognitionEngine Engine() {
+        foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
+            if (info.Culture.TwoLetterISOLanguageName != "en") continue;
+            SpeechRecognitionEngine engine;
+            try { engine = new SpeechRecognitionEngine(info); }
+            catch(ArgumentException) { continue; }
+            var names = new Choices("open VS Code", "open Visual Studio Code", "open downloads",
+                "open documents", "open pictures", "open desktop", "check my sessions",
+                "show my sessions", "which of my coding sessions need me",
+                "open that Copilot session", "is Claude done with Pip");
+            var commands = new GrammarBuilder { Culture=info.Culture };
+            commands.Append(names);
+            engine.LoadGrammar(new Grammar(commands) {Name="commands"});
+            engine.LoadGrammar(new DictationGrammar());
+            return engine;
+        }
+        throw new InvalidOperationException("A local English recognizer is required.");
+    }
+
+    [STAThread]
+    static int Main(string[] args) {
+        try {
+            if(args.Length != 1)return 2;
+            using(var input = Console.OpenStandardInput())
+            using(var output = Console.OpenStandardOutput()) {
+                if(args[0]=="recognize") {
+                    using(var wav=new MemoryStream())
+                    using(var engine=Engine()) {
+                        input.CopyTo(wav);
+                        if(wav.Length<44 || wav.Length>1000044)return 2;
+                        wav.Position=0;
+                        engine.SetInputToWaveStream(wav);
+                        var result=engine.Recognize();
+                        if(result!=null && result.Confidence >= (result.Grammar.Name=="commands" ? .72f : .60f)) {
+                            var text=Encoding.UTF8.GetBytes(result.Text);
+                            output.Write(text,0,text.Length);
+                        }
+                    }
+                } else if(args[0]=="synthesize") {
+                    var text=new StreamReader(input,Encoding.UTF8).ReadToEnd();
+                    if(text.Length==0 || text.Length>1200)return 2;
+                    using(var speaker=new SpeechSynthesizer())
+                    using(var wav=new MemoryStream()) {
+                        speaker.SetOutputToWaveStream(wav);
+                        speaker.Speak(text);
+                        speaker.SetOutputToNull();
+                        wav.Position=0;
+                        wav.CopyTo(output);
+                    }
+                } else return 2;
+            }
+            return 0;
+        } catch(Exception error) {
+            Console.Error.WriteLine(error.GetType().Name+" "+error.HResult.ToString("x8"));
+            return 1;
+        }
+    }
+}

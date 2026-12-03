@@ -15,6 +15,16 @@ fn main() {
         "resume_checkpoint",
         "start_focus",
         "finish_focus",
+        "session_state",
+        "classify_session_question",
+        "open_session_project",
+        "enable_session_source",
+        "enable_session_hooks",
+        "refresh_sessions",
+        "reopen_session",
+        "launch_app",
+        "transcribe_command",
+        "synthesize_reply",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("build Pip Desk");

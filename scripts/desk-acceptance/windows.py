@@ -69,7 +69,8 @@ def offline(executable):
 
         wait_for(reaches_remote, "HTTPS connectivity before installing the temporary rules")
         try:
-            for path in [executable, *sorted(runtimes), probe]:
+            for path in [executable, executable.parent / "providers/python.exe",
+                         executable.parent / "providers/PipSpeech.exe", *sorted(runtimes), probe]:
                 path = path.resolve(strict=True)
                 print(f"Installing temporary outbound block for {path}", flush=True)
                 subprocess.run(shell + [
@@ -90,7 +91,7 @@ def offline(executable):
 
 
 @contextmanager
-def launch(executable, webview_profile, picker_folder, *, startup_sample=None):
+def launch(executable, webview_profile, picker_folder, *, startup_sample=None, extra_env=None):
     browser_args = "--force-renderer-accessibility=complete"
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
         with socket.socket() as probe:
@@ -100,6 +101,8 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None):
         browser_args += f" --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=browser_args)
+    if extra_env:
+        env.update(extra_env)
     started = time.perf_counter()
     process = subprocess.Popen([executable], env=env, cwd=picker_folder)
     dispatched = time.perf_counter()
@@ -477,6 +480,8 @@ def check(executable, evidence):
             record_viewer(recovered, pid, frame_errors)
             assert recovered.read_bytes() == original_bytes
         check_work_loop(executable, work, picker_folder, evidence, frame_errors)
+        from windows_commands import exercise
+        exercise(executable, work, picker_folder, evidence)
     check_performance(evidence)
     if frame_errors:
         raise AssertionError("Installed visual evidence incomplete: " + ", ".join(frame_errors))

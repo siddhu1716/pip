@@ -28,6 +28,15 @@
   font: 15px/1.5 "DM Sans", "Segoe UI", sans-serif;
 }
 body { margin: 0; min-width: 0; }
+.commands-panel { max-width: 780px; padding-bottom: 8rem; }
+.commands-panel form > label:first-child, .commands-panel legend { font-weight: 650; }
+.command-input, .sources { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.command-input { margin: .5rem 0; }
+.command-input input { flex: 1; min-width: 12rem; padding: .65rem; border: 1px solid var(--line); border-radius: .5rem; font: inherit; background: var(--card); }
+.command-input .save-button { width: auto; margin: 0; }
+.commands-panel fieldset { border: 1px solid var(--line); border-radius: .65rem; margin: 1rem 0 2rem; padding: .8rem 1rem 1rem; }
+.source-choice { display: inline-flex; align-items: center; gap: .4rem; }
+.commands-panel .result { margin: .7rem 0; overflow-wrap: anywhere; }
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid #2e7752; outline-offset: 3px; }

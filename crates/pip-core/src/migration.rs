@@ -222,6 +222,41 @@ fn validate_db(db: &Connection) -> Result<()> {
 }
 
 impl Library {
+    /// Read only the named session links from active, user-imported backups.
+    pub fn legacy_cli_links(&self, provider: &str) -> Result<Vec<(String, String, String)>> {
+        let db = self.connect(false)?;
+        let mut query =
+            db.prepare("SELECT backup_name FROM legacy_imports WHERE active=1 ORDER BY id")?;
+        let names = query
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut links = Vec::new();
+        for name in names {
+            let root = safe_child(&self.root, "legacy-backups")?;
+            let dir = safe_child(&root, &name)?;
+            let backup = read_only(&safe_child(&dir, "journal.sqlite")?)?;
+            if !backup.table_exists(None, "settings")? {
+                continue;
+            }
+            let value=backup.query_row("SELECT value FROM settings WHERE key='cli_sessions' AND length(value)<=1048576",[],|r|r.get::<_,String>(0)).optional()?;
+            let Some(map) = value.and_then(|v| {
+                serde_json::from_str::<std::collections::BTreeMap<String, [String; 3]>>(&v).ok()
+            }) else {
+                continue;
+            };
+            for (label, [agent, folder, identifier]) in map {
+                if agent == provider
+                    && !identifier.is_empty()
+                    && identifier.len() <= 256
+                    && label.len() <= 240
+                    && folder.len() <= 32768
+                {
+                    links.push((label, folder, identifier));
+                }
+            }
+        }
+        Ok(links)
+    }
     pub fn latest_legacy_import(&self) -> Result<Option<ImportSummary>> {
         Ok(self.connect(false)?.query_row("SELECT id,saves,checkpoints,backup_name FROM legacy_imports WHERE active=1 ORDER BY id DESC LIMIT 1",[],summary).optional()?)
     }

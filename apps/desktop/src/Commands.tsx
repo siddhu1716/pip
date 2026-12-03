@@ -1,0 +1,562 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { CommandVoice } from "./CommandVoice";
+import { errorMessage } from "./library";
+
+const names = {
+  codex: "Codex",
+  claude: "Claude Code",
+  copilot: "Copilot CLI",
+  vsCode: "Copilot in VS Code",
+} as const;
+const labels = {
+  unknown: "Status unavailable",
+  working: "Working",
+  needsInput: "Needs your input",
+  turnFinished: "Turn finished",
+  taskComplete: "Task complete",
+  interrupted: "Interrupted",
+  failed: "Failed",
+  idle: "Ready for input",
+} as const;
+type Source = keyof typeof names;
+type Row = {
+  source: Source;
+  id: string;
+  title: string;
+  project: string;
+  at: number;
+  status: keyof typeof labels;
+};
+type Snapshot = {
+  available: boolean;
+  whisper_available?: boolean;
+  enabled: Source[];
+  hooks?: Source[];
+  rows: Row[];
+  notices: string[];
+};
+type Filter = { attention: boolean; provider?: string; term?: string };
+
+function matches(row: Row, filter: Filter) {
+  return (
+    (!filter.attention || row.status === "needsInput") &&
+    (!filter.provider ||
+      (filter.provider === "copilot"
+        ? ["copilot", "vsCode"].includes(row.source)
+        : row.source === filter.provider)) &&
+    (!filter.term ||
+      (row.title + " " + row.project).toLowerCase().includes(filter.term))
+  );
+}
+export function Commands() {
+  const [data, setData] = useState<Snapshot | null>(null),
+    [text, setText] = useState(""),
+    [reply, setReply] = useState("");
+  const [filter, setFilter] = useState<Filter>({ attention: false }),
+    [busy, setBusy] = useState(false);
+  const [speak, setSpeak] = useState(false);
+  const [recognizer, setRecognizer] = useState(
+    () => localStorage.getItem("pip-command-speech") ?? "auto",
+  );
+  const whisper =
+    recognizer === "whisper" ||
+    (recognizer === "auto" && !!data?.whisper_available);
+  const playback = useRef<AudioContext | null>(null),
+    replyVersion = useRef(0);
+  const audioSource = useRef<AudioBufferSourceNode | null>(null);
+  const live = useRef(true),
+    revision = useRef(0),
+    refreshing = useRef(false);
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [localModel, setLocalModel] = useState(
+    () => localStorage.getItem("pip-session-router") === "on",
+  );
+  const [aliases, setAliases] = useState<Record<string, string>>(() => {
+    try {
+      const value = JSON.parse(
+        localStorage.getItem("pip-app-shortcuts") ?? "{}",
+      );
+      return Object.fromEntries(
+        Object.entries(value).filter(
+          ([k, v]) =>
+            k.length <= 100 && typeof v === "string" && v.length <= 100,
+        ),
+      ) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  });
+  function saveAliases(value: Record<string, string>) {
+    localStorage.setItem("pip-app-shortcuts", JSON.stringify(value));
+    setAliases(value);
+  }
+  function report(message: string) {
+    setReply(message);
+    if (speak && playback.current) {
+      const token = ++replyVersion.current,
+        context = playback.current;
+      audioSource.current?.stop();
+      audioSource.current = null;
+      void invoke<ArrayBuffer>("synthesize_reply", { text: message })
+        .then((bytes) => context.decodeAudioData(bytes))
+        .then((buffer) => {
+          if (token !== replyVersion.current || !live.current) return;
+          const src = context.createBufferSource();
+          src.buffer = buffer;
+          src.connect(context.destination);
+          audioSource.current = src;
+          src.onended = () => {
+            if (audioSource.current === src) audioSource.current = null;
+            src.disconnect();
+          };
+          src.start();
+        })
+        .catch(() => {
+          if (token === replyVersion.current && live.current)
+            setReply(message + " (Local voice unavailable.)");
+        });
+    }
+  }
+  async function refresh() {
+    if (refreshing.current || document.hidden) return;
+    const token = revision.current;
+    refreshing.current = true;
+    try {
+      const result = await invoke<Snapshot>("refresh_sessions");
+      if (live.current && revision.current === token) setData(result);
+    } catch (e) {
+      if (live.current)
+        setReply(errorMessage(e, "Couldn’t refresh the provider list."));
+    } finally {
+      refreshing.current = false;
+    }
+  }
+  useEffect(() => {
+    live.current = true;
+    void invoke<Snapshot>("session_state")
+      .then((result) => {
+        if (live.current) {
+          setData(result);
+          if (result.enabled.length) void refresh();
+        }
+      })
+      .catch((e) => {
+        if (live.current)
+          setReply(errorMessage(e, "Open Pip Desk to use commands."));
+      });
+    return () => {
+      live.current = false;
+      revision.current++;
+      replyVersion.current++;
+      if (playback.current) void playback.current.close();
+      playback.current = null;
+    };
+  }, []);
+  const tracking = !!data?.enabled.length,
+    hooked = !!data?.hooks?.length;
+  useEffect(() => {
+    if (!tracking) return;
+    const timer = setInterval(() => void refresh(), 30000);
+    const events = hooked
+      ? setInterval(() => {
+          if (document.hidden || refreshing.current) return;
+          const token = revision.current;
+          void invoke<Snapshot>("session_state")
+            .then((next) => {
+              if (live.current && token === revision.current) setData(next);
+            })
+            .catch(() => {});
+        }, 3000)
+      : undefined;
+    return () => {
+      clearInterval(timer);
+      clearInterval(events);
+    };
+  }, [tracking, hooked]);
+  async function enable(source: Source, on: boolean) {
+    setBusy(true);
+    revision.current++;
+    try {
+      const result = await invoke<Snapshot>("enable_session_source", {
+        source,
+        enabled: on,
+      });
+      setData(result);
+      if (on) await refresh();
+    } catch (e) {
+      setReply(errorMessage(e, "Couldn’t change provider access."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function reopen(row: Row) {
+    try {
+      report(
+        await invoke<string>("reopen_session", {
+          source: row.source,
+          id: row.id,
+        }),
+      );
+    } catch (e) {
+      report(errorMessage(e, "Couldn’t reopen this session."));
+    }
+  }
+  async function ask(input: string) {
+    setText(input);
+    let words = input
+      .trim()
+      .toLowerCase()
+      .replace(/^(?:hey )?pip[, ]+/, "")
+      .replace(/^(?:(?:can|could|would) you )?(?:please )?/, "")
+      .replace(/[?.!]+$/, "");
+    if (!words) return;
+    const teach = words.match(
+      /^when i say (.{1,100}?),\s*open ([\p{L}\p{N} ._-]{1,100})$/u,
+    );
+    if (teach) {
+      saveAliases({ ...aliases, [teach[1]]: teach[2] });
+      report("Saved your shortcut.");
+      return;
+    }
+    if (Object.hasOwn(aliases, words)) words = "open " + aliases[words];
+    if (/^(?:open|show) (?:my |the |this )?project folder$/.test(words)) {
+      const candidates = (data?.rows ?? []).filter((r) => r.project);
+      const row =
+        selected ??
+        (new Set(candidates.map((r) => r.project)).size === 1
+          ? candidates[0]
+          : undefined);
+      if (!row) {
+        report("Choose a project folder from a session below.");
+        return;
+      }
+      try {
+        report(
+          await invoke<string>("open_session_project", {
+            source: row.source,
+            id: row.id,
+          }),
+        );
+      } catch (e) {
+        report(errorMessage(e, "Folder unavailable."));
+      }
+      return;
+    }
+    if (
+      /\bsessions?\b|\b(done|finished|completed|need me|needs me|need my input|need my attention)\b/.test(
+        words,
+      )
+    ) {
+      const provider = words.match(/\b(copilot|claude|codex)\b/)?.[0];
+      const term =
+        words.match(/\b(?:with|for|called|named) (.+)$/)?.[1] ??
+        words.match(/\bsession (?!done\b|finished\b|complete\b)(.+)$/)?.[1];
+      const next = {
+        provider,
+        term,
+        attention: /need(s)? (me|my|input|attention)|waiting on me/.test(words),
+      };
+      setFilter(next);
+      const rows = (data?.rows ?? []).filter((r) => matches(r, next));
+      if (/^(open|resume)\b/.test(words) && !/sessions$/.test(words)) {
+        const choice =
+          /\bthat\b/.test(words) &&
+          selected &&
+          rows.some((r) => r.id === selected.id && r.source === selected.source)
+            ? selected
+            : rows.length === 1
+              ? rows[0]
+              : null;
+        if (choice) {
+          await reopen(choice);
+          return;
+        }
+      }
+      if (!rows.length) {
+        report(
+          data?.enabled.length
+            ? "No matching recorded sessions."
+            : "Enable a provider to see its sessions.",
+        );
+        return;
+      }
+      if (rows.length === 1) {
+        setSelected(rows[0]);
+        report(rows[0].title + " · " + labels[rows[0].status]);
+      } else
+        report(
+          /^(open|resume)\b/.test(words)
+            ? "Which project? Choose a session below."
+            : rows.length + " matching sessions.",
+        );
+      return;
+    }
+    const app = words.match(/^(?:open|launch|start) (?:my |the )?(.+)$/);
+    if (app) {
+      try {
+        report(await invoke<string>("launch_app", { name: app[1] }));
+      } catch (e) {
+        report(errorMessage(e, "Couldn’t open the app."));
+      }
+      return;
+    }
+    if (localModel) {
+      try {
+        const route = await invoke<string>("classify_session_question", {
+          question: input,
+        });
+        if (route === "attention" || route === "sessions") {
+          const next = { attention: route === "attention" };
+          setFilter(next);
+          report(
+            (data?.rows ?? []).filter((row) => matches(row, next)).length +
+              " matching sessions.",
+          );
+          return;
+        }
+      } catch (e) {
+        report(errorMessage(e, "Local model unavailable."));
+        return;
+      }
+    }
+    report("Try “open VS Code” or “which sessions need me?”");
+  }
+  const rows = (data?.rows ?? []).filter((row) => matches(row, filter));
+  return (
+    <section className="commands-panel">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(text);
+        }}
+      >
+        <label htmlFor="pip-command">Ask Pip</label>
+        <div className="command-input">
+          <input
+            id="pip-command"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Open VS Code"
+            maxLength={220}
+          />
+          <button className="save-button" disabled={!text.trim()}>
+            Ask
+          </button>
+          {data?.available && (
+            <CommandVoice
+              whisper={whisper}
+              submit={(words) => void ask(words)}
+              message={report}
+            />
+          )}
+        </div>
+        {data?.available && (
+          <label className="source-choice">
+            <input
+              type="checkbox"
+              checked={speak}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setSpeak(on);
+                replyVersion.current++;
+                if (on) {
+                  playback.current ??= new AudioContext();
+                  void playback.current.resume();
+                } else {
+                  audioSource.current?.stop();
+                  audioSource.current = null;
+                }
+              }}
+            />
+            Read replies aloud with a local voice
+          </label>
+        )}
+      </form>
+      <p role="status" className="feedback">
+        {reply}
+      </p>
+      <details>
+        <summary>Command preferences</summary>
+        <label>
+          Speech recognition{" "}
+          <select
+            value={recognizer}
+            onChange={(e) => {
+              setRecognizer(e.target.value);
+              localStorage.setItem("pip-command-speech", e.target.value);
+            }}
+          >
+            <option value="auto">
+              Automatic ·{" "}
+              {data?.whisper_available ? "English Whisper" : "Windows speech"}
+            </option>
+            <option value="system">Windows speech</option>
+            <option value="whisper" disabled={!data?.whisper_available}>
+              Installed English Whisper pack
+            </option>
+          </select>
+        </label>
+        <label className="source-choice">
+          <input
+            type="checkbox"
+            checked={localModel}
+            onChange={(e) => {
+              setLocalModel(e.target.checked);
+              localStorage.setItem(
+                "pip-session-router",
+                e.target.checked ? "on" : "off",
+              );
+            }}
+          />
+          Use my installed local router for unfamiliar session questions
+        </label>
+        <p>Teach a shortcut by typing “when I say my editor, open VS Code”.</p>
+        {Object.entries(aliases).map(([phrase, target]) => (
+          <p key={phrase}>
+            {phrase} → {target}{" "}
+            <button
+              className="choose-button"
+              onClick={() => {
+                const copy = { ...aliases };
+                delete copy[phrase];
+                saveAliases(copy);
+              }}
+            >
+              Forget shortcut
+            </button>
+          </p>
+        ))}
+      </details>
+      <fieldset disabled={busy || !data?.available}>
+        <legend>Track sessions on this PC</legend>
+        <p>
+          Enable the providers you use. Pip keeps their titles, projects and
+          last recorded status locally.
+        </p>
+        <div className="sources">
+          {(Object.keys(names) as Source[]).map((s) => (
+            <label className="source-choice" key={s}>
+              <input
+                type="checkbox"
+                checked={data?.enabled.includes(s) ?? false}
+                onChange={(e) => void enable(s, e.target.checked)}
+              />
+              {names[s]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {data?.enabled.some((s) => s !== "codex") && (
+        <details>
+          <summary>Live provider events</summary>
+          <p>
+            Install a local status hook in your provider’s settings. New
+            sessions can report when they need input.
+          </p>
+          {data.enabled
+            .filter((s) => s !== "codex")
+            .map((source) => (
+              <label className="source-choice" key={source}>
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={data.hooks?.includes(source) ?? false}
+                  onChange={async (e) => {
+                    const enabled = e.target.checked;
+                    setBusy(true);
+                    revision.current++;
+                    try {
+                      setData(
+                        await invoke<Snapshot>("enable_session_hooks", {
+                          source,
+                          enabled,
+                        }),
+                      );
+                    } catch (error) {
+                      report(
+                        errorMessage(
+                          error,
+                          "Couldn’t change the provider hook.",
+                        ),
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+                {names[source]}
+              </label>
+            ))}
+        </details>
+      )}
+      {data && !data.available && (
+        <p>Windows session discovery is available on a Windows PC.</p>
+      )}
+      {data?.notices.map((n) => (
+        <p className="feedback" key={n}>
+          {n}
+        </p>
+      ))}
+      <div className="section-heading">
+        <h2>Coding sessions</h2>
+        <button
+          className="choose-button"
+          onClick={() => {
+            setFilter({ attention: false });
+            void refresh();
+          }}
+        >
+          Show all and refresh
+        </button>
+      </div>
+      {!rows.length && (
+        <p>
+          {data?.enabled.length
+            ? "No matching sessions."
+            : "Choose a provider to see sessions."}
+        </p>
+      )}
+      {rows.map((r) => (
+        <article className="result" key={r.source + r.id}>
+          <div className="result-top">
+            <span className="project-tag">{labels[r.status]}</span>
+            <span>{names[r.source]}</span>
+          </div>
+          <h3>{r.title}</h3>
+          <p>{r.project || "Project unavailable"}</p>
+          <div className="result-actions">
+            <span>
+              {r.at
+                ? "Last observed " + new Date(r.at * 1000).toLocaleString()
+                : "Observation time unavailable"}
+            </span>
+            {r.project && (
+              <button
+                onClick={() => {
+                  setSelected(r);
+                  void invoke<string>("open_session_project", {
+                    source: r.source,
+                    id: r.id,
+                  }).then(report, (e) =>
+                    report(errorMessage(e, "Folder unavailable.")),
+                  );
+                }}
+              >
+                Open folder
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setSelected(r);
+                void reopen(r);
+              }}
+            >
+              Open session
+            </button>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}

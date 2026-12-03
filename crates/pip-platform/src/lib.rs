@@ -1,6 +1,26 @@
 use std::path::{Path, PathBuf};
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
+#[cfg(windows)]
+mod windows_viewer;
+
+pub fn open_codex_thread(id: &str) -> Result<(), String> {
+    tauri_plugin_opener::open_url(format!("codex://threads/{id}"), None::<&str>)
+        .map_err(|_| "Windows could not open this thread in Codex.".into())
+}
+
+pub fn open_editor_session(project: &Path, id: &str) -> Result<(), String> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    let file = tauri::Url::from_directory_path(project).map_err(|_| "Invalid workspace.")?;
+    let mut uri = tauri::Url::parse(&format!("vscode://file{}", file.path()))
+        .map_err(|_| "Invalid workspace.")?;
+    uri.query_pairs_mut().append_pair(
+        "session",
+        &format!("vscode-chat-session://local/{}", URL_SAFE_NO_PAD.encode(id)),
+    );
+    tauri_plugin_opener::open_url(uri.as_str(), None::<&str>)
+        .map_err(|_| "Windows could not open this chat in VS Code.".into())
+}
 
 /// The caller runs the modal picker off the webview's event thread.
 pub fn pick_screenshot(parent: &WebviewWindow) -> Result<Option<PathBuf>, String> {
@@ -71,8 +91,16 @@ pub fn open_saved_link(address: &str) -> Result<(), String> {
 
 /// The core resolves and checks the managed original before calling this adapter.
 pub fn open_original(original: &Path) -> Result<(), String> {
-    tauri_plugin_opener::open_path(viewer_path(original)?, None::<&str>)
-        .map_err(|_| "Pip couldn’t open the saved image in your default viewer.".to_owned())
+    let path = viewer_path(original)?;
+    #[cfg(windows)]
+    {
+        windows_viewer::open(&path)
+    }
+    #[cfg(not(windows))]
+    {
+        tauri_plugin_opener::open_path(path, None::<&str>)
+            .map_err(|_| "Pip couldn’t open the saved image in your default viewer.".to_owned())
+    }
 }
 
 fn viewer_path(original: &Path) -> Result<PathBuf, String> {

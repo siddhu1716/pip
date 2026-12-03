@@ -40,8 +40,13 @@ fn import_a_consistent_profile_then_retry_and_undo_without_losing_new_work() {
     let from = dir.path().join("old");
     let to = dir.path().join("new");
     let writer = legacy(&from);
+    writer.execute("INSERT INTO settings VALUES('cli_sessions',?1)",[r#"{"Lamp work":["Claude","C:/work/lamp","abc"],"Other":["Copilot","C:/work/second","def"]}"#]).unwrap();
     let library = Library::open(&to).unwrap();
     let report = library.import_legacy_profile(&from).unwrap();
+    assert_eq!(
+        library.legacy_cli_links("Claude").unwrap(),
+        vec![("Lamp work".into(), "C:/work/lamp".into(), "abc".into())]
+    );
     assert_eq!(report.saves, 3);
     assert_eq!(report.checkpoints, 2);
     let backup = to.join("legacy-backups").join(&report.backup_name);
