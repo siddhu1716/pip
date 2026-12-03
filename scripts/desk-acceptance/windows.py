@@ -137,6 +137,15 @@ def fill(element, value):
     wait_for(lambda: element.iface_value.CurrentValue == value, "the edit control to accept its value")
 
 
+def press_button(desk, label):
+    button = control(desk, label, "Button")
+    try:
+        button.iface_invoke.Invoke()
+    except NoPatternInterfaceError:
+        # aria-pressed navigation buttons expose TogglePattern in Chromium.
+        button.iface_toggle.Toggle()
+
+
 def choose_fixture(pid, chosen, title="Choose a screenshot"):
     panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title=title)
     panel.wait("visible", timeout=20)
@@ -201,7 +210,16 @@ def visible_text(desk, label, timeout=20):
 
 def select_project(desk, project):
     combo = control(desk, "Saved project", "ComboBox", auto_id="resume-project")
-    combo.select(project)
+    wait_for(combo.is_enabled, "the saved-project selector")
+    if combo.iface_value.CurrentValue == project:
+        return
+    combo.expand()
+    option = wait_for(lambda: next(iter(combo.descendants(title=project, control_type="ListItem")), None),
+                      f"the saved project {project!r}")
+    option.iface_selection_item.Select()
+    wait_for(lambda: combo.iface_value.CurrentValue == project, "the selected project")
+    if combo.iface_expand_collapse.CurrentExpandCollapseState == 1:
+        combo.collapse()
 
 
 def set_minutes(desk, minutes):
@@ -259,49 +277,46 @@ def check_work_loop(executable, work, picker_folder, evidence):
     legacy = LegacyProfile.create(work / "Legacy Pip")
     fresh_project = "Window fittings"
     fresh_step = "Order the second brass bracket"
-    def button(desk, label):
-        control(desk, label, "Button").invoke()
-
     with launch(executable, work / "webview-work", picker_folder) as (desk, pid, _):
-        button(desk, "Profile import")
-        button(desk, "Choose old Pip folder")
-        button(desk, "Confirm import")
+        press_button(desk, "Profile import")
+        press_button(desk, "Choose old Pip folder")
+        press_button(desk, "Confirm import")
         choose_fixture(pid, legacy.folder, title="Choose your old Pip folder")
         visible_text(desk, "Profile imported.")
         search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
         fill(search, legacy.reason)
         for text in [legacy.title, legacy.reason, *legacy.origins]:
             visible_text(desk, text)
-        button(desk, "Project work")
+        press_button(desk, "Project work")
         select_project(desk, legacy.project)
-        button(desk, "Resume checkpoint")
+        press_button(desk, "Resume checkpoint")
         visible_text(desk, legacy.step)
         fill(control(desk, "Checkpoint project", "Edit", auto_id="checkpoint-project"), fresh_project)
         fill(control(desk, "Next step", "Edit", auto_id="checkpoint-next"), fresh_step)
-        button(desk, "Save checkpoint")
+        press_button(desk, "Save checkpoint")
         visible_text(desk, "Resumed checkpoint")
         visible_text(desk, fresh_step)
-        button(desk, "Start focus")
+        press_button(desk, "Start focus")
         visible_text(desk, "Focus active")
-        button(desk, "Finish focus")
+        press_button(desk, "Finish focus")
         visible_text(desk, "Focus finished early")
         set_minutes(desk, 1)
-        button(desk, "Start focus")
+        press_button(desk, "Start focus")
         visible_text(desk, "Focus active")
 
     legacy.verify_unchanged()
     legacy.folder.rename(legacy.folder.with_name("Moved legacy profile"))
     with launch(executable, work / "webview-work", picker_folder) as (desk, pid, hwnd):
-        button(desk, "Project work")
+        press_button(desk, "Project work")
         visible_text(desk, fresh_step)
         visible_text(desk, "Focus active")
         visible_text(desk, "Focus completed", timeout=80)
         capture_window(hwnd, evidence / "windows-focus-completed.png")
-        button(desk, "Screenshots")
+        press_button(desk, "Screenshots")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
         visible_text(desk, legacy.title)
-        button(desk, "Open original")
+        press_button(desk, "Open original")
         imported = wait_for(legacy.materialized, "the imported media viewer copy")
         assert_viewer_received(imported, pid)
         assert imported.read_bytes() == legacy.image_bytes
@@ -310,18 +325,18 @@ def check_work_loop(executable, work, picker_folder, evidence):
         fill(search, legacy.note_query)
         visible_text(desk, legacy.note_body)
         measure_search(desk, search, legacy, evidence)
-        button(desk, "Profile import")
-        button(desk, "Undo import")
-        button(desk, "Confirm rollback")
+        press_button(desk, "Profile import")
+        press_button(desk, "Undo import")
+        press_button(desk, "Confirm rollback")
         visible_text(desk, "Import rolled back.")
         search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
         fill(search, legacy.reason)
         visible_text(desk, "No imported saves found")
-        button(desk, "Project work")
+        press_button(desk, "Project work")
         select_project(desk, fresh_project)
-        button(desk, "Resume checkpoint")
+        press_button(desk, "Resume checkpoint")
         visible_text(desk, fresh_step)
-        button(desk, "Screenshots")
+        press_button(desk, "Screenshots")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
         visible_text(desk, "No matching screenshots")
