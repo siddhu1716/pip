@@ -4,11 +4,10 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'The disposable standard-user account is only for GitHub-hosted Windows.'
 }
 $account = 'PipQA' + [guid]::NewGuid().ToString('N').Substring(0,10)
-$task = "$account-voice"
 $work = Join-Path ([Environment]::GetFolderPath('CommonDocuments')) $account
 $null = New-Item -ItemType Directory -Path $work
 $accountCreated = $false
-$taskCreated = $false
+$worker = $null
 try {
     $password = ConvertTo-SecureString (([guid]::NewGuid().ToString('N')) + '!a1A') -AsPlainText -Force
     $user = New-LocalUser -Name $account -Password $password -AccountExpires (Get-Date).AddHours(2) -Description 'Pip voice acceptance'
@@ -39,24 +38,13 @@ try {
     if ($LASTEXITCODE) {throw 'Could not give the test user its fixture folder'}
     & icacls.exe (Split-Path -Parent $Desk) /grant ("*{0}:(OI)(CI)RX" -f $user.SID.Value) | Out-Null
     if ($LASTEXITCODE) {throw 'The installed program is unavailable to the test user'}
-    $action = New-ScheduledTaskAction -Execute $python -Argument ('-B "{0}" "{1}"' -f (Join-Path $driver 'windows_voice_profile.py'),$work) -WorkingDirectory $work
-    $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$account" -LogonType S4U -RunLevel Limited
-    $null = Register-ScheduledTask -TaskName $task -Action $action -Principal $principal
-    $taskCreated = $true
-    Start-ScheduledTask -TaskName $task
-    $deadline = (Get-Date).AddMinutes(22)
-    do {
-        Start-Sleep -Seconds 3
-        $info = Get-ScheduledTaskInfo -TaskName $task
-        $state = (Get-ScheduledTask -TaskName $task).State
-        if ($info.LastRunTime.Year -gt 2000 -and $state -ne 'Running' -and $state -ne 'Queued') {break}
-    } while ((Get-Date) -lt $deadline)
-    if (!(Test-Path -LiteralPath (Join-Path $work 'succeeded'))) {throw "Standard-user voice test did not complete. Task result $($info.LastTaskResult)"}
+    $identity = [PSCredential]::new("$env:COMPUTERNAME\$account", $password)
+    $argsForWorker = @('-B', ('"{0}"' -f (Join-Path $driver 'windows_voice_profile.py')), ('"{0}"' -f $work))
+    $worker = Start-Process -FilePath $python -ArgumentList $argsForWorker -Credential $identity -LoadUserProfile -WindowStyle Hidden -WorkingDirectory $work -PassThru
+    if (!$worker.WaitForExit(1320000)) {throw 'The standard-user voice test exceeded 22 minutes.'}
+    if ($worker.ExitCode -ne 0 -or !(Test-Path -LiteralPath (Join-Path $work 'succeeded'))) {throw "Standard-user voice test failed with exit code $($worker.ExitCode)"}
 } finally {
-    if ($taskCreated) {
-        if ((Get-ScheduledTask -TaskName $task).State -eq 'Running') { Stop-ScheduledTask -TaskName $task }
-        Unregister-ScheduledTask -TaskName $task -Confirm:$false
-    }
+    if ($worker -and !$worker.HasExited) {$worker.Kill(); $worker.WaitForExit()}
     if ($accountCreated) {Remove-LocalUser -Name $account}
     foreach ($item in @('voice-console.log','windows-spoken-launch.json','windows-spoken-trials.json')) {
         $p = Join-Path $work $item
