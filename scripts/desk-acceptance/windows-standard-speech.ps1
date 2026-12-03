@@ -40,16 +40,18 @@ try {
     if ($LASTEXITCODE) {throw 'The installed program is unavailable to the test user'}
     $identity = [PSCredential]::new("$env:COMPUTERNAME\$account", $password)
     $argsForWorker = @('-B', ('"{0}"' -f (Join-Path $driver 'windows_voice_profile.py')), ('"{0}"' -f $work))
-    $worker = Start-Process -FilePath $python -ArgumentList $argsForWorker -Credential $identity -LoadUserProfile -WindowStyle Hidden -WorkingDirectory $work -PassThru
+    $worker = Start-Process -FilePath $python -ArgumentList $argsForWorker -Credential $identity -LoadUserProfile -WindowStyle Hidden -WorkingDirectory $work -RedirectStandardError (Join-Path $work 'voice-stderr.log') -RedirectStandardOutput (Join-Path $work 'voice-stdout.log') -PassThru
     if (!$worker.WaitForExit(1320000)) {throw 'The standard-user voice test exceeded 22 minutes.'}
     if ($worker.ExitCode -ne 0 -or !(Test-Path -LiteralPath (Join-Path $work 'succeeded'))) {throw "Standard-user voice test failed with exit code $($worker.ExitCode)"}
 } finally {
     if ($worker -and !$worker.HasExited) {$worker.Kill(); $worker.WaitForExit()}
     if ($accountCreated) {Remove-LocalUser -Name $account}
-    foreach ($item in @('voice-console.log','windows-spoken-launch.json','windows-spoken-trials.json')) {
+    foreach ($item in @('voice-console.log','voice-stderr.log','voice-stdout.log','windows-spoken-launch.json','windows-spoken-trials.json')) {
         $p = Join-Path $work $item
         if (Test-Path -LiteralPath $p) {Copy-Item -LiteralPath $p -Destination $Evidence}
     }
     $log = Join-Path $work 'voice-console.log'
     if (Test-Path -LiteralPath $log) {Get-Content -LiteralPath $log -Encoding utf8}
+    $stderr = Join-Path $work 'voice-stderr.log'
+    if (Test-Path -LiteralPath $stderr) {Get-Content -LiteralPath $stderr -Encoding utf8}
 }
