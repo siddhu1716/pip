@@ -91,7 +91,7 @@ def offline(executable):
 
 
 @contextmanager
-def launch(executable, webview_profile, picker_folder, *, startup_sample=None, extra_env=None, accounting_job=None, microphone=None):
+def launch(executable, webview_profile, picker_folder, *, startup_sample=None, extra_env=None, accounting_job=None):
     browser_args = "--force-renderer-accessibility=complete"
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
         with socket.socket() as probe:
@@ -99,9 +99,6 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
             port = probe.getsockname()[1]
         webview_profile.with_suffix(".qa-port").write_text(str(port))
         browser_args += f" --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
-        if microphone:
-            from windows_spoken_launch import microphone_args
-            browser_args += " " + microphone_args(microphone)
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=browser_args)
     if extra_env:
@@ -125,30 +122,6 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
                 startup_sample["launch_to_usable_ms"] = round((usable - started) * 1000, 2)
                 startup_sample["process_dispatch_ms"] = round((dispatched - started) * 1000, 2)
             activate(win.handle, start_button)
-            if microphone:
-                from win32com.client import GetObject
-                children = GetObject("winmgmts:").ExecQuery(
-                    f"SELECT CommandLine FROM Win32_Process WHERE ParentProcessId={process.pid} "
-                    "AND Name='msedgewebview2.exe'"
-                )
-                virtual_input = False
-                for child in children:
-                    args = child.CommandLine or ""
-                    # The registry contains the resolved long filename. TEMP on a
-                    # hosted runner can still contain a DOS short-name component.
-                    fixture_path = str(microphone.resolve(strict=True)).casefold()
-                    fixture_attached = fixture_path in args.replace("/", "\\").casefold()
-                    fake_device = "--use-fake-device-for-media-stream" in args
-                    fake_file = "--use-file-for-fake-audio-capture" in args
-                    virtual_input |= fake_device and fake_file and fixture_attached
-                    print("Installed WebView test configuration", {
-                        "virtual_microphone": fake_device and fake_file,
-                        "expected_fixture": fixture_attached,
-                        "debugger_requested": "--remote-debugging-port=" in args,
-                        "temporary_profile": str(webview_profile).lower() in args.lower(),
-                    }, flush=True)
-                if not virtual_input:
-                    raise AssertionError("The hosted Desk did not attach the file-backed virtual microphone")
             yield desk, process.pid, win.handle
         except Exception:
             print("Accessible Pip content:", [

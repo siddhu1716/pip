@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import time
 from contextlib import closing
 import uuid
@@ -114,7 +115,6 @@ def provider_stores(work):
 
 def exercise(executable, work, picker_folder, evidence):
     from windows import launch, press_button, control, fill, visible_text, wait_for
-    from windows_spoken_launch import hosted_microphone
 
     env = provider_stores(work)
 
@@ -123,21 +123,13 @@ def exercise(executable, work, picker_folder, evidence):
         # A fresh WebView profile gives this host its own debugging port and job;
         # both launches still use the same native Pip index and provider settings.
         profile = work / ("commands-restarted" if enabled else "commands-first")
-        microphone = None
-        if enabled and os.environ.get("PIP_QA_EDITOR"):
-            from windows_spoken_launch import hosted_microphone_file
-            microphone = hosted_microphone_file()
-        with (
-            hosted_microphone(executable, microphone),
-            launch(
-                executable,
-                profile,
-                picker_folder,
-                extra_env=env,
-                accounting_job=accounting_job,
-                microphone=microphone,
-            ) as (desk, pid, _),
-        ):
+        with launch(
+            executable,
+            profile,
+            picker_folder,
+            extra_env=env,
+            accounting_job=accounting_job,
+        ) as (desk, pid, _):
             press_button(desk, "Commands and sessions")
             if not enabled:
                 for name in (
@@ -190,10 +182,7 @@ def exercise(executable, work, picker_folder, evidence):
                 press_button(desk, "Show all and refresh")
                 measure_session_form(desk, evidence)
                 if os.environ.get("PIP_QA_EDITOR"):
-                    from windows_spoken_launch import native_launch
-
                     measure_tracking_idle(accounting_job, pid, evidence)
-                    native_launch(desk, evidence, microphone)
 
     check(False)
     import win32job
@@ -219,6 +208,20 @@ def exercise(executable, work, picker_folder, evidence):
             }
         )
     )
+    if os.environ.get("PIP_QA_EDITOR"):
+        subprocess.run(
+            [
+                "pwsh.exe",
+                "-NoProfile",
+                "-File",
+                str(Path(__file__).with_name("windows-standard-speech.ps1")),
+                "-Desk",
+                str(executable),
+                "-Evidence",
+                str(evidence),
+            ],
+            check=True,
+        )
 
 
 def measure_session_form(desk, evidence):
@@ -228,8 +231,10 @@ def measure_session_form(desk, evidence):
 
     uia = IUIA().iuia
     root = desk.element_info.element
+
     def named(label):
         return uia.CreatePropertyCondition(30005, label)
+
     # This last fixture is created only after the Desk restarts. Count all rows
     # before timing to verify that discovery and the cross-surface merge finished.
     wait_for(
