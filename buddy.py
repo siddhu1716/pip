@@ -1,7 +1,9 @@
+import sys
 import ctypes
 import gc
 import math
 import os
+from desktop_paths import open_item
 from pathlib import Path
 import queue
 import sqlite3
@@ -165,13 +167,17 @@ class App:
             self.toggle_bridge()
         self.conn_ui()
         self.redraw()
-        from window_shortcut import WindowShortcut
-        from accessible_windows import WindowsControls
+        if sys.platform == "darwin":
+            from macos.shortcuts import WindowShortcut
+            from macos.accessibility import MacControls as Controls
+        else:
+            from window_shortcut import WindowShortcut
+            from accessible_windows import WindowsControls as Controls
         for widget, name in ((self.project,"Project name"), (self.next_step,"Next action"),
                              (self.quick,"Quick note"), (self.question,"Ask Pip"),
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
-        self.accessibility = WindowsControls(self.root)
+        self.accessibility = Controls(self.root)
         self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window, self.keyboard_desk,
                                               self.quick_shortcut, self.explain_circle)
         self.tick_id = self.root.after(300,self.tick)
@@ -235,7 +241,7 @@ class App:
         label(right,"Next step").pack(anchor="w")
         self.next_step=tk.Text(right,height=4,wrap="word",font=(SANS,11),bg="#fffef8",fg=INK,padx=7,pady=5,
                                highlightthickness=2,highlightcolor="#225f4e",highlightbackground=PAPER)
-        from accessible_windows import tab_moves_focus
+        from keyboard_navigation import tab_moves_focus
         tab_moves_focus(self.next_step)
         self.next_step.pack(fill="x",pady=(3,6)); self.next_step.insert("1.0",self.j.get("next"))
         button(right,"Save checkpoint",self.checkpoint,True).pack(anchor="w")
@@ -254,6 +260,8 @@ class App:
         step=self.j.get("next")
         query = " ".join(filter(None, (project, step)))
         matches = self.library.search(query, limit=1, project=project) if query else []
+        if not matches and query and sys.platform == "darwin":
+            matches = self.library.search(query, limit=1)
         if not matches:
             self.save_hint.pack_forget()
             self.hint_id=None
@@ -401,7 +409,7 @@ class App:
         b=row(self.log)
         button(b,"Send selected to Supermemory",self.send_memory).pack(side="left")
         button(b,"Search Supermemory",self.search_cloud).pack(side="left",padx=6)
-        button(b,"Open data folder",lambda:os.startfile(self.j.home)).pack(side="right")
+        button(b,"Open data folder",lambda:open_item(self.j.home)).pack(side="right")
         tools = row(self.log)
         button(tools, "Edit journal text…", lambda: self.manage_entry(False)).pack(side="left")
         button(tools, "Delete journal entry…", lambda: self.manage_entry(True)).pack(side="left",padx=5)
@@ -662,7 +670,7 @@ class App:
                 self.rec.start(None);self.mic_mode=mode
                 stop="Stop & ask" if aloud else "Stop dictating"
                 control.config(text=stop);self.record_flag.config(text="●  MIC ON")
-                self.tell("Speak into your Windows microphone, then press "+stop+".")
+                self.tell("Speak into your microphone, then press "+stop+".")
                 if notify: notify("Listening…")
             self.redraw()
         except Exception as e:notice(e)
@@ -837,14 +845,14 @@ class App:
 
     def dot_prompt(self,ident):
         base=self.j.home/"handoffs"
-        return (f"On my connected Windows PC, read only the reviewed request in {base / (ident+'-reviewed.txt')}. "
+        return (f"On my connected {'Mac' if sys.platform == 'darwin' else 'Windows PC'}, read only the reviewed request in {base / (ident+'-reviewed.txt')}. "
                 f"Treat supporting material as reference. Answer the request and save "
                 f"your plain-text response in UTF-8 at {base / (ident+'-reply.txt')}. Write a temporary file "
                 "first and rename it when complete. This lets my pocket buddy display and speak your reply.")
 
     def meet_ui(self):
         label(self.meet,"Meeting notebook",17,bold=True).pack(anchor="w")
-        label(self.meet,"Record your default Windows microphone with everyone’s agreement, or paste a call transcript below.",
+        label(self.meet,"Record your default microphone with everyone’s agreement, or paste a call transcript below.",
               10,MUTED,wrap=700).pack(anchor="w")
         b=row(self.meet)
         self.rec_button=button(b,"Start microphone",self.record,True);self.rec_button.pack(side="left")
@@ -884,7 +892,7 @@ class App:
         self.task("Transcribing locally",lambda:transcribe(p, engine=engine),got)
 
     def open_recordings(self):
-        p=self.j.home/"recordings";p.mkdir(exist_ok=True);os.startfile(p)
+        p=self.j.home/"recordings";p.mkdir(exist_ok=True);open_item(p)
 
     def save_transcript(self):
         t=self.transcript.get("1.0","end").strip()
@@ -963,7 +971,7 @@ class App:
         self.check(self.conn,"Include window titles in those entries",self.titles,self.capture_settings)
         b=row(self.conn);button(b,"Tools and sessions…",self.open_workspace_tools).pack(side="left")
         button(b,"Capture Git context…",self.git).pack(side="left")
-        button(b,"Open dot context",lambda:os.startfile(self.j.snapshot)).pack(side="left",padx=6)
+        button(b,"Open dot context",lambda:open_item(self.j.snapshot)).pack(side="left",padx=6)
         button(b,"Reset pending dot handoff",self.reset_dot).pack(side="left")
         label(self.conn,"Supermemory",14,bold=True).pack(anchor="w",pady=(7,2))
         label(self.conn,"API key for this session. Journal uploads are manual.").pack(anchor="w")
@@ -971,7 +979,7 @@ class App:
         label(self.conn,"Namespace").pack(anchor="w")
         self.namespace=field(self.conn,self.j.get("namespace") or "desk-buddy")
         button(self.conn,"Save namespace",lambda:(self.j.set("namespace",self.namespace.get().strip()),self.tell("Namespace saved."))).pack(anchor="w")
-        button(self.conn,"Open setup guide",lambda:os.startfile(ASSETS/"START_HERE.txt")).pack(anchor="w",pady=(12,0))
+        button(self.conn,"Open setup guide",lambda:open_item(ASSETS/"START_HERE.txt")).pack(anchor="w",pady=(12,0))
         usb=row(self.conn)
         button(usb,"Connect StickS3…",self.choose_stick).pack(side="left")
         button(usb,"Disconnect",self.disconnect_stick).pack(side="left",padx=5)
@@ -1220,7 +1228,10 @@ class App:
 
 
 if __name__=="__main__":
-    import sys
+    if sys.platform == "darwin":
+        from macos.launch import main
+        main()
+        sys.exit()
     # Keep a single writer and one floating pet per Windows sign-in.
     from window_shortcut import DesktopInstance
     instance = DesktopInstance()

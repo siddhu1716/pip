@@ -1,4 +1,5 @@
 """Read foreground context on Windows and accept optional iPhone focus updates."""
+import sys
 import ctypes
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,9 @@ from threading import Thread
 
 
 def foreground(include_title=False):
+    if sys.platform == "darwin":
+        from macos.desktop import front_id
+        return window_context(front_id(), include_title)
     user = ctypes.windll.user32
     kernel = ctypes.windll.kernel32
 
@@ -30,6 +34,9 @@ def foreground(include_title=False):
 
 
 def window_context(hwnd, include_title=True):
+    if sys.platform == "darwin":
+        from macos.desktop import window_context as mac_window
+        return mac_window(hwnd, include_title)
     user = ctypes.windll.user32
     kernel = ctypes.windll.kernel32
     pid = wintypes.DWORD()
@@ -59,11 +66,14 @@ def window_context(hwnd, include_title=True):
 
 def excluded_window(context, exclusions):
     name, _, title = context.casefold().partition(" · ")
-    return name in exclusions or (name in {"chrome","msedge","firefox","brave","opera"} and
+    return name in exclusions or (name in {"chrome","msedge","firefox","brave","opera","safari","google chrome","microsoft edge","brave browser"} and
         any(mark in title for mark in ("inprivate","incognito","private browsing","private window")))
 
 
 def visible_exclusion(exclusions):
+    if sys.platform == "darwin":
+        from macos.desktop import windows, window_name
+        return any(excluded_window(window_name(w, True), exclusions) for w in windows())
     user = ctypes.windll.user32
     found = []
     @ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)

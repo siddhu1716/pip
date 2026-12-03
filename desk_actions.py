@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+from desktop_paths import open_item
 import re
 import subprocess
 import sys
@@ -59,7 +60,7 @@ class DeskActions:
                 capture_output=True,
                 text=True,
                 errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if result.returncode:
                 raise ValueError((result.stderr or result.stdout)[-400:])
@@ -76,6 +77,12 @@ class DeskActions:
     def capture_window(self, hwnd):
         from PIL import ImageGrab
         from devices import window_context, excluded_window
+        def grab():
+            if sys.platform == "darwin":
+                from macos.desktop import snapshot
+                return snapshot("window", hwnd)
+            return ImageGrab.grab(window=hwnd)
+
         if self.app.capture_paused() or excluded_window(window_context(hwnd), self.app.excluded_apps):
             return self.app.tell("Capture is paused or this app is excluded.")
         generation = self.app.privacy_generation
@@ -100,7 +107,7 @@ class DeskActions:
             self.app.mini.quick_chat(write=True)
             self.app.pocket_message.set("Couldn’t capture this window. Use + → Point at my screen to select an area.")
 
-        self.app.task("Capturing window", lambda: None if blocked() else ImageGrab.grab(window=hwnd), preview, failed)
+        self.app.task("Capturing window", lambda: None if blocked() else grab(), preview, failed)
 
     def attach(self, panel, image, label):
         self.region_version += 1
@@ -237,7 +244,7 @@ class DeskActions:
         elif item["kind"] == "Note":
             self.app.pocket_message.set(item["source"])
         else:
-            os.startfile(self.app.library.media / item["source"])
+            open_item(self.app.library.media / item["source"])
 
     def report_search(self, items):
         self.matches = items
@@ -246,6 +253,14 @@ class DeskActions:
         return self.app.library.describe(items[0], 350) + "\n\n+  ·  Open found original"
 
     def handle(self, words, notify):
+        if self.region is None and words.casefold().strip(" .?!").replace("’", "'") in (
+            "today's save", "show today's save", "show me today's save", "revisit a save",
+        ):
+            from datetime import date
+            day = None if words.casefold().strip(" .?!") == "revisit a save" else date.today().isoformat()
+            item = self.app.library.revisit(self.app.j.get("project"), day=day)
+            notify(self.report_search([item] if item else []))
+            return True
         if words.casefold() in (
             "/tools",
             "/sessions",
@@ -255,6 +270,14 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
+        if self.region is None:
+            from windows_actions import workspace_request
+            try:
+                if workspace_request(self.app, words, notify):
+                    return True
+            except (OSError, ValueError) as error:
+                notify(str(error))
+                return True
         from conversation import checkpoint_reply, chat_capture, greeting
         hello = greeting(words)
         if hello:

@@ -10,6 +10,10 @@
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSMicrophoneUsageDescription</key><string>Record a question or meeting when you start audio capture in Pip.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Transcribe your spoken question using on-device recognition.</string>
+<key>NSAppleEventsUsageDescription</key><string>Open the coding session you selected in Terminal.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Connect your paired phone or robot to Pip on this Mac.</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

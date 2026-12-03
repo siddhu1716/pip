@@ -10,6 +10,7 @@ import platform
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
@@ -41,6 +42,15 @@ ASSETS = {
         "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7",
     ),
 }
+if sys.platform == "darwin":
+    ASSETS.pop(ARCHIVE)
+    if platform.machine() == "arm64":
+        ARCHIVE = f"llama-{BUILD}-bin-macos-arm64.tar.gz"
+        ASSETS[ARCHIVE] = (RELEASE, 16989766, "bdd085f886c173251c0b5eb7481581e1bab1a631dcd3a07584c5344cfda8cb5e")
+    else:
+        ARCHIVE = f"llama-{BUILD}-bin-macos-x64.tar.gz"
+        ASSETS[ARCHIVE] = (RELEASE, 12714632, "f8e3f9149e8988cb0ab8daaea4e1f078bbe3da7276c346b62937a30180346806")
+
 ADDRESS = "127.0.0.1"
 PORT = 8097
 ALIAS = "pip-local"
@@ -48,7 +58,18 @@ LOOPBACK = build_opener(ProxyHandler({}))
 
 
 def data_dir():
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Pip/PipInference"
     return Path(os.environ["LOCALAPPDATA"]) / "PipInference"
+
+
+def lock_setup(file):
+    if sys.platform == "darwin":
+        import fcntl
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    else:
+        import msvcrt
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
 
 
 def sha256(path):
@@ -133,7 +154,7 @@ def download(root, name, assets=ASSETS):
 
 
 def executable(root):
-    return next((root / BUILD).rglob("llama-server.exe"), None)
+    return next((root / BUILD).rglob("llama-server" if sys.platform == "darwin" else "llama-server.exe"), None)
 
 
 def installed(root):
@@ -158,16 +179,20 @@ def file_marks(root):
 def install(root):
     for name in ASSETS:
         download(root, name)
-    with ZipFile(root / ARCHIVE) as archive:
-        # A running Windows server locks its executable and DLLs. Leave matching
-        # files in place during verification and restore only changed entries.
-        for entry in archive.infolist():
-            target = root / BUILD / entry.filename
-            if target.is_file() and target.stat().st_size == entry.file_size:
-                with archive.open(entry) as source:
-                    if sha256(target) == _digest(source):
-                        continue
-            archive.extract(entry, root / BUILD)
+    if sys.platform == "darwin":
+        with tarfile.open(root / ARCHIVE) as archive:
+            archive.extractall(root / BUILD, filter="data")
+    else:
+        with ZipFile(root / ARCHIVE) as archive:
+            # A running Windows server locks its executable and DLLs. Leave matching
+            # files in place during verification and restore only changed entries.
+            for entry in archive.infolist():
+                target = root / BUILD / entry.filename
+                if target.is_file() and target.stat().st_size == entry.file_size:
+                    with archive.open(entry) as source:
+                        if sha256(target) == _digest(source):
+                            continue
+                archive.extract(entry, root / BUILD)
     if not executable(root):
         raise RuntimeError(
             "The verified binary archive does not contain llama-server.exe"
@@ -221,7 +246,7 @@ def start(root):
         "--threads",
         str(min(6, os.cpu_count() or 1)),
         "--n-gpu-layers",
-        "0",
+        "99" if sys.platform == "darwin" else "0",
         "--no-repack",
         "--flash-attn",
         "off",
@@ -231,6 +256,8 @@ def start(root):
         "--offline",
         "--log-disable",
     ]
+    if sys.platform == "darwin":
+        args.append("--no-warmup")
     with (root / "server-startup.log").open("wb") as log:
         proc = subprocess.Popen(
             args,
@@ -238,9 +265,10 @@ def start(root):
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=log,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-    for _ in range(120):
+    # The first Metal launch on Apple silicon compiles kernels before opening the port.
+    for _ in range(600 if sys.platform == "darwin" else 120):
         if serving():
             print(f"Ready at http://{ADDRESS}:{PORT}/v1 (PID {proc.pid}).")
             return
@@ -272,9 +300,8 @@ def main():
         help="recheck hashes and restore the executable",
     )
     args = parser.parse_args()
-    if os.name != "nt" or platform.machine().lower() not in ("amd64", "x86_64"):
+    if sys.platform != "darwin" and (os.name != "nt" or platform.machine().lower() not in ("amd64", "x86_64")):
         parser.error("This pinned build supports 64-bit Intel/AMD Windows.")
-    import msvcrt
 
     root = data_dir()
     root.mkdir(parents=True, exist_ok=True)
@@ -282,7 +309,7 @@ def main():
     with (root / "setup.lock").open("a+b") as lock:
         lock.seek(0)
         try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            lock_setup(lock)
         except OSError:
             raise RuntimeError(
                 "Another Pip setup is running. Try again after it finishes."

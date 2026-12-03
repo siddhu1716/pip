@@ -150,7 +150,7 @@ def visual(path, video):
             ],
             capture_output=True,
             timeout=25,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if not proc.stdout:
             raise ValueError("No video frame could be read.")

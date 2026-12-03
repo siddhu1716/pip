@@ -55,7 +55,8 @@ class BoardPreview(tk.Toplevel):
         super().__init__(app.root)
         self.app, self.port = app, port
         self.title("Pip • Virtual board")
-        self.iconbitmap(str(Path(__file__).with_name("pip.ico")))
+        if self.tk.call("tk", "windowingsystem") == "win32":
+            self.iconbitmap(str(Path(__file__).with_name("pip.ico")))
         self.configure(bg="#faf6ed", padx=18, pady=14)
         self.resizable(False,False)
         self.protocol("WM_DELETE_WINDOW",app.disconnect_stick)

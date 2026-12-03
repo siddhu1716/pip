@@ -2,6 +2,7 @@
 import argparse
 import math
 import os
+from desktop_paths import open_item
 from pathlib import Path
 from queue import Empty, Queue
 import sys
@@ -60,7 +61,7 @@ def run_check(path=None, mode=keyword.STANDARD, compare=False):
         import soundcard
         mic = soundcard.default_microphone()
         if mic is None:
-            raise RuntimeError("Choose an input in Windows Sound settings.")
+            raise RuntimeError("Choose an input in system sound settings.")
         with mic.recorder(samplerate=keyword.RATE, blocksize=2 * size) as recorder:
             def live_blocks():
                 while True:
@@ -92,7 +93,7 @@ class MicrophoneCheck(tk.Toplevel):
         self.comparing = False
         self.poll_id = None
         self.peak_db = -120
-        self.source = tk.StringVar(self, "Windows default microphone")
+        self.source = tk.StringVar(self, "default microphone")
         self.status = tk.StringVar(self, "Start the check, then say “Hey Pip” or “Hello Pip.”")
         self.careful = tk.BooleanVar(self, app.wake.mode == keyword.CAREFUL)
         self.readout = tk.StringVar(self, "Microphone check is off")
@@ -107,7 +108,7 @@ class MicrophoneCheck(tk.Toplevel):
         buttons.pack(fill="x")
         self.action = ttk.Button(buttons, text="Start 15-second check", command=self.toggle)
         self.action.pack(side="left")
-        ttk.Button(buttons, text="Sound settings", command=lambda: os.startfile("ms-settings:sound")).pack(side="right", padx=(6, 0))
+        ttk.Button(buttons, text="Sound settings", command=lambda: open_item("x-apple.systempreferences:com.apple.Sound-Settings.extension" if sys.platform == "darwin" else "ms-settings:sound")).pack(side="right", padx=(6, 0))
         ttk.Separator(body).pack(fill="x", pady=10)
         self.filter = ttk.Checkbutton(body, text="Use Careful wake filter", variable=self.careful,
                                       command=self.change_filter)
@@ -132,7 +133,7 @@ class MicrophoneCheck(tk.Toplevel):
         mode = keyword.CAREFUL if self.careful.get() else keyword.STANDARD
         if mode == keyword.CAREFUL and not keyword.installed():
             self.careful.set(False)
-            self.status.set("Run Set up Pip.cmd to use the Careful wake filter.")
+            self.status.set("Run the desktop setup to use the Careful wake filter.")
             return
         self.app.j.set("wake_filter", mode)
         self.app.wake.mode = mode
@@ -152,7 +153,7 @@ class MicrophoneCheck(tk.Toplevel):
             self.status.set("Finish the current capture or voice turn, then start the check.")
             return
         if not keyword.installed():
-            self.status.set("Run Set up Pip.cmd to install the local wake model.")
+            self.status.set("Run the desktop setup to install the local wake model.")
             return
         self.app.pause_wake()
         command = [sys.executable, str(Path(__file__).resolve()), "--owner", str(os.getpid()),
@@ -166,7 +167,7 @@ class MicrophoneCheck(tk.Toplevel):
             return
         self.process = proc
         self.comparing = compare
-        self.source.set("Opening Windows default microphone…")
+        self.source.set("Opening default microphone…")
         self.status.set("Starting the local wake detector…")
         self.readout.set("Waiting for input")
         self.peak_db = -120
@@ -215,16 +216,16 @@ class MicrophoneCheck(tk.Toplevel):
                     self.peak_db = value
                     result = "Wake phrase detected." if kind == "match" else "No wake phrase detected."
                     if kind == "miss" and value < -60:
-                        result += " Input stayed very quiet. Check Windows Sound settings."
+                        result += " Input stayed very quiet. Check system sound settings."
                     self.stop(result, keep_peak=True)
                     return
                 else:
-                    self.stop(value if kind == "error" else "The audio input stopped. Check Windows Sound settings.")
+                    self.stop(value if kind == "error" else "The audio input stopped. Check system sound settings.")
                     return
         except Empty:
             pass
         if time.monotonic() > self.deadline:
-            self.stop("The audio input stopped responding. Check Windows Sound settings.")
+            self.stop("The audio input stopped responding. Check system sound settings.")
             return
         self.poll_id = self.after(100, self.poll, events)
 

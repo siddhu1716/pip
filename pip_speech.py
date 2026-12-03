@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from desktop_paths import data_root
 import shutil
 import tempfile
 import threading
@@ -22,7 +23,7 @@ _voice = None
 
 
 def voice_dir():
-    return Path(os.environ["LOCALAPPDATA"]) / "PipInference" / "voice"
+    return data_root() / "PipInference" / "voice"
 
 
 def install():

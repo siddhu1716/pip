@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'codex/macos-ios']
-    paths: ['macos/**', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
+    paths: ['macos/**', '*.py', 'scripts/**', 'phone_web/**', 'requirements-desktop.txt', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
@@ -38,6 +38,15 @@ jobs:
           swiftc -swift-version 5 -framework AppKit -lsqlite3 mobile/ios/Shared/CopiedCheckpoint.swift macos/{Library,Companion,Pet}.swift macos/Checks/main.swift -o "$out/check"
           "$out/check" "$out/profile" save
           "$out/check" "$out/profile" reopen
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise the packaged full desktop
+        run: |
+          python -m pip install -r requirements-desktop.txt sounddevice keyring pyobjc-framework-Quartz pyobjc-framework-Vision pyobjc-framework-ApplicationServices
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$RUNNER_TEMP/pip-mac/download/Pip.app/Contents/Resources/Desktop"
+          python macos/Checks/desktop.py
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'macos-15'
         with:

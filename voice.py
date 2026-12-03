@@ -1,4 +1,5 @@
 """Local Windows audio input/output and ChatGPT-authenticated Codex replies."""
+import sys
 import ctypes
 import os
 from pathlib import Path
@@ -62,9 +63,12 @@ def powershell(script, text="", extra_env=None, timeout=180, cancellation=None):
 
 
 def speak(text):
-    import winsound
     with tempfile.TemporaryDirectory() as directory:
         audio=spoken_wave(text[:6000], directory)
+        if sys.platform == "darwin":
+            from macos.audio import play
+            return play(audio)
+        import winsound
         winsound.PlaySound(audio, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
 
 
@@ -72,10 +76,14 @@ def spoken_wave(text, directory):
     from pip_speech import render
     path=Path(directory)/"reply.wav"
     if not render(text,path):
-        powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
-                   "try {$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female); $s.Rate=-1;"
-                   "$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
-                   text, {"PIP_REPLY_WAV":str(path)}, timeout=180)
+        if sys.platform == "darwin":
+            subprocess.run(["/usr/bin/say", "--file-format=WAVE", "--data-format=LEI16@22050", "-o", str(path),
+                            "-f", "-"], input=text.encode("utf-8"), check=True)
+        else:
+            powershell("Add-Type -AssemblyName System.Speech; $s=[System.Speech.Synthesis.SpeechSynthesizer]::new();"
+                       "try {$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female); $s.Rate=-1;"
+                       "$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
+                       text, {"PIP_REPLY_WAV":str(path)}, timeout=180)
     audio = path.read_bytes()
     with wave.open(BytesIO(audio), "rb") as reply:
         if reply.getnframes() == 0:
@@ -87,6 +95,9 @@ def transcribe(source, cancellation=None, *, engine="windows"):
     cancellation = cancellation or SpeechCancellation()
     if cancellation.cancelled:
         return ""
+    if sys.platform == "darwin" and engine == "apple":
+        from macos.audio import apple_speech
+        return apple_speech(source, cancellation)
     if engine == "whisper":
         import local_dictation
         if local_dictation.installed():
@@ -104,6 +115,9 @@ def transcribe(source, cancellation=None, *, engine="windows"):
                     return result
     if cancellation.cancelled:
         return ""
+    if sys.platform == "darwin":
+        from macos.audio import transcribe as mac_transcribe
+        return mac_transcribe(source, cancellation)
     result = powershell("""
     Add-Type -AssemblyName System.Speech
     $r=$null
@@ -171,6 +185,11 @@ class Recorder:
             from question_audio import launch
             self.question = launch()
             return
+        if sys.platform == "darwin":
+            from macos.audio import Meeting
+            self.meeting = Meeting(folder)
+            self.path = self.meeting.path
+            return
         folder.mkdir(exist_ok=True)
         self.command("open new type waveaudio alias " + self.alias)
         try:
@@ -197,6 +216,10 @@ class Recorder:
         path = self.path
         if not path:
             return None
+        if sys.platform == "darwin":
+            self.meeting.close()
+            self.path = None
+            return path
         self.command("stop " + self.alias)
         self.command(f'save {self.alias} "{path}"')
         self.command("close " + self.alias)
@@ -208,13 +231,20 @@ class Recorder:
             self.question.kill()
             self.question.communicate()
             self.question = None
+        if self.path and sys.platform == "darwin":
+            self.meeting.close(discard=True)
+            self.path = None
         if self.path:
             self.command("close " + self.alias)
             self.path = None
 
 
 def ask_codex(prompt):
-    exe = shutil.which("codex.exe")
+    exe = shutil.which("codex" if sys.platform == "darwin" else "codex.exe")
+    if not exe and sys.platform == "darwin":
+        candidate = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
+        if candidate.is_file():
+            exe = str(candidate)
     if not exe:
         # Windows Store desktop apps can register an app alias instead of adding Resources to PATH.
         import glob
@@ -227,7 +257,7 @@ def ask_codex(prompt):
         args = [exe, "exec", "--ignore-user-config", "--skip-git-repo-check", "--ephemeral",
                 "--sandbox", "read-only", "-C", work, "-o", str(dest), "-"]
         result = subprocess.run(args, input=prompt, capture_output=True, encoding="utf-8",
-                                errors="replace", creationflags=subprocess.CREATE_NO_WINDOW, timeout=180)
+                                errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=180)
         if result.returncode or not dest.is_file():
             # Surface actionable errors without displaying prompt, environment or full logs.
             info = result.stderr.lower()

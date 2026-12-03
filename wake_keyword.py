@@ -1,16 +1,18 @@
 """Streaming local wake detection. Only event names leave the detector process."""
 import argparse
+import sys
 import ctypes
 from ctypes import wintypes
 from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
+from desktop_paths import data_root
 import threading
 import wave
 
 
-MODEL_DIR = Path(os.environ.get("LOCALAPPDATA","."))/"PipInference"/"wake-english-20240101"
+MODEL_DIR = data_root()/"PipInference"/"wake-english-20240101"
 SUFFIX = "-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
 FILES = ("tokens.txt", "encoder"+SUFFIX, "decoder"+SUFFIX, "joiner"+SUFFIX)
 KEYWORDS = Path(__file__).with_name("wake_keywords.txt")
@@ -90,6 +92,14 @@ def emit(kind,text=""):
 
 
 def follow_owner(pid):
+    if sys.platform == "darwin":
+        import time
+        def watch():
+            while os.getppid() == pid:
+                time.sleep(1)
+            os._exit(0)
+        threading.Thread(target=watch,daemon=True).start()
+        return
     kernel=ctypes.windll.kernel32
     kernel.OpenProcess.argtypes=(wintypes.DWORD,wintypes.BOOL,wintypes.DWORD)
     kernel.OpenProcess.restype=wintypes.HANDLE

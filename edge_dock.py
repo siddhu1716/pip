@@ -11,7 +11,8 @@ class EdgeDock(tk.Toplevel):
         self.enabled = pet.app.j.get("edge_dock") == "on"
         self.last = time.monotonic()
         self.overrideredirect(True)
-        self.attributes("-topmost", True, "-transparentcolor", MASK)
+        from face import make_floating
+        make_floating(self)
         self.canvas = tk.Canvas(
             self, width=78, height=19, bg=MASK, bd=0, highlightthickness=0
         )
