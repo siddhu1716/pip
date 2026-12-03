@@ -6,15 +6,16 @@ import type { ImportSummary, LegacyItem } from "./work";
 function ImportedSave({ item, query }: { item: LegacyItem; query: string }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const kind = item.kind.toLowerCase();
   const term = query.trim().toLowerCase();
   const fields: [string, string][] = [
-    ["title", item.title], [item.kind === "Note" ? "note text" : "source", item.source],
+    ["title", item.title], [kind === "note" ? "note text" : "source", item.source],
     ["reason", item.note], ["project", item.project], ["text in image", item.ocr], ["analysis", item.analysis],
     ...item.origins.map(({ origin }): [string, string] => ["origin", origin]),
   ];
   const matches = term ? [...new Set(fields.filter(([, value]) => value.toLowerCase().includes(term)).map(([name]) => name))] : [];
-  const media = item.kind === "Image" || item.kind === "Video";
-  const link = item.kind === "Link" && /^https?:\/\//i.test(item.source);
+  const media = kind === "image" || kind === "video";
+  const link = kind === "link" && /^https?:\/\//i.test(item.source);
   async function open() {
     setOpening(true); setError("");
     try { await (link ? profile.openLink(item.importId, item.id) : profile.open(item.importId, item.id)); }

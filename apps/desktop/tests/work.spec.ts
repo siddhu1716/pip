@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
         } else if (cmd === "search_legacy_items") {
           if (!sessionStorage.getItem("imported")) return [];
           const rows = [fixture, {
-            ...fixture, id: "l", kind: "Link", title: "Hinge specification", source: "https://example.test/hinge",
+            ...fixture, id: "l", kind: "link", title: "Hinge specification", source: "https://example.test/hinge",
             note: "Compare the screw spacing", origins: [{ origin: "Desktop", recordedAt: "" }],
           }];
           return rows.filter(row => (row.title + " " + row.note).toLowerCase().includes(String(args.query)));
