@@ -68,10 +68,14 @@ class DesktopSetup(tk.Toplevel):
         return item
 
     def button(self, parent, words, call, *, primary=False, side=None):
-        b = tk.Button(parent, text=words, command=call, font=(FONT, 10, "bold"), relief="flat",
-                      bg=GREEN if primary else PALE, fg=WHITE if primary else GREEN,
-                      highlightthickness=2, highlightcolor=GREEN, highlightbackground=parent["bg"],
-                      borderwidth=0, padx=12, pady=5, cursor="hand2", takefocus=True)
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            b = ttk.Button(parent, text=words, command=call, takefocus=True,
+                           default="active" if primary else "normal")
+        else:
+            b = tk.Button(parent, text=words, command=call, font=(FONT, 10, "bold"), relief="flat",
+                          bg=GREEN if primary else PALE, fg=WHITE if primary else GREEN,
+                          highlightthickness=2, highlightcolor=GREEN, highlightbackground=parent["bg"],
+                          borderwidth=0, padx=12, pady=5, cursor="hand2", takefocus=True)
         b.pack(side=side or "top", anchor="w", padx=(0, 5), pady=2)
         return b
 
@@ -170,7 +174,8 @@ class DesktopSetup(tk.Toplevel):
             self.button(self.body, "Practice again", self.reset_practice)
         self.wake_choice = tk.BooleanVar(self, self.app.wake_enabled.get())
         tk.Checkbutton(self.body, text="Listen for “Hey Pip” while Pip is running", variable=self.wake_choice,
-                       command=self.save_wake, bg=WHITE, anchor="w", font=(FONT, 11),
+                       command=self.save_wake, bg=WHITE, fg=INK, activebackground=WHITE, activeforeground=INK,
+                       disabledforeground=MUTED, anchor="w", font=(FONT, 11),
                        state="normal" if self.count == 3 or self.wake_choice.get() else "disabled").pack(fill="x")
 
     def reset_practice(self):
@@ -277,7 +282,8 @@ class DesktopSetup(tk.Toplevel):
         bar.pack(fill="x")
         for name in ("On this device", "Cloud"):
             tk.Radiobutton(bar, text=name, variable=self.kind, value=name, command=self.voice_options,
-                           bg=WHITE, font=(FONT, 11)).pack(side="left")
+                           bg=WHITE, fg=INK, activebackground=WHITE, activeforeground=INK,
+                           font=(FONT, 11)).pack(side="left")
         self.options = tk.Frame(self.body, bg=WHITE)
         self.options.pack(fill="x")
         self.voice_options()

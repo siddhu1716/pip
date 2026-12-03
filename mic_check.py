@@ -62,7 +62,7 @@ def run_check(path=None, mode=keyword.STANDARD, compare=False):
         mic = soundcard.default_microphone()
         if mic is None:
             raise RuntimeError("Choose an input in system sound settings.")
-        with mic.recorder(samplerate=keyword.RATE, blocksize=2 * size) as recorder:
+        with keyword.microphone_recorder(mic, size) as recorder:
             def live_blocks():
                 while True:
                     yield keyword.mono_input(recorder.record(size)), keyword.RATE
