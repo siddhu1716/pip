@@ -1,64 +1,85 @@
-"""Drive an installed Pip Desk on a disposable Windows CI account."""
+"""Exercise the installed Pip Desk via Windows UI Automation on a disposable runner."""
 import argparse
 import hashlib
-import json
 import os
 from pathlib import Path
 import shutil
-import socket
 import subprocess
 import tempfile
 import time
+import uuid
 from contextlib import contextmanager
-from urllib.parse import urlsplit
-from urllib.request import urlopen
 
-from playwright.sync_api import expect, sync_playwright
+from PIL import ImageGrab
 from pywinauto import Desktop
+from pywinauto.keyboard import send_keys
+from win32com.client import GetObject
+
+
+def wait_for(get, description, timeout=20):
+    end = time.monotonic() + timeout
+    while True:
+        value = get()
+        if value:
+            return value
+        if time.monotonic() >= end:
+            raise AssertionError(f"Timed out waiting for {description}")
+        time.sleep(.25)
 
 
 @contextmanager
-def launch(playwright, executable, denied):
-    with socket.socket() as reserve:
-        reserve.bind(("127.0.0.1", 0))
-        port = reserve.getsockname()[1]
-    # Keep the local WebView2 inspector reachable while external HTTP is unavailable
-    # from launch, including before the page's request assertions are attached.
-    args = f"--remote-debugging-port={port} --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=*.localhost;localhost;127.0.0.1"
-    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=args)
-    process = subprocess.Popen([executable], env=env)
-    endpoint = f"http://127.0.0.1:{port}"
+def offline(executable):
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        raise RuntimeError("Run this installed UI test on a disposable GitHub-hosted Windows runner.")
+    runtimes = set()
+    for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        if location := os.environ.get(key):
+            runtimes.update((Path(location) / "Microsoft/EdgeWebView/Application").glob("*/msedgewebview2.exe"))
+    if not runtimes:
+        raise RuntimeError("Could not locate the installed WebView2 runtime for the offline check.")
+    group = "Pip Desk offline test " + uuid.uuid4().hex
+    env = dict(os.environ, PIP_TEST_RULE_GROUP=group)
+    shell = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
     try:
-        deadline = time.monotonic() + 45
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                raise RuntimeError(f"Pip exited with status {process.returncode}")
-            try:
-                with urlopen(endpoint + "/json/list", timeout=1) as reply:
-                    if any(t.get("type") == "page" for t in json.load(reply)):
-                        break
-            except OSError:
-                pass
-            time.sleep(.2)
-        browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
-        context = browser.contexts[0]
+        for path in [executable, *sorted(runtimes)]:
+            subprocess.run(shell + [
+                "New-NetFirewallRule -DisplayName $env:PIP_TEST_RULE_GROUP -Group $env:PIP_TEST_RULE_GROUP "
+                "-Direction Outbound -Action Block -Profile Any -Program $env:PIP_TEST_RULE_APP "
+                "-ErrorAction Stop | Out-Null"
+            ], env=dict(env, PIP_TEST_RULE_APP=str(path)), check=True)
+        yield
+    finally:
+        subprocess.run(shell + [
+            "Get-NetFirewallRule -Group $env:PIP_TEST_RULE_GROUP -ErrorAction SilentlyContinue "
+            "| Remove-NetFirewallRule -ErrorAction Stop"
+        ], env=env, check=True)
 
-        def local_only(route):
-            url = urlsplit(route.request.url)
-            if url.scheme in {"data", "blob", "about", "ipc", "tauri"} or url.hostname in {"tauri.localhost", "ipc.localhost"}:
-                route.continue_()
-            else:
-                denied.append(url.hostname)
-                route.abort()
 
-        context.route("**/*", local_only)
-        page = context.pages[0]
-        expect(page.get_by_role("button", name="Choose screenshot")).to_be_visible(timeout=20000)
-        yield page, process.pid
+@contextmanager
+def launch(executable, webview_profile):
+    env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-renderer-accessibility=complete")
+    process = subprocess.Popen([executable], env=env)
+    win = Desktop(backend="win32").window(process=process.pid, title="Pip Desk")
+    try:
+        win.wait("visible", timeout=40)
+        win.set_focus()
+        # WebView2 accessibility descendants can belong to the renderer process.
+        # Bind to the native HWND, then traverse without a PID filter on descendants.
+        desk = Desktop(backend="uia").window(handle=win.handle)
+        try:
+            control(desk, "Choose screenshot", "Button", timeout=40)
+            yield desk, process.pid, win.handle
+        except Exception:
+            print("Accessible Pip content:", [
+                (e.element_info.control_type, e.element_info.name, e.element_info.automation_id)
+                for e in desk.descendants()[:90]
+            ], flush=True)
+            raise
     finally:
         if process.poll() is None:
-            # WM_CLOSE follows the installed window's regular quit path.
-            Desktop(backend="win32").window(process=process.pid, title="Pip Desk").close()
+            if win.exists(timeout=1):
+                win.close()
             try:
                 process.wait(timeout=12)
             except subprocess.TimeoutExpired:
@@ -67,53 +88,98 @@ def launch(playwright, executable, denied):
                 raise AssertionError("The Desk did not quit normally")
 
 
+def control(desk, name, kind, *, auto_id=None, timeout=15):
+    candidates = [desk.child_window(title=name, control_type=kind)]
+    if auto_id:
+        candidates.append(desk.child_window(auto_id=auto_id, control_type=kind))
+
+    def find():
+        for candidate in candidates:
+            if candidate.exists(timeout=.1):
+                return candidate.wrapper_object()
+        return None
+
+    return wait_for(find, f"{kind} {name!r}", timeout)
+
+
+def fill(element, value):
+    # User keyboard input emits the input event consumed by a controlled React field.
+    element.set_focus()
+    send_keys("^a{BACKSPACE}")
+    send_keys(value, with_spaces=True, pause=.01)
+
+
+def visible_text(desk, label):
+    def find():
+        return any(label in (e.element_info.name or "") and e.is_visible() for e in desk.descendants())
+
+    wait_for(find, f"visible text {label!r}")
+
+
+def assert_viewer_received(path, pip_pid):
+    # Packaged viewers can reuse an existing window or launch with the path in argv.
+    # Observe both common OS handoff forms using the unique managed content hash.
+    processes = GetObject("winmgmts:")
+
+    def viewer():
+        for w in Desktop(backend="win32").windows(visible_only=True):
+            if w.process_id() != pip_pid and path.stem.lower() in w.window_text().lower():
+                return w.window_text()
+        for p in processes.ExecQuery("SELECT ProcessId,Name,CommandLine FROM Win32_Process"):
+            if p.ProcessId != pip_pid and str(path).lower() in (p.CommandLine or "").lower():
+                return p.Name
+        return None
+
+    observed = wait_for(viewer, f"default viewer to receive {path.name}", timeout=25)
+    print(f"Observed the managed original in the viewer: {observed}", flush=True)
+
+
 def check(executable, evidence):
     repo = Path(__file__).resolve().parents[2]
     fixture = repo / "crates/pip-core/tests/fixtures/screenshot.png"
     original_bytes = fixture.read_bytes()
     digest = hashlib.sha256(original_bytes).hexdigest()
     profile = Path(os.environ["APPDATA"]) / "app.pipcompanion.desk"
-    if (profile / "screenshot-library.sqlite3").exists():
-        raise RuntimeError("Use an unused CI account so the test cannot change an existing library.")
+    recovered = profile / "originals" / f"{digest}.png"
+    if (profile / "screenshot-library.sqlite3").exists() or recovered.exists():
+        raise RuntimeError("Use a fresh runner so this test cannot change an existing Pip library.")
     reason = "Remember the brass retaining hinge"
-    denied = []
     evidence.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as playwright:
-        chosen = Path(tmp) / "hinge drawing.png"
-        shutil.copyfile(fixture, chosen)
-        with launch(playwright, executable, denied) as (page, pid):
-            page.get_by_role("button", name="Choose screenshot").click()
+    # Let Windows clean up the disposable WebView data folder with the runner. Its
+    # browser child can hold a data-file handle briefly after the host window closes.
+    work = Path(tempfile.mkdtemp(prefix="pip-installed-ui-"))
+    chosen = work / "hinge drawing.png"
+    shutil.copyfile(fixture, chosen)
+    with offline(executable):
+        with launch(executable, work / "webview-first") as (desk, pid, _):
+            control(desk, "Choose screenshot", "Button").invoke()
             panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title="Choose a screenshot")
-            panel.wait("visible", timeout=15)
+            panel.wait("visible", timeout=20)
             panel.child_window(class_name="Edit", found_index=0).set_edit_text(str(chosen))
             panel.child_window(control_id=1, class_name="Button").click()
-            expect(page.get_by_text(chosen.name, exact=True)).to_be_visible()
-            page.get_by_role("textbox", name="Project", exact=True).fill("Desk lamp")
-            page.get_by_role("textbox", name="Why I saved this").fill(reason)
-            page.get_by_role("button", name="Save screenshot").click()
-            expect(page.get_by_role("article").get_by_text(reason, exact=True)).to_be_visible()
+            visible_text(desk, chosen.name)
+            fill(control(desk, "Project", "Edit", auto_id="project"), "Desk lamp")
+            fill(control(desk, "Why I saved this", "Edit", auto_id="reason"), reason)
+            control(desk, "Save screenshot", "Button").invoke()
+            visible_text(desk, reason)
+            visible_text(desk, "Saved hinge drawing.png to Desk lamp.")
 
         chosen.rename(chosen.with_suffix(".moved"))
-        with launch(playwright, executable, denied) as (page, _):
-            search = page.get_by_role("searchbox", name="Search saved screenshots")
-            search.fill("missing search result")
-            expect(page.get_by_text("No matching screenshots")).to_be_visible()
-            search.fill("retaining hinge")
-            result = page.get_by_role("article").filter(has_text=reason)
-            for label in (chosen.name, "Desk lamp", "Desktop file picker"):
-                expect(result.get_by_text(label, exact=True)).to_be_visible()
-            page.screenshot(path=evidence / "windows-recovered.png")
-            open_original = result.get_by_role("button", name="Open original")
-            open_original.click()
-            recovered = profile / "originals" / f"{digest}.png"
-            deadline = time.monotonic() + 8
-            while not recovered.exists() and time.monotonic() < deadline:
-                time.sleep(.1)
+        with launch(executable, work / "webview-reopened") as (desk, pid, hwnd):
+            search = control(desk, "Search saved screenshots", "Edit")
+            fill(search, "missing search result")
+            visible_text(desk, "No matching screenshots")
+            fill(search, "retaining hinge")
+            for label in (reason, chosen.name, "Desk lamp", "Desktop file picker", "Matched reason"):
+                visible_text(desk, label)
+            image = ImageGrab.grab(window=hwnd)
+            if image.convert("RGB").getextrema() == ((0, 0), (0, 0), (0, 0)):
+                raise AssertionError("The native Pip window screenshot was blank.")
+            image.save(evidence / "windows-recovered.png")
+            control(desk, "Open original", "Button").invoke()
+            assert_viewer_received(recovered, pid)
             assert recovered.read_bytes() == original_bytes
-            expect(open_original).to_be_enabled(timeout=10000)
-            expect(page.get_by_role("alert")).to_have_count(0)
-        assert not denied, f"Unexpected outgoing web requests: {denied}"
-    print(f"Installed Desk recovered {digest} after a clean restart and source move.")
+    print(f"Installed Desk recovered {digest} with outgoing traffic blocked, after a clean restart and source move.")
 
 
 if __name__ == "__main__":

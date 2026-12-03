@@ -9,11 +9,11 @@ on:
       - 'website/dist/assets/sprout-wave.webp'
       - 'website/dist/assets/sprout-icon.png'
       - 'website/dist/assets/*.woff2'
-      - 'scripts/desk-acceptance/**'
       - '.github/workflows/shared-desk.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: shared-desk-${{ github.ref }}
   cancel-in-progress: true
@@ -84,44 +84,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-      - uses: actions/setup-python@v5
-        if: matrix.name == 'Windows x64'
-        with:
-          python-version: '3.12'
-      - name: Install Windows package and drive the offline Desk
-        if: matrix.name == 'Windows x64'
-        shell: pwsh
-        run: |
-          $package = @(Get-ChildItem 'target/${{ matrix.target }}/release/bundle/nsis/*.exe')
-          $msi = @(Get-ChildItem 'target/${{ matrix.target }}/release/bundle/msi/*.msi')
-          if ($package.Count -ne 1 -or $msi.Count -ne 1) { throw 'Expected one NSIS and one MSI package.' }
-          $install = Join-Path $env:RUNNER_TEMP 'pip-desk-install'
-          $setup = Start-Process -FilePath $package[0].FullName -ArgumentList @('/S', "/D=$install") -WindowStyle Hidden -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
-          $app = @(Get-ChildItem -LiteralPath $install -Filter '*.exe' | Where-Object { $_.BaseName -notmatch 'uninstall' })
-          if ($app.Count -ne 1) { throw "Expected the installed Pip Desk executable in $install" }
-          python -m pip install playwright==1.65.2 pywinauto==0.6.9
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/desk-acceptance/windows.py $app[0].FullName (Join-Path $env:RUNNER_TEMP 'desk-evidence')
-      - name: Install universal DMG and drive the Mac Desk
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          disk=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
-          test "${#disk[@]}" -eq 1
-          mount="$RUNNER_TEMP/pip-dmg"
-          mkdir "$mount"
-          hdiutil attach -nobrowse -mountpoint "$mount" "${disk[0]}"
-          trap 'hdiutil detach "$mount"' EXIT
-          ditto "$mount/Pip Desk.app" "/Applications/Pip Desk.app"
-          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "/Applications/Pip Desk.app/Contents/Info.plist")
-          lipo "/Applications/Pip Desk.app/Contents/MacOS/$exe" -verify_arch x86_64 arm64
-          bash scripts/desk-acceptance/macos/run.sh "$RUNNER_TEMP/desk-evidence"
-      - uses: actions/upload-artifact@v4
-        if: always() && matrix.name != 'Windows ARM64'
-        with:
-          name: Desk-acceptance-${{ matrix.target }}
-          path: ${{ runner.temp }}/desk-evidence/
-          if-no-files-found: ignore
-          retention-days: 14
+  installed:
+    needs: desktop
+    uses: ./.github/workflows/installed-desk.yml
+    with:
+      package_run: ${{ format('{0}', github.run_id) }}

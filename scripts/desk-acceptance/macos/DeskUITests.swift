@@ -7,14 +7,15 @@ final class DeskUITests: XCTestCase {
     private func control(_ app: XCUIApplication, types: [XCUIElement.ElementType], names: [String]) throws -> XCUIElement {
         let wanted = NSPredicate(format: "elementType IN %@ AND (identifier IN %@ OR label IN %@ OR title IN %@ OR placeholderValue IN %@)",
                                  types.map { NSNumber(value: $0.rawValue) }, names, names, names, names)
-        let match = app.descendants(matching: .any).matching(wanted).firstMatch
+        let match = app.windows["Pip Desk"].descendants(matching: .any).matching(wanted).firstMatch
         XCTAssertTrue(match.waitForExistence(timeout: 15), "Missing \(names.joined(separator: " / ")) in \(app.debugDescription)")
         return match
     }
 
     private func textVisible(_ text: String, in app: XCUIApplication) {
-        let named = NSPredicate(format: "label == %@ OR title == %@ OR value == %@", text, text, text)
-        let match = app.descendants(matching: .any).matching(named).firstMatch
+        // WebKit can expose adjacent display text as a single accessibility node.
+        let named = NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", text, text, text)
+        let match = app.windows["Pip Desk"].descendants(matching: .any).matching(named).firstMatch
         XCTAssertTrue(match.waitForExistence(timeout: 15), "Missing \(text) in \(app.debugDescription)")
     }
 
@@ -43,7 +44,10 @@ final class DeskUITests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: openButton)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed, app.debugDescription)
-        openButton.click()
+        // Return is the native panel's default Open action. A global Open button
+        // can instead be the matching, non-clickable Touch Bar command.
+        app.typeKey(.return, modifierFlags: [])
+        _ = try control(app, types: [.button], names: ["Change screenshot"])
         textVisible(source.lastPathComponent, in: app)
         let field = try control(app, types: [.textField, .comboBox], names: ["Project", "project", "e.g. Desk lamp"])
         field.click()
