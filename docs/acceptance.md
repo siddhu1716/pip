@@ -8,6 +8,21 @@ All 100 Windows desktop tests and the Edge offline capture test passed. The univ
 
 The stock M5Stack StickS3 K150 firmware compiled. Hardware work starts with a USB-connected stock board and a passive dock tag. Test the idle and focus eyes and reconnect, then try two independently configured phones against the tag. Check microphone access, three human wake attempts, the chosen voice and a missing-app reply on each laptop. A live cloud preview needs the owner’s OpenAI API key. Check physical fit with the gauge before printing the full shell. [Apple device checklist](apple-acceptance.md) · [Fit gauge and shell](../wearable/body/README.md)
 
+### MacBook Air first-run walkthrough
+
+On 3 December 2026, the M1 MacBook Air running macOS 26.2 (25C56) opened the universal app built from draft PR #5 at `6993bf8`. Launch Services started the full desktop with an empty, separate Pip profile and the installed desktop runtime. The Mac kept its existing system permission decisions.
+
+| Setup screen | Observed on this Mac |
+| --- | --- |
+| 1. Meet Pip | The fresh profile opened **Meet your desk companion**. Continue opened **Let Pip hear you**. |
+| 2. Microphone | The owner clicked **Allow**. The original build still failed. It requested a 1,280-frame hardware buffer and the MacBook Air microphone reported a maximum of 512. With the Core Audio change in `8ae7a7b`, the guide repeatedly displayed **Microphone ready** on the built-in input. |
+| 3. Screen help | The window-controls check directed the owner to Accessibility in System Settings. The screen check directed them to Screen Recording and asked them to reopen Pip. Screen help remained off. A grant for either permission was unconfirmed. |
+| 4. Wake phrase | The owner reported saying “Hey Pip” and no activation. The guide reached **Listening now** and recorded three completed misses, zero recognitions and one separate take interrupted by navigation. The local fixture recognized the positive clip. Room wake recognition remains an open failure on this M1. |
+| 5. Voice | The runtime listed 184 local choices. The guide played **Sprout (offline)** and reported **Preview finished**. The owner did not confirm what reached their ears. |
+| 6. First request | **Open VS Code** opened the installed editor. For **Open Pip Acceptance ZQ47**, the guide answered “I couldn’t find Pip Acceptance ZQ47 on this Mac. Is it listed under another name?” |
+
+The owner also reported white buttons that were hard to read in macOS Dark Mode. The Apple branch switched setup actions to native Mac buttons. Wake practice now shows three microphone symbols. A recognized call turns its symbol green and adds a checkmark. A miss leaves the same call available for retry. The three success states were exercised with controlled detector events. The owner’s live run had zero green confirmations. No room audio was retained for this record.
+
 ## Frozen release checks on 3 December 2026
 
 - Typed and spoken requests include “open VS Code”, “open Claude Code” and “open my project folder”. After Pip showed a saved note, “open that” returned its original text. With no selected item, “open this thing” prompted for a name and the single-word reply “VS Code” reached the launcher. Telegram understood “show me the latch link” and “can you find my torsion screenshot?”.
