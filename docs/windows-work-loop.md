@@ -28,6 +28,8 @@ Both x64 installers completed the full workflow on GitHub-hosted Windows using t
 | [x64 MSI](https://github.com/siddhu1716/pip/actions/runs/47190680135/job/144555110269) | 8.63 s | 207 ms | 226 ms | 0.29% |
 | [x64 NSIS](https://github.com/siddhu1716/pip/actions/runs/47190680135/job/144555110319) | 7.96 s | 201 ms | 226 ms | 0.44% |
 
+In the closing verification, both x64 formats and the installed Intel Mac passed. The x64 MSI reached the first usable control in 0.79 s when reopened with the same WebView2 profile. Its native foreground screenshots show the expired timer and the independent save after undo. The ARM64 jobs are tracked separately on the same run. [Installed checks](https://github.com/siddhu1716/pip/actions/runs/47193821284) · [Completed focus](validation/windows-work/installed-x64-focus.png) · [Library after rollback](validation/windows-work/installed-x64-rollback.png)
+
 ## Opening an app by name
 
 The existing Windows command interface accepts “Open VS Code” or the name of an installed app. It reads the Windows Apps folder on demand and keeps the list in memory for five minutes. A missing name or a stale launch ID prompts a refresh. Several matching names prompt a choice. The Rust Desk in this release handles the library, checkpoints and focus.

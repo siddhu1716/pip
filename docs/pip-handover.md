@@ -4,7 +4,7 @@ Pip helps a developer recover something they deliberately saved and resume their
 
 ## Send a memory to Pip
 
-The [three-page Word handoff](Pip%20phone%20capture%20and%20desktop%20memory.docx) records the interaction, verified baseline, platform owners and remaining acceptance tests.
+The [Word handoff](Pip%20phone%20capture%20and%20desktop%20memory.docx) opens with the tested revision and a prompt for the next session. It records the interaction, verified baseline, platform owners and remaining acceptance tests.
 
 The owner clarified the capture flow on 4 December 2026. Send a screenshot or forward an Instagram reel link in an iMessage conversation with **Pip**. Pressing Send completes the user's part. The user can add a message such as “for my desk” if they wish. A screenshot is stored as the attachment Pip received. A shared reel URL is stored as a link with any supplied caption or preview. If the reel becomes private, the link and original message remain searchable. [Kami interaction reference](https://kami.so/)
 
@@ -69,3 +69,5 @@ Use [OpenJarvis](borrowed/openjarvis.md) for desktop packaging research, [Mintu]
 For Sprint 0, the two chats can consult the same pinned Tauri development skills. Review hooks before enabling Ponytail or Graphify. Use the retrieval fixture on the 16 GB tier to choose the vector index. Measure the 8 GB tier before keeping a router resident. Signing credentials, live-account access and hardware availability belong in the relevant acceptance record. [Desktop workspace skill at 179dcd2](https://github.com/peditx/tauri-skills/tree/179dcd23d3b4883a3bf12eed8e1dc5f93f2f039a/skills/tauri-desktop-apps) · [Tauri capabilities skill at bee4cfc](https://github.com/j4flmao/agent-skills/tree/bee4cfce58544ee4cb602cd12a4be61ee8956886/skills/desktop/tauri)
 
 Both chats use the same GitHub PR and native acceptance suites. Consult the UI/UX accessibility and Apple HIG skills for interaction checks and the reverse-engineering skill for a specific unresolved reference question. Use the Multica Karpathy guidelines to keep each change small and its outcome verifiable. [Shared tools and plugins](product-plan.md#development-skills-and-plugins) · [Karpathy skills](https://github.com/multica-ai/andrej-karpathy-skills)
+
+Atticus informs how Pip should remember a person's corrections and the shortcuts they explicitly teach. Use it to guide later continuity work. The immediate milestone remains iMessage capture and laptop recall. [Atticus source review](borrowed/atticus.md)
