@@ -63,12 +63,28 @@ executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Conten
 offline_pid=$!
 trap 'kill "$offline_pid" 2>/dev/null || true' EXIT
 echo "$offline_pid" > "$scratch/offline.pid"
-xcodebuild "${build[@]}" -resultBundlePath "$evidence/Desk.xcresult" \
-  -only-testing:DeskUITests/DeskUITests/testSearchOfflineAndOpenOriginal test-without-building
+result="$evidence/Desk.xcresult"
+offline_status=0
+xcodebuild "${build[@]}" -resultBundlePath "$result" \
+  -only-testing:DeskUITests/DeskUITests/testSearchAndOpenOriginal test-without-building || offline_status=$?
+if (( offline_status )); then
+  {
+    echo "Offline executable PID $offline_pid"
+    ps -p "$offline_pid" -o pid,ppid,state,command || true
+    cat "$scratch/offline.log"
+  } | tee "$evidence/offline-launch.log"
+  kill "$offline_pid" 2>/dev/null || true
+  wait "$offline_pid" 2>/dev/null || true
+  trap - EXIT
+  echo "normal-launch" > "$scratch/offline.pid"
+  result="$evidence/NormalLaunch.xcresult"
+  xcodebuild "${build[@]}" -resultBundlePath "$result" \
+    -only-testing:DeskUITests/DeskUITests/testSearchAndOpenOriginal test-without-building
+fi
 
 digest=$(/usr/libexec/PlistBuddy -c 'Print :digest' "$scratch/Scenario.plist")
 cmp "$scratch/moved.png" "$HOME/Library/Application Support/app.pipcompanion.desk/originals/$digest.png"
-xcrun xcresulttool export attachments --path "$evidence/Desk.xcresult" --output-path "$scratch/attachments"
+xcrun xcresulttool export attachments --path "$result" --output-path "$scratch/attachments"
 python3 - "$scratch/attachments" "$evidence/macos-desk.png" <<'PY'
 import json
 import sys
@@ -85,3 +101,4 @@ if not capture.startswith(b"\x89PNG\r\n\x1a\n"):
     raise SystemExit("The Desk window capture is not a PNG")
 output.write_bytes(capture)
 PY
+exit "$offline_status"

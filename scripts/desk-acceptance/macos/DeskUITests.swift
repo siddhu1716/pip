@@ -81,18 +81,23 @@ final class DeskUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
-    func testSearchOfflineAndOpenOriginal() throws {
+    func testSearchAndOpenOriginal() throws {
         continueAfterFailure = false
         let paths = try scenario()
         let source = URL(fileURLWithPath: paths.source)
         let app = XCUIApplication(url: URL(fileURLWithPath: paths.app))
         let pidFile = source.deletingLastPathComponent().appendingPathComponent("offline.pid")
-        let pidText = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        let offlinePID = try XCTUnwrap(Int32(pidText))
-        XCTAssertTrue(app.windows["Pip Desk"].firstMatch.waitForExistence(timeout: 20), "The installed app did not relaunch offline")
-        app.activate()
-        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offlinePID,
-                       "XCTest must drive the offline process")
+        let mode = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        if mode == "normal-launch" {
+            app.launch()
+        } else {
+            let offlinePID = try XCTUnwrap(Int32(mode))
+            let running = try XCTUnwrap(NSRunningApplication(processIdentifier: offlinePID), "Offline process \(offlinePID) exited")
+            XCTAssertEqual(running.bundleURL?.resolvingSymlinksInPath().path, paths.app, "Offline process must be the installed Desk")
+            app.activate()
+            XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offlinePID, "XCTest must drive the offline process")
+        }
+        XCTAssertTrue(app.windows["Pip Desk"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         let search = try control(app, types: [.searchField, .textField], names: ["Search saved screenshots", "Search by reason, project or filename"])
         search.click()
         search.typeText("missing search result")
