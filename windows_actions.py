@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import threading
 import time
 from tkinter import filedialog, simpledialog
 from uuid import UUID
@@ -113,10 +114,7 @@ def open_editor(folder):
         ["--new-window"] + ([str(folder)] if folder else [])))
 
 
-def open_named_app(name):
-    if sys.platform == "darwin":
-        from macos.open_targets import open_named_application
-        return open_named_application(name)
+def _read_windows_apps():
     # Only Windows supplies launch identifiers. The person's words are used for matching.
     command = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
                "ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)")
@@ -127,14 +125,60 @@ def open_named_app(name):
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("Windows couldn’t load the list of apps. Try asking again in a moment.") from exc
     apps = json.loads(result.stdout)
+    return [row for row in apps if isinstance(row.get("Name"), str) and row.get("AppID")]
+
+
+class WindowsAppCatalog:
+    """Keep the Start menu snapshot in memory between explicit launch requests."""
+
+    def __init__(self):
+        self._apps = None
+        self._expires = 0
+        self._lock = threading.Lock()
+
+    def snapshot(self, stale=None):
+        with self._lock:
+            if self._apps is stale or time.monotonic() >= self._expires:
+                self._apps = _read_windows_apps()
+                self._expires = time.monotonic() + 300
+                return self._apps, True
+            return self._apps, False
+
+
+_app_catalog = WindowsAppCatalog()
+
+
+def _matching_apps(name, apps):
     query = name.casefold()
     matches = [row for row in apps if row["Name"].casefold() == query]
     if not matches and len(query) >= 3:
         matches = [row for row in apps if re.search(r"\b" + re.escape(query) + r"\b",row["Name"].casefold())]
+    return matches
+
+
+def open_named_app(name):
+    if sys.platform == "darwin":
+        from macos.open_targets import open_named_application
+        return open_named_application(name)
+    apps, refreshed = _app_catalog.snapshot()
+    matches = _matching_apps(name, apps)
+    if not matches and not refreshed:
+        apps, _ = _app_catalog.snapshot(stale=apps)
+        matches = _matching_apps(name, apps)
     if len(matches) == 1:
         app = matches[0]
-        os.startfile("shell:AppsFolder\\" + app["AppID"])
-        return f"Opened {app['Name']}.", False
+        try:
+            os.startfile("shell:AppsFolder\\" + app["AppID"])
+            return f"Opened {app['Name']}.", False
+        except OSError:
+            fresh, _ = _app_catalog.snapshot(stale=apps)
+            matches = _matching_apps(name, fresh)
+            if len(matches) == 1:
+                replacement = matches[0]
+                if replacement["AppID"] == app["AppID"]:
+                    raise
+                os.startfile("shell:AppsFolder\\" + replacement["AppID"])
+                return f"Opened {replacement['Name']}.", False
     if matches:
         return "Which app did you mean? " + ", ".join(row["Name"] for row in matches[:5]) + ".", True
     return f"I couldn’t find {name} on this PC. Is it listed under another name?", True
