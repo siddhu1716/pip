@@ -1,0 +1,55 @@
+{
+  "provider": "pip-local via llama.cpp on loopback",
+  "published_v048": {
+    "model_calls": [
+      {
+        "stage": "idle",
+        "width": 600,
+        "height": 300,
+        "seconds": 12.67,
+        "caption": "The image contains a solid red circular shape on the left and the text \"RED CIRCLE\" in black capital letters on the right, all on a white background."
+      },
+      {
+        "stage": "idle",
+        "width": 800,
+        "height": 300,
+        "seconds": 14.72,
+        "caption": "The visible sampled video frames consist of a uniform bright green color with no discernible subject, movement, or scene details."
+      }
+    ],
+    "stages": [
+      {
+        "stage": "before selection",
+        "calls": 2
+      }
+    ],
+    "ocr": "RED CIRCLE",
+    "external_socket_attempts": 0
+  },
+  "updated_desktop": {
+    "model_calls": [
+      {
+        "stage": "selected Image",
+        "width": 600,
+        "height": 300,
+        "seconds": 3.25,
+        "caption": "A red circle is displayed to the left of the words \"RED CIRCLE\" in black text, all set against a plain white background."
+      },
+      {
+        "stage": "selected Video",
+        "width": 800,
+        "height": 300,
+        "seconds": 1.62,
+        "caption": "The visible sampled video frames are all uniform solid green pixels."
+      }
+    ],
+    "stages": [
+      {
+        "stage": "before selection",
+        "calls": 0
+      }
+    ],
+    "ocr": "RED CIRCLE",
+    "external_socket_attempts": 0
+  }
+}

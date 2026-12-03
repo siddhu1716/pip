@@ -105,6 +105,8 @@ The paired phone test saved a link and a note with a reason. Only the Phone sour
 
 ## Finding a screenshot or link by what it contained
 
+Windows OCR extracted “RED CIRCLE” from a synthetic screenshot at save time. On v0.4.8, saving that screenshot and a five-second green video also caused two local vision requests while the desktop was idle. In the updated app, the same save and idle check made zero vision requests. Choosing **Analyze content** on each item then produced two descriptions from the real local llama.cpp server. It described the red circle and the green frames correctly. The test observed zero external socket attempts in either run. A separate desktop regression check repeated the idle check with image and video jobs already queued by an older release. [Model calls, timings and descriptions](validation/on-demand-visuals-windows.json)
+
 On December 3 a paired phone client sent 67 notes, 66 links with a reason, and 67 screenshots over HTTPS. Windows OCR read all 67 screenshots. The same 50 frozen questions were scored against this library. Links used opaque addresses, with the decision written in the reason. Screenshots contained the decision as pixels. No external socket connections were attempted by the benchmark process.
 
 | Target source | v0.4.6 found in first five | Updated search found in first five | Updated mean reciprocal rank |
