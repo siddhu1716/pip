@@ -38,7 +38,13 @@ def check(home):
     try:
         assert app.active and 1400 < app.focus_remaining() <= 1480
         assert len(app.j.checkpoints("Desk lamp")) == 1
-        assert len(app.library.search("saffron")) == 1
+        migrated = app.library.search("saffron")
+        assert len(migrated) == 1
+        app.library.message("Desk lamp Measure the hinge", project="Another project")
+        app.refresh_save_hint()
+        assert app.hint_id == migrated[0]["id"]
+        app.set_focus(False, "Desk")
+        assert app.hint_id is None
         with patch.object(app, "copy") as clipboard:
             copy_checkpoint(app)
             clipboard.assert_called_once_with("Pip checkpoint\nProject: Desk lamp\nNext step: Measure the hinge")

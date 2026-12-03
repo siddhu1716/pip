@@ -252,9 +252,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin=""):
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False):
         from retrieval import search
-        return search(self, query, limit, project, kind, since, semantic, origin)
+        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only)
 
     def related(self, query):
         rows = self.search(query, limit=3)

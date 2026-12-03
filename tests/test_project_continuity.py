@@ -6,7 +6,7 @@ from memory import Journal
 
 
 class ProjectContinuityTest(unittest.TestCase):
-    @unittest.skipUnless(sys.platform == "win32", "Sprout uses Windows input")
+    @unittest.skipUnless(sys.platform in ("darwin", "win32"), "Sprout uses desktop input")
     def test_resumed_project_opens_its_own_phone_save(self):
         import tkinter as tk
         from buddy import App

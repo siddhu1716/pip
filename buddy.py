@@ -260,8 +260,8 @@ class App:
         step=self.j.get("next")
         query = " ".join(filter(None, (project, step)))
         matches = self.library.search(query, limit=1, project=project) if query else []
-        if not matches and query and sys.platform == "darwin":
-            matches = self.library.search(query, limit=1)
+        if not matches and query and self.active and sys.platform == "darwin":
+            matches = self.library.search(query, limit=1, unassigned_only=True)
         if not matches:
             self.save_hint.pack_forget()
             self.hint_id=None
