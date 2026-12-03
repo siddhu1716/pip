@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import time
 from contextlib import closing
 import uuid
@@ -208,20 +207,6 @@ def exercise(executable, work, picker_folder, evidence):
             }
         )
     )
-    if os.environ.get("PIP_QA_EDITOR"):
-        subprocess.run(
-            [
-                "pwsh.exe",
-                "-NoProfile",
-                "-File",
-                str(Path(__file__).with_name("windows-standard-speech.ps1")),
-                "-Desk",
-                str(executable),
-                "-Evidence",
-                str(evidence),
-            ],
-            check=True,
-        )
 
 
 def measure_session_form(desk, evidence):

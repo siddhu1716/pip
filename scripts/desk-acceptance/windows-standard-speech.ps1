@@ -11,7 +11,7 @@ $accountCreated = $false
 $taskCreated = $false
 try {
     $password = ConvertTo-SecureString (([guid]::NewGuid().ToString('N')) + '!a1A') -AsPlainText -Force
-    $user = New-LocalUser -Name $account -Password $password -AccountExpires (Get-Date).AddHours(2) -Description 'Temporary standard user for the installed Pip voice test'
+    $user = New-LocalUser -Name $account -Password $password -AccountExpires (Get-Date).AddHours(2) -Description 'Pip voice acceptance'
     $accountCreated = $true
     $users = Get-LocalGroup -SID 'S-1-5-32-545'
     if (!(Get-LocalGroupMember $users | Where-Object SID -eq $user.SID)) {
