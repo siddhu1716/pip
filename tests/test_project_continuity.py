@@ -48,8 +48,14 @@ class ProjectContinuityTest(unittest.TestCase):
                     app.close()
                 app = App(tk.Tk(), Path(folder))
                 app.mini.populate_menu()
-                app.mini.resume_menu.invoke("Orchard")
-                app.root.update()
+                def resume_from_menu(project):
+                    app.mini.resume_menu.invoke(project)
+                    # Sprout dispatches the menu action at idle. Let the real event
+                    # loop run it, even while Cocoa keeps posting new redraw events.
+                    app.root.after(250, app.root.quit)
+                    app.root.mainloop()
+                    self.assertEqual(app.j.get("project"), project)
+                resume_from_menu("Orchard")
                 self.assertIn(step, app.pocket_message.get())
                 self.assertIsNotNone(app.hint_id)
                 app.open_save_hint()
@@ -71,8 +77,7 @@ class ProjectContinuityTest(unittest.TestCase):
                         self.assertIn("File Explorer", replies[-1])
                         self.assertEqual(Path(launch.call_args.args[0]), Path(os.environ["SystemRoot"]) / "explorer.exe")
                         self.assertTrue(workspace.samefile(Path(launch.call_args.kwargs["arguments"].strip('"'))))
-                app.mini.resume_menu.invoke("Windmill")
-                app.root.update()
+                resume_from_menu("Windmill")
                 self.assertIsNone(app.hint_id)
                 self.assertFalse(app.save_hint.winfo_ismapped())
             finally:
