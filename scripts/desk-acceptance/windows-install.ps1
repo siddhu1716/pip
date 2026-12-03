@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)] [string] $Bundle)
 $ErrorActionPreference = 'Stop'
+$env:PYTHONIOENCODING = 'utf-8'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Run installer acceptance in a disposable GitHub-hosted Windows runner.'
 }

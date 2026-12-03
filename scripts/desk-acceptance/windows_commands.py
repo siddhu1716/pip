@@ -119,9 +119,13 @@ def exercise(executable, work, picker_folder, evidence):
     env = provider_stores(work)
 
     def check(enabled, accounting_job=None):
+        # WebView2 can keep its browser process alive briefly after the host exits.
+        # A fresh WebView profile gives this host its own debugging port and job;
+        # both launches still use the same native Pip index and provider settings.
+        profile = work / ("commands-restarted" if enabled else "commands-first")
         with launch(
             executable,
-            work / "commands-webview",
+            profile,
             picker_folder,
             extra_env=env,
             accounting_job=accounting_job,
@@ -176,7 +180,7 @@ def exercise(executable, work, picker_folder, evidence):
                         f"name: Cached session {i}\n"
                     )
                 press_button(desk, "Show all and refresh")
-                port = (work / "commands-webview.qa-port").read_text()
+                port = profile.with_suffix(".qa-port").read_text()
                 subprocess.run(
                     [
                         "node",
