@@ -64,7 +64,17 @@ jobs:
           python macos/Checks/project_return.py "$RUNNER_TEMP/return-journey" resume
           cd "$RUNNER_TEMP"
           PYTHONPATH="$PYTHONPATH:$GITHUB_WORKSPACE/tests" python -m unittest -v test_private_question.PrivateQuestionTest.test_dismiss_pause_and_close_discard_the_open_recording
-          python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -p test_project_continuity.py -v
+          python -u - <<'PY'
+          import faulthandler, os, unittest
+          from pathlib import Path
+          # Surface the blocked native call if a runner waits on a desktop dialog.
+          faulthandler.dump_traceback_later(180, exit=True)
+          suite = unittest.defaultTestLoader.discover(str(Path(os.environ["GITHUB_WORKSPACE"]) / "tests"),
+                                                      pattern="test_project_continuity.py")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          faulthandler.cancel_dump_traceback_later()
+          raise SystemExit(not result.wasSuccessful())
+          PY
       - name: Qualify a fresh developer installation
         if: matrix.os == 'macos-15' && inputs.fresh_install
         run: |
