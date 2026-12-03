@@ -58,11 +58,19 @@ class ProjectContinuityTest(unittest.TestCase):
                 self.assertEqual(selected["source"], "The orchard jig uses a brass ruler.")
                 self.assertEqual(selected["note"], "Use this for the Orchard jig.")
                 replies = []
-                with patch("windows_actions.os.startfile") as launch:
-                    app.spoken_question("Open my project folder", replies.append)
-                self.assertIn("File Explorer", replies[-1])
-                self.assertEqual(Path(launch.call_args.args[0]), Path(os.environ["SystemRoot"]) / "explorer.exe")
-                self.assertTrue(workspace.samefile(Path(launch.call_args.kwargs["arguments"].strip('"'))))
+                with patch.object(app, "speak_reply"):
+                    if sys.platform == "darwin":
+                        with patch("macos.open_targets.subprocess.run") as launch:
+                            launch.return_value.returncode = 0
+                            app.spoken_question("Open my project folder", replies.append)
+                        launch.assert_called_once_with(["/usr/bin/open", "-a", "Finder", str(workspace.resolve())])
+                        self.assertIn("Finder", replies[-1])
+                    else:
+                        with patch("windows_actions.os.startfile") as launch:
+                            app.spoken_question("Open my project folder", replies.append)
+                        self.assertIn("File Explorer", replies[-1])
+                        self.assertEqual(Path(launch.call_args.args[0]), Path(os.environ["SystemRoot"]) / "explorer.exe")
+                        self.assertTrue(workspace.samefile(Path(launch.call_args.kwargs["arguments"].strip('"'))))
                 app.mini.resume_menu.invoke("Windmill")
                 app.root.update()
                 self.assertIsNone(app.hint_id)
