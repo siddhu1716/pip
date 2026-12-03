@@ -56,6 +56,10 @@ class SavedItems:
                 CREATE TABLE IF NOT EXISTS inbox_files (
                     path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS daily_save (
+                    project TEXT PRIMARY KEY, day TEXT NOT NULL,
+                    pick TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE
+                );
             """)
 
             db.execute("CREATE TABLE IF NOT EXISTS media_queue(id TEXT PRIMARY KEY, next_try REAL DEFAULT 0, attempts INTEGER DEFAULT 0)")
@@ -276,12 +280,19 @@ class SavedItems:
         with self.connection() as db:
             db.execute("UPDATE saves SET note=? WHERE id=?", (note.strip(),ident))
 
-    def revisit(self, project):
+    def revisit(self, project, *, day=None):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
+            if day:
+                previous = db.execute("""SELECT s.* FROM saves s JOIN daily_save d ON d.pick=s.id
+                                         WHERE d.project=? AND d.day=?""", (project, day)).fetchone()
+                if previous:
+                    return dict(previous)
             item = db.execute("""SELECT * FROM saves ORDER BY (project=? AND project!='') DESC,
                                  visited ASC,added ASC,rowid ASC LIMIT 1""", (project,)).fetchone()
             if item:
                 db.execute("UPDATE saves SET visited=? WHERE id=?",
                            (datetime.now().isoformat(timespec="microseconds"), item["id"]))
+                if day:
+                    db.execute("INSERT OR REPLACE INTO daily_save VALUES(?,?,?)", (project, day, item["id"]))
                 return dict(item)

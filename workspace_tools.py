@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import uuid
 from tkinter import ttk, filedialog, simpledialog, messagebox
 from urllib.parse import urlsplit, parse_qs
 import webbrowser
@@ -202,6 +203,46 @@ def read_claude_choices(folder):
     return json.loads(result.stdout)
 
 
+def linked_sessions(app):
+    return json.loads(app.j.get("cli_sessions") or "{}")
+
+
+def start_terminal(provider, folder, args):
+    if not Path(folder).is_dir():
+        raise ValueError("The linked project folder is missing: " + str(folder))
+    child = subprocess.Popen([executable(provider), *args], cwd=folder,
+                             creationflags=subprocess.CREATE_NEW_CONSOLE)
+    threading.Thread(target=child.wait, daemon=True).start()
+
+
+def new_session(app, provider, folder, label):
+    sessions = linked_sessions(app)
+    label = label.strip()
+    if not label or any(label.casefold() == key.casefold() for key in sessions):
+        raise ValueError("Choose a new session name.")
+    ident = str(uuid.uuid4())
+    start_terminal(provider, folder, ["--session-id", ident])
+    sessions[label] = [provider, str(folder), ident]
+    app.j.set("cli_sessions", json.dumps(sessions))
+    return label
+
+
+def check_sessions(app, sessions, notify):
+    from session_status import session_status
+
+    def read():
+        lines = []
+        for label, (provider, folder, ident) in sessions.items():
+            try:
+                status = session_status(provider, folder, ident)
+            except (OSError, ValueError) as error:
+                status = str(error)
+            lines.append(f"{label} ({provider}) · {status}")
+        return "\n".join(lines)
+
+    app.task("Checking session status", read, notify, notify)
+
+
 class WorkspaceTools(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.root)
@@ -212,7 +253,7 @@ class WorkspaceTools(tk.Toplevel):
         area = ttk.Frame(self, padding=18)
         area.grid(sticky="nsew")
         area.columnconfigure(0, weight=1)
-        self.sessions = json.loads(app.j.get("cli_sessions") or "{}")
+        self.sessions = linked_sessions(app)
         ttk.Label(area, text="Coding sessions", font=("Segoe UI", 15, "bold")).grid(
             sticky="w"
         )
@@ -226,6 +267,8 @@ class WorkspaceTools(tk.Toplevel):
             ).pack(side="left")
         ttk.Button(row, text="Link existing", command=self.link_session).pack(side="left")
         ttk.Button(row, text="Resume selected", command=self.resume).pack(side="left")
+        ttk.Button(row, text="Check status", command=self.check_selected).pack(side="left")
+        ttk.Button(area, text="Prepare project handoff…", command=self.handoff).grid(sticky="w", pady=(4, 0))
         ttk.Label(area, text="Connected tools", font=("Segoe UI", 15, "bold")).grid(
             sticky="w", pady=(18, 4)
         )
@@ -399,25 +442,70 @@ class WorkspaceTools(tk.Toplevel):
             )
 
     def launch(self, provider):
-        import uuid
-
         folder = filedialog.askdirectory(parent=self, title="Session project")
         if not folder:
             return
         label = simpledialog.askstring(provider, "Session name", parent=self)
         if not label:
             return
-        label = label.strip()
-        if not label or label in self.sessions:
-            self.status.config(text="Choose a new session name.")
+        try:
+            label = new_session(self.app, provider, folder, label)
+        except (OSError, ValueError) as error:
+            self.status.config(text=str(error))
             return
-        ident = str(uuid.uuid4())
-        command = ["--session-id", ident] if provider == "Claude" else ["--name", ident]
-        if self.start(provider, folder, command):
-            self.sessions[label] = [provider, folder, ident]
-            self.app.j.set("cli_sessions", json.dumps(self.sessions))
-            self.saved["values"] = list(self.sessions)
-            self.saved.set(label)
+        self.refresh_sessions(label)
+        self.status.config(text=provider + " session opened.")
+
+    def refresh_sessions(self, selected=None):
+        self.sessions = linked_sessions(self.app)
+        self.saved["values"] = list(self.sessions)
+        if selected:
+            self.saved.set(selected)
+
+    def check_selected(self):
+        self.refresh_sessions()
+        label = self.saved.get()
+        if label not in self.sessions:
+            self.status.config(text="Select a linked session to check.")
+            return
+        def show(text):
+            if self.winfo_exists():
+                self.status.config(text=text)
+        self.status.config(text="Checking local session records…")
+        check_sessions(self.app, {label: self.sessions[label]}, show)
+
+    def handoff(self):
+        from project_panel import checkpoint_card
+        project = self.app.j.get("project")
+        rows = self.app.j.checkpoints(project)
+        if not rows:
+            self.status.config(text="Save a project checkpoint in Desk first.")
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title("Project handoff")
+        dialog.transient(self)
+        frame = ttk.Frame(dialog, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Review the checkpoint, source links and next action for the receiving session.").pack(anchor="w")
+        body = tk.Text(frame, width=68, height=9, wrap="word")
+        body.insert("1.0", checkpoint_card(rows))
+        body.pack(fill="both", expand=True, pady=6)
+        ttk.Label(frame, text="Last action you completed").pack(anchor="w")
+        last = ttk.Entry(frame)
+        last.pack(fill="x")
+        ttk.Label(frame, text="You can add a source link or file path to the text above.").pack(anchor="w", pady=4)
+        status = ttk.Label(frame)
+        def copy():
+            text = body.get("1.0", "end-1c").strip()
+            if not text or not last.get().strip():
+                status.config(text="Include the checkpoint and your last action before copying.")
+                return
+            self.app.copy(text + "\nLast action completed: " + last.get().strip())
+            self.status.config(text="Handoff copied. Open the receiving session and paste it there.")
+            dialog.destroy()
+        ttk.Button(frame, text="Copy handoff", command=copy).pack(anchor="w", pady=4)
+        status.pack(anchor="w")
+        last.focus_set()
 
     def link_session(self):
         dialog = tk.Toplevel(self)
@@ -496,7 +584,8 @@ class WorkspaceTools(tk.Toplevel):
 
         def link():
             label, session_id = name.get().strip(), ident.get().strip()
-            if not label or label in self.sessions:
+            self.refresh_sessions()
+            if not label or any(label.casefold() == key.casefold() for key in self.sessions):
                 message.config(text="Choose a new name for this session.")
                 return
             if not re.fullmatch(r"[\w][\w .-]{0,127}", session_id):
@@ -523,12 +612,7 @@ class WorkspaceTools(tk.Toplevel):
 
     def start(self, name, folder, args):
         try:
-            child = subprocess.Popen(
-                [executable(name), *args],
-                cwd=folder,
-                creationflags=subprocess.CREATE_NEW_CONSOLE,
-            )
-            threading.Thread(target=child.wait, daemon=True).start()
+            start_terminal(name, folder, args)
         except (OSError, ValueError) as error:
             self.status.config(text=str(error))
             return False

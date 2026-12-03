@@ -246,6 +246,14 @@ class DeskActions:
         return self.app.library.describe(items[0], 350) + "\n\n+  ·  Open found original"
 
     def handle(self, words, notify):
+        if self.region is None and words.casefold().strip(" .?!").replace("’", "'") in (
+            "today's save", "show today's save", "show me today's save", "revisit a save",
+        ):
+            from datetime import date
+            day = None if words.casefold().strip(" .?!") == "revisit a save" else date.today().isoformat()
+            item = self.app.library.revisit(self.app.j.get("project"), day=day)
+            notify(self.report_search([item] if item else []))
+            return True
         if words.casefold() in (
             "/tools",
             "/sessions",
@@ -255,6 +263,14 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
+        if self.region is None:
+            from windows_actions import workspace_request
+            try:
+                if workspace_request(self.app, words, notify):
+                    return True
+            except (OSError, ValueError) as error:
+                notify(str(error))
+                return True
         from conversation import checkpoint_reply, chat_capture, greeting
         hello = greeting(words)
         if hello:

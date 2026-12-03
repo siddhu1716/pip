@@ -48,6 +48,24 @@ For paraphrases, **Memory controls → Set up local semantic search** installs B
 
 **Finding an existing coding session.** Choose **Link existing → Browse sessions…**, then pick the original project folder. Copilot opens its own session picker. Claude opens its CLI picker by default. To browse Claude sessions inside Pip, install the optional SDK in Pip’s environment with `.venv\Scripts\python.exe -m pip install claude-agent-sdk==0.2.189`. Pip lists up to 50 recent sessions for the chosen folder, and saves the shortcut when you select **Link session**. The SDK reads local session metadata. Only the name, folder, provider and session ID go into Pip’s registry. [Anthropic session browser](https://platform.claude.com/cookbook/claude-agent-sdk-05-building-a-session-browser) · [Copilot session picker](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/chronicle)
 
+### Windows actions from Ask or Talk
+
+| Say or type | What Pip does |
+| --- | --- |
+| Open VS Code in Downloads | Opens the Windows Downloads folder in a new VS Code window. You can also use an absolute folder path or the name of a linked project. |
+| Open a folder | Opens the folder picker, then shows the selection in File Explorer. “Open my Documents” goes directly to the Windows folder, including a redirected OneDrive folder. |
+| Open Calculator | Starts Calculator. Notepad and File Explorer are also available by name. |
+| Maximize VS Code | Changes the matching window. Switch to, minimize and restore also work. If several windows match, use a distinctive part of the title. Windows controls foreground activation. |
+| Start a new Claude Code session named Workshop in Documents | Opens Claude Code in that directory and saves its session ID in Pip. Substitute Copilot to start GitHub Copilot CLI. Each CLI handles its own sign-in and permissions. |
+| Resume Claude Code session Workshop | Opens the linked session in its original working folder. Use “list my sessions” to see the names. |
+| Is my Claude Code session Workshop done? | Reads that session’s latest local records. “Check my sessions” checks all linked sessions. **Tools and sessions → Check status** checks only the selected one. |
+| Save a note: measure the hinge | Adds the note to the active project's library. “Show me today's save” brings back one item, favoring that project, and keeps the same pick for the day. |
+| Start focus for 25 minutes | Starts the same persistent timer as the focus card. A repeated start keeps the original deadline. “Finish focus” ends it. |
+
+Pip reports the last event it can verify and its local time when available. A finished assistant reply, a permission request, a CLI error and an explicit Copilot task-complete event have different meanings. A closed terminal alone leaves the task outcome unknown. Session status checks read local records on demand. The model receives no transcript during the check. [Copilot event meanings](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/streaming-events) · [Claude Code session lifecycle](https://code.claude.com/docs/en/hooks)
+
+For a fresh Claude or Copilot session, open **Tools and sessions → Prepare project handoff**. Review the checkpoint, edit the source links or file paths, add the last action you completed, and copy the handoff. Paste it into the receiving session. The next action comes from the current project checkpoint.
+
 **Memory.** SQLite keeps your records in `%LOCALAPPDATA%\DeskBuddyPersonal`. **Tools and sessions → Sync local Supermemory** mirrors changed text to a running local Supermemory instance when `PIP_LOCAL_MEMORY_KEY` is set. The existing `python sync_memory.py --watch` supports continuous updates. [Supermemory setup](PHONE_SETUP.md)
 
 ## Gmail and morning briefings

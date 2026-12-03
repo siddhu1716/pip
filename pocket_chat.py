@@ -84,6 +84,8 @@ class PocketChat(tk.Toplevel):
         self.menu.add_command(label="Remember selected area…",command=self.app.actions.save_region)
         self.menu.add_command(label="Clear selected area",command=self.app.actions.forget_region)
         self.menu.add_command(label="Open found original",command=self.app.actions.open_original)
+        self.menu.add_command(label="Today's save", command=lambda: self.app.actions.handle("Today's save", self.app.pocket_message.set))
+        self.menu.add_command(label="Windows action examples", command=self.show_actions)
         self.app.actions.provider_menu(self.menu)
         self.menu.add_command(label="Tools and sessions…",command=lambda:self.app.open_workspace_tools())
         self.menu.add_command(label="Open full desk",command=lambda:self.app.open_tab(self.app.desk))
@@ -190,6 +192,11 @@ class PocketChat(tk.Toplevel):
         if words and self.app.submit_question(words,compact=True):
             self.app.pocket_draft.set("")
         return "break"
+
+    def show_actions(self):
+        from windows_actions import EXAMPLES
+        self.app.pocket_message.set(EXAMPLES)
+        self.write()
 
     def add(self):
         try:
