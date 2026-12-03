@@ -158,6 +158,7 @@ fn main() {
             sessions::reopen_session,
             windows::launch_app,
             windows::transcribe_command,
+            windows::prepare_command_speech,
             whisper::install_command_speech,
             windows::synthesize_reply,
         ])

@@ -27,6 +27,7 @@
     "allow-reopen-session",
     "allow-launch-app",
     "allow-transcribe-command",
+    "allow-prepare-command-speech",
     "allow-install-command-speech",
     "allow-synthesize-reply"
   ]

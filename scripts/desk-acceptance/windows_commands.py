@@ -2,7 +2,9 @@
 
 import json
 import os
+from pathlib import Path
 import sqlite3
+import subprocess
 from contextlib import closing
 import uuid
 
@@ -158,6 +160,27 @@ def exercise(executable, work, picker_folder, evidence):
             ):
                 raise AssertionError(
                     "Expected exactly one matching Copilot session across CLI and editor"
+                )
+            if enabled:
+                for i in range(196):
+                    folder = (
+                        Path(env["COPILOT_HOME"]) / "session-state" / str(uuid.uuid4())
+                    )
+                    folder.mkdir()
+                    (folder / "workspace.yaml").write_text(
+                        f"name: Cached session {i}\n"
+                    )
+                press_button(desk, "Show all and refresh")
+                port = (work / "commands-webview.qa-port").read_text()
+                subprocess.run(
+                    [
+                        "node",
+                        Path(__file__).with_name("windows_session_performance.mjs"),
+                        port,
+                        evidence / "windows-session-performance.json",
+                    ],
+                    check=True,
+                    timeout=180,
                 )
 
     check(False)

@@ -237,6 +237,23 @@ fn speech_worker(app: &tauri::AppHandle, mode: &str) -> Result<Command, String> 
     Ok(cmd)
 }
 #[tauri::command(async)]
+pub fn prepare_command_speech(
+    app: tauri::AppHandle,
+    workers: tauri::State<'_, crate::whisper::SpeechWorkers>,
+) -> Result<(), String> {
+    use tauri::Manager;
+    if !cfg!(windows) {
+        return Err("Windows speech is unavailable.".into());
+    }
+    let dir = app
+        .path()
+        .resource_dir()
+        .map_err(|_| "Local speech unavailable.")?
+        .join("providers");
+    workers.transcribe(&dir, &[]).map(|_| ())
+}
+
+#[tauri::command(async)]
 pub fn transcribe_command(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,

@@ -144,6 +144,7 @@ impl Index {
                   status=CASE WHEN excluded.status=0 OR excluded.at<observations.at THEN observations.status ELSE excluded.status END,
                   at=CASE WHEN excluded.status=0 AND observations.status!=0 THEN observations.at ELSE MAX(excluded.at,observations.at) END
                 WHERE excluded.project!=observations.project OR excluded.title!=observations.title OR
+                  (excluded.status=0 AND observations.status=0 AND excluded.at>observations.at) OR
                   (excluded.status!=0 AND excluded.at>=observations.at AND
                    (excluded.status!=observations.status OR excluded.at!=observations.at))")?;
             for row in rows {
@@ -182,7 +183,7 @@ impl Index {
            FROM observations o LEFT JOIN live_events l ON l.source=o.source AND l.id=o.id),
            ranked AS (SELECT *, row_number() OVER (
            PARTITION BY CASE WHEN source='vsCode' THEN 'copilot' ELSE source END,id
-           ORDER BY at DESC,(status!=0) DESC,source ASC) AS rank FROM activity)
+           ORDER BY (status!=0) DESC,at DESC,source ASC) AS rank FROM activity)
            SELECT source,id,project,title,status,at FROM ranked WHERE rank=1 ORDER BY (status=2) DESC,at DESC,title,id")?;
         let rows = q
             .query_map([], |r| {

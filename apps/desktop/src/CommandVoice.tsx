@@ -150,6 +150,9 @@ export function CommandVoice({
       }
       const active: Recording = { stream, chunks: [] };
       recording.current = active;
+      // Overlap model verification and startup with speaking. Transcription
+      // still reports a missing or damaged pack when the user finishes.
+      if (whisper) void invoke("prepare_command_speech").catch(() => {});
       const context = new AudioContext();
       active.context = context;
       await context.audioWorklet.addModule("/command-microphone.js");

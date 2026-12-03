@@ -1,0 +1,43 @@
+# Windows command and speech measurements
+
+On 4 December 2026, a Windows laptop with a Core i5-1345U and 16 GB RAM ran the local routing and speech tests below. The installed Desk uses deterministic commands for “open VS Code”, “open Downloads” and “which sessions need me?”. Its optional model can choose among read-only session views. Launching an app and producing spoken feedback are independent operations.
+
+## Inference
+
+| Route | Correct on 90 labelled questions | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Previous Pip rules and local Qwen | 86 | 441 ms | 1,199 ms |
+| Updated Pip rules and local Qwen | 87 | 338 ms | 519 ms |
+| Colibri/Laya on CPU, three threads | 66 | 561 ms | 846 ms |
+
+The two Pip rows time full routing calls on the existing checkpoint, saved-item and general-chat questions. Laya's row times the engine's decision per record after loading. Its process took 57 seconds for the batch and peaked at 1,648 MiB working set. The measurements were taken sequentially under varying machine load. The four tested common checkpoint phrasings also resolved with the model endpoint disabled. The Desk's coding-session router has its own three output choices, so these accuracy figures apply specifically to the checkpoint corpus. [Questions](router-questions-windows.csv) · [Colibri benchmark](../../scripts/benchmark_decision_router.py) · [Engine and model choice](../borrowed/colibri.md)
+
+Pip retains its existing router. The constrained action pattern comes from the Alfred review. A shortcut explicitly taught by the user can replay through the same Windows resolver without inference, following the Atticus example. An 8 GB hardware comparison remains open. [Alfred](../borrowed/alfred.md) · [Atticus](../borrowed/atticus.md)
+
+## Speech
+
+| Measurement | Observation |
+| --- | --- |
+| Windows system recognizer | 31 exact transcripts in 100 generated commands with the system recognizer and its default fixture format |
+| Optional English Whisper, two runs | 98 exact transcripts in 100 generated commands per run. Zero of 100 comparison utterances transcribed as one of those ten commands in each run |
+| Whisper latency, first run | First request 1,127 ms. Subsequent 199 requests had a 198 ms median and 324 ms p95 |
+| Whisper latency, repeat during builds | First request 2,277 ms. Subsequent requests had a 293 ms median and 641 ms p95 |
+| Prepare Whisper while speaking | Across three fresh worker processes, a 2.415-second synthetic “open VS Code” clip returned the correct text 884, 597 and 506 ms after simulated speech end |
+| Windows text to speech, ten paired prompts | Previous PowerShell path 922 ms median. Compiled helper starting once per reply 432 ms median |
+| Windows text to speech, reusable worker | Initial reply 423 ms. Nine later replies had a 5.7 ms median and 11.2 ms p95. The idle worker exited after 30 seconds |
+
+Microsoft David and Zira generated the commands at five speaking rates. The Whisper worker accepted 16 kHz mono PCM. The two misses in the repeated run involved “open that Copilot session”. Comparison utterances included a negation, a question about how to open VS Code and a valid request for a different application. The speech tests end when text or a valid complete WAV is returned. They use synthetic audio and do not time a physical microphone, speaker or visible application window. [Speech benchmark](../../apps/desktop/provider/benchmark_speech.py)
+
+To repeat the speech test on Windows, install the English pack from **Commands and sessions → Command preferences**. From a checkout with pywin32 installed, run the following command using the helper in the installation to be tested. The benchmark generates temporary audio and does not play it.
+
+```powershell
+python apps/desktop/provider/benchmark_speech.py "C:\path\to\Pip Desk\providers\PipSpeech.exe" --engine whisper
+```
+
+The English pack downloads on request and is checked against pinned file lengths and SHA-256 hashes. Voice recordings stay local. Both recognition and reply synthesis start on demand, and each reusable worker releases its engine after 30 seconds idle. Push-to-talk sends one binary WAV when the speaker finishes. Cancelling releases the microphone and discards the recording. [Pack manifest](../../scripts/whisper_assets.py) · [Capture test](../../apps/desktop/tests/command-voice.spec.ts)
+
+## Session status and release qualification
+
+A local debug build read 200 cached sessions 50 times with a p95 of 6.3 ms. This measures Rust and SQLite reads. In a separate one-session synthetic Claude profile, initial discovery took 5.5 s and an unchanged refresh took 441 ms, including helper startup. The repeat avoided the SDK import and transcript reads. [Index benchmark](../../crates/pip-core/tests/sessions.rs) · [Installed discovery fixtures](../../scripts/desk-acceptance/windows_commands.py)
+
+The remaining physical acceptance covers 100 utterances from multiple people, wrong-app launches, end of speech to dispatch, dispatch to visible window, and audible feedback onset. Hands-free wake has a separate two-microphone test. Live provider-account tests must also confirm return to the original conversation, including sessions started outside Pip. The desktop target remains warm launch p95 below two seconds, at least 95% correct outcomes and zero wrong-app launches. [Windows work loop](../windows-work-loop.md)

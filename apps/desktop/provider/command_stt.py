@@ -92,14 +92,16 @@ def serve():
         if not size:
             return
         n = struct.unpack("<I", size)[0]
-        if not 44 <= n <= 1000044:
+        if n != 0 and not 44 <= n <= 1000044:
             raise ValueError()
         data = sys.stdin.buffer.read(n)
         if len(data) != n:
             return
         if model is None:
             model = load_model()
-        result = recognize(model, data).encode("utf-8")
+        # A zero-length frame prepares the verified local model during an
+        # explicit push-to-talk recording. It carries no audio.
+        result = recognize(model, data).encode("utf-8") if data else b""
         del data
         sys.stdout.buffer.write(struct.pack("<I", len(result)) + result)
         sys.stdout.buffer.flush()

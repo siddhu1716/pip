@@ -35,6 +35,10 @@ fn opt_in_cache_survives_restart_and_deduplicates_copilot_surfaces() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].status, Status::NeedsInput);
     index
+        .replace(ide, &[observation(ide, id, Status::Unknown, 32)])
+        .unwrap();
+    assert_eq!(index.rows().unwrap()[0].status, Status::NeedsInput);
+    index
         .replace(cli, &[observation(cli, id, Status::Unknown, 30)])
         .unwrap();
     assert_eq!(index.rows().unwrap()[0].at, 16);
@@ -42,6 +46,30 @@ fn opt_in_cache_survives_restart_and_deduplicates_copilot_surfaces() {
     assert_eq!(index.rows().unwrap()[0].status, Status::TurnFinished);
     index.enable(ide, false).unwrap();
     assert!(index.rows().unwrap().is_empty());
+}
+
+#[test]
+fn newer_unknown_activity_updates_its_age_and_preserves_a_verified_peer() {
+    let home = tempdir().unwrap();
+    let index = Index::open(home.path()).unwrap();
+    let (cli, editor) = (Source::Copilot, Source::VsCode);
+    for source in [cli, editor] {
+        index.enable(source, true).unwrap();
+    }
+    for at in [12, 35] {
+        index
+            .replace(editor, &[observation(editor, "id", Status::Unknown, at)])
+            .unwrap();
+        assert_eq!(index.rows().unwrap()[0].at, at);
+    }
+    index
+        .replace(cli, &[observation(cli, "id", Status::NeedsInput, 24)])
+        .unwrap();
+    let latest = &index.rows().unwrap()[0];
+    assert_eq!(
+        (latest.source, latest.status, latest.at),
+        (cli, Status::NeedsInput, 24)
+    );
 }
 
 #[test]

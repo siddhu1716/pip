@@ -26,7 +26,11 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
       async invoke(command: string, args: Uint8Array | { name?: string }) {
         if (command === "session_state")
-          return { available: true, enabled: [], rows: [], notices: [] };
+          return { available: true, whisper_available: true, enabled: [], rows: [], notices: [] };
+        if (command === "prepare_command_speech") {
+          sessionStorage.setItem("prepared", "true");
+          return;
+        }
         if (command === "transcribe_command" && args instanceof Uint8Array) {
           const pcm = new DataView(
             args.buffer,
@@ -69,6 +73,7 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     )
     .toBe("ended");
   expect(await page.evaluate(() => sessionStorage.getItem("pcm"))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem("prepared"))).toBe("true");
   await talk.click();
   await expect(page.getByText("Listening…", { exact: true })).toBeVisible();
   // Let the fake input device deliver multiple worklet blocks before stopping.

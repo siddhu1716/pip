@@ -24,6 +24,7 @@ fn main() {
         "reopen_session",
         "launch_app",
         "transcribe_command",
+        "prepare_command_speech",
         "install_command_speech",
         "synthesize_reply",
     ]);

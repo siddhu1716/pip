@@ -38,6 +38,21 @@ type Snapshot = {
 };
 type Filter = { attention: boolean; provider?: string; term?: string };
 
+const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const observationClock = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+function ObservationTime({ at }: { at: number }) {
+  const date = new Date(at * 1000);
+  if (!at || !Number.isFinite(date.getTime())) return <span>Observation time unavailable</span>;
+  return <time dateTime={date.toISOString()} title={observationClock.format(date)}>{observedAt(at)}</time>;
+}
+function observedAt(seconds: number) {
+  const age = Math.max(0, Math.floor(Date.now() / 1000) - seconds);
+  if (age < 60) return "Last observed just now";
+  if (age < 3600) return "Last observed " + relativeTime.format(-Math.floor(age / 60), "minute");
+  if (age < 86400) return "Last observed " + relativeTime.format(-Math.floor(age / 3600), "hour");
+  return "Last observed " + relativeTime.format(-Math.floor(age / 86400), "day");
+}
+
 function matches(row: Row, filter: Filter) {
   return (
     (!filter.attention || row.status === "needsInput") &&
@@ -50,8 +65,9 @@ function matches(row: Row, filter: Filter) {
   );
 }
 export function Commands() {
+  const commandField = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Snapshot | null>(null),
-    [text, setText] = useState(""),
+    [hasCommand, setHasCommand] = useState(false),
     [reply, setReply] = useState("");
   const [filter, setFilter] = useState<Filter>({ attention: false }),
     [busy, setBusy] = useState(false);
@@ -204,7 +220,8 @@ export function Commands() {
     }
   }
   async function ask(input: string) {
-    setText(input);
+    if (commandField.current) commandField.current.value = input;
+    setHasCommand(Boolean(input.trim()));
     let words = input
       .trim()
       .toLowerCase()
@@ -329,19 +346,19 @@ export function Commands() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void ask(text);
+          void ask(commandField.current?.value ?? "");
         }}
       >
         <label htmlFor="pip-command">Ask Pip</label>
         <div className="command-input">
           <input
             id="pip-command"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+            ref={commandField}
+            onChange={(e) => setHasCommand(Boolean(e.target.value.trim()))}
             placeholder="Open VS Code"
             maxLength={220}
           />
-          <button className="save-button" disabled={!text.trim()}>
+          <button className="save-button" disabled={!hasCommand}>
             Ask
           </button>
           {data?.available && (
@@ -552,11 +569,7 @@ export function Commands() {
           <h3>{r.title}</h3>
           <p>{r.project || "Project unavailable"}</p>
           <div className="result-actions">
-            <span>
-              {r.at
-                ? "Last observed " + new Date(r.at * 1000).toLocaleString()
-                : "Observation time unavailable"}
-            </span>
+            <ObservationTime at={r.at} />
             {r.project && (
               <button
                 onClick={() => {
