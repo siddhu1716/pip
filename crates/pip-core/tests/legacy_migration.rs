@@ -426,3 +426,37 @@ fn a_windows_media_junction_cannot_escape_the_selected_profile() {
         PNG
     );
 }
+
+#[test]
+fn completed_backup_survives_restoring_a_desk_database_from_before_the_import() {
+    let root = tempdir().unwrap();
+    let from = root.path().join("old");
+    let _db = legacy(&from);
+    let to = root.path().join("desk");
+    let library = Library::open(&to).unwrap();
+    let fresh_db = root.path().join("before.sqlite");
+    let db_path = to.join("screenshot-library.sqlite3");
+    let db = Connection::open(&db_path).unwrap();
+    db.backup(rusqlite::MAIN_DB, &fresh_db, rusqlite::backup::NO_PROGRESS)
+        .unwrap();
+    drop(db);
+    let receipt = library.import_legacy_profile(&from).unwrap();
+    let backup = to.join("legacy-backups").join(&receipt.backup_name);
+    drop(library);
+    let snapshot = Connection::open(&fresh_db).unwrap();
+    snapshot
+        .backup(rusqlite::MAIN_DB, &db_path, rusqlite::backup::NO_PROGRESS)
+        .unwrap();
+    let reopened = Library::open(&to).unwrap();
+    assert!(reopened.latest_legacy_import().unwrap().is_none());
+    assert!(backup.join("journal.sqlite").is_file());
+    assert_eq!(
+        fs::read(
+            backup
+                .join("saved-media")
+                .join(format!("{}.png", digest(PNG)))
+        )
+        .unwrap(),
+        PNG
+    );
+}
