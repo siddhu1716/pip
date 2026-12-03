@@ -117,20 +117,28 @@ def open_editor(folder):
 def _native_windows_apps():
     try:
         import pythoncom
+        import winerror
         from win32com.client.dynamic import Dispatch
     except ImportError:
         return None
 
     # Get-StartApps reads this same virtual folder. Initialize COM on the
     # calling thread because voice requests can run on a worker.
+    owns_initialization = False
     try:
-        pythoncom.CoInitializeEx(pythoncom.COINIT_APARTMENTTHREADED)
         try:
-            rows = [(item.Name, item.Path) for item in Dispatch("Shell.Application").NameSpace("shell:AppsFolder").Items()]
-        finally:
-            pythoncom.CoUninitialize()
+            pythoncom.CoInitializeEx(pythoncom.COINIT_APARTMENTTHREADED)
+            owns_initialization = True
+        except pythoncom.com_error as error:
+            if error.hresult != winerror.RPC_E_CHANGED_MODE:
+                raise
+        rows = [(item.Name, item.Path) for item in
+                Dispatch("Shell.Application").NameSpace("shell:AppsFolder").Items()]
     except (pythoncom.com_error, AttributeError, OSError):
         return None
+    finally:
+        if owns_initialization:
+            pythoncom.CoUninitialize()
     apps = [{"Name": name, "AppID": app_id} for name, app_id in rows
             if isinstance(name, str) and isinstance(app_id, str) and app_id]
     return sorted(apps, key=lambda app: app["Name"].casefold())
