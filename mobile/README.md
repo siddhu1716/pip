@@ -10,7 +10,7 @@ Run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Andr
 
 ## iPhone
 
-Use iOS 17 or later. In `mobile/ios`, run `xcodegen generate` and open `Pip.xcodeproj`. Select your signing team and unique `PIP_BUNDLE`. Register the matching app group for Pip and Save to Pip. Enable Family Controls and NFC Tag Reading on the app. For distribution, request the Family Controls distribution entitlement from Apple. [Apple entitlement guide](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement)
+Use iOS 17 or later. Install full Xcode with the iOS SDK and XcodeGen on the signing Mac. In `mobile/ios`, run `xcodegen generate` and open `Pip.xcodeproj`. Select your signing team and unique `PIP_BUNDLE`. Register the matching app group for Pip and Save to Pip. Enable Family Controls and NFC Tag Reading on the app. For distribution, request the Family Controls distribution entitlement from Apple. [Apple entitlement guide](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement)
 
 In **Phone focus**, allow Screen Time access and choose apps, categories or websites. Tap **Scan dock to start focus** and hold the top of the iPhone against one passive NTAG213/215/216. The first start remembers that dock on this iPhone. **Scan same dock to finish** requires a new physical scan. The **Scan Pip Dock** Shortcut also opens the foreground scanner. Replace older **Set Pip Focus** automations. If you lose the dock, **Lost dock recovery** asks for device-owner authentication. Focus works with the laptop asleep. A desktop timer ending leaves the phone session active. Revoking Screen Time prevents iOS enforcement; restore the permission to reapply the saved selection.
 

@@ -8,7 +8,7 @@ from desktop_paths import data_root
 import shutil
 import tempfile
 import threading
-from urllib.request import urlopen
+from scripts.model_download import open_asset
 import wave
 
 NAME = "en_US-ljspeech-medium.onnx"
@@ -39,7 +39,7 @@ def install():
         try:
             with tempfile.NamedTemporaryFile(dir=target, delete=False) as out:
                 temp = Path(out.name)
-                with urlopen(BASE + name, timeout=90) as response:
+                with open_asset(BASE + name, timeout=90) as response:
                     shutil.copyfileobj(response, out)
             with temp.open("rb") as f:
                 if hashlib.file_digest(f, "sha256").hexdigest() != digest:

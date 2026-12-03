@@ -14,8 +14,13 @@ import tarfile
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import ProxyHandler, Request, build_opener, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 from zipfile import ZipFile
+
+if __package__:
+    from .model_download import open_asset
+else:
+    from model_download import open_asset
 
 
 BUILD = "b12900"
@@ -116,7 +121,7 @@ def download(root, name, assets=ASSETS):
                     base + name + f"?download=1&request={time.time_ns()}",
                     headers=headers,
                 )
-                with urlopen(request, timeout=90) as response:
+                with open_asset(request, timeout=90) as response:
                     if response.status == 206:
                         if (
                             response.headers.get("Content-Range")

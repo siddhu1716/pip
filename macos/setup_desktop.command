@@ -17,7 +17,7 @@ mkdir -p "$runtime"
 "$python" -m venv "$runtime/venv"
 python="$runtime/venv/bin/python3"
 "$python" -m pip install --disable-pip-version-check -r macos/requirements.txt
-export SSL_CERT_FILE="$("$python" -m certifi)"
+export SSL_CERT_FILE="${SSL_CERT_FILE:-$("$python" -m certifi)}"
 "$python" scripts/setup_dictation.py
 "$python" scripts/setup_wake.py
 "$python" -c 'from pip_speech import install; install()'

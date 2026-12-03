@@ -32,6 +32,12 @@ import Foundation
             try queue.enqueue(Data("https://example.org/brass-hinge".utf8), type: "text/plain", reason: "Fit the lamp", destination: aKey)
             let image = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAECAIAAADJUWIXAAAAEklEQVR4nGNkaGBABkwoPMJ8ACBAAIjhWxzpAAAAAElFTkSuQmCC")!
             try queue.enqueue(image, type: "image/png", reason: "Measure the sleeve", destination: aKey)
+            do { try await flush(aFile, pairA); throw PhoneError.message("An offline receiver acknowledged focus.") }
+            catch URLError.cannotConnectToHost {}
+            do { try await queue.sendPending(pairing: pairA); throw PhoneError.message("An offline receiver acknowledged a capture.") }
+            catch is URLError {}
+            precondition(try! aFile.load().session?.choice == Data("A".utf8))
+            precondition(try! queue.items().count == 2)
         case "reconnect":
             try await flush(aFile, pairA); try await flush(bFile, pairB)
             try await queue.sendPending(pairing: pairB)

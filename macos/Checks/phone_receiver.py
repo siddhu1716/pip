@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from queue import Queue
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,7 @@ from saved_items import SavedItems
 def run(client, root):
     host = lan_ip()
     profiles = []
+    receivers = []
     with ExitStack() as stack:
         for label in ("first", "second"):
             folder = root / label
@@ -34,10 +36,12 @@ def run(client, root):
                 finally:
                     writer.db.close()
             token = secrets.token_urlsafe(24)
-            server = phone_bridge(host, 0, token, set_focus, inbox.capture, inbox.respond)
-            stack.callback(server.server_close)
-            stack.callback(server.shutdown)
-            profiles.append((journal, library, f"http://{host}:{server.server_port}/capture/{token}"))
+            # Reserve an address without listening until both phones have started and retried offline.
+            reservation = stack.enter_context(socket.socket())
+            reservation.bind((host, 0))
+            port = reservation.getsockname()[1]
+            receivers.append((reservation, port, token, set_focus, inbox))
+            profiles.append((journal, library, f"http://{host}:{port}/capture/{token}"))
         a, b = profiles
         def phase(name):
             attempt = subprocess.run([client, str(root), a[2], b[2], name], timeout=45, capture_output=True, text=True)
@@ -46,6 +50,13 @@ def run(client, root):
                 for _, _, url in profiles:
                     first_line = first_line.replace(url, "[test receiver]")
                 raise AssertionError(f"{name}: {first_line}")
+        phase("offline")
+        assert not a[0].get("focus_since") and not b[0].get("focus_since")
+        for reservation, port, token, notify, inbox in receivers:
+            reservation.close()
+            server = phone_bridge(host, port, token, notify, inbox.capture, inbox.respond)
+            stack.callback(server.server_close)
+            stack.callback(server.shutdown)
         wrong = b[2].rsplit("/", 1)[0] + "/" + a[2].rsplit("/", 1)[1]
         try:
             build_opener(ProxyHandler({})).open(Request(wrong, data=b"wrong owner"), timeout=3)
@@ -53,8 +64,6 @@ def run(client, root):
             assert error.code == 404
         else:
             raise AssertionError("B accepted A's credential")
-        phase("offline")
-        assert not a[0].get("focus_since") and not b[0].get("focus_since")
         phase("reconnect")
         assert a[0].get("focus_since") and b[0].get("focus_since")
         rows = a[1].search()

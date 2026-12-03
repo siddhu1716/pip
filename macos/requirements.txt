@@ -5,3 +5,4 @@ pyobjc-framework-Quartz>=10,<14
 pyobjc-framework-Vision>=10,<14
 pyobjc-framework-ApplicationServices>=10,<14
 claude-agent-sdk==0.2.189
+truststore>=0.10,<1

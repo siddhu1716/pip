@@ -1,6 +1,6 @@
 # Apple release acceptance
 
-The Apple branch follows the [frozen plan at 2bb67f9](https://github.com/siddhu1716/pip/blob/2bb67f9/docs/product-plan.md). The phone is the authority for its shields. Desktop focus and capture use the existing private save URL. Each owner pairs with their own laptop profile and credential. The passive tag carries no account or laptop credential. The app reads its identifier using a foreground NFC scan. A registered tag identifier is a convenience for focus, not proof of a person's identity.
+The Apple branch follows the [frozen plan at 2bb67f9](https://github.com/siddhu1716/pip/blob/2bb67f9/docs/product-plan.md). The phone is the authority for its shields. Desktop focus and capture use the existing private save URL. Each owner pairs with their own laptop profile and credential. The passive tag carries no account or laptop credential. The app reads its identifier using a foreground NFC scan. The tag identifies the dock. Lost-dock recovery checks the device owner.
 
 ## Repeatable software checks
 
@@ -11,6 +11,8 @@ The Apple branch follows the [frozen plan at 2bb67f9](https://github.com/siddhu1
 | Pending capture | A queues a link and PNG with reasons. An interruption after a successful receiver write forces retry. The real library holds two originals with their reasons, B has zero, and A sees delivery after acknowledgement. The simulator exercises the same queue with a lost reply. |
 | Mac project return | Two similar lamp projects have different screenshots, reasons, next steps and linked sessions. After process restart, resuming Bench lamp selects its screenshot byte-for-byte and routes the open request to its Copilot session and folder. Launch is intercepted at the Terminal boundary. Cancelling a visual selection sends no inference. Cancelling recorded push-to-talk releases the input worker without saving audio. |
 | Package | The M1 run builds and verifies the universal app, exercises the signed archive with an empty profile, imports preview saves and reopens a focus session. The hosted iPhone suite builds the app, Share extension and Live Activity and runs the phone-store scenarios in a booted Simulator. A Mac workflow dispatch with `fresh_install` qualifies the full installer on a clean runner. |
+
+The app and extensions at `0e68971` built and the hosted iPhone Simulator test passed. Both Mac architectures passed the packaged desktop checks on the same revision. [iPhone Simulator results](https://github.com/siddhu1716/pip/actions/runs/47103100382) · [Mac results](https://github.com/siddhu1716/pip/actions/runs/47103100586)
 
 To repeat the HTTP check on a Mac with its desktop Python environment, compile `DockFocus.swift`, `Bridge.swift`, `CaptureQueue.swift` and `mobile/ios/Checks/ReceiverClient.swift` together with `swiftc -parse-as-library`. Pass the resulting executable to `macos/Checks/phone_receiver.py` with the desktop sources on `PYTHONPATH`. The harness starts two short-lived receivers on the Mac’s private interface using disposable credentials and temporary profiles.
 
