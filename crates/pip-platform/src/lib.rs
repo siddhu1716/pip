@@ -19,6 +19,42 @@ pub fn pick_screenshot(parent: &WebviewWindow) -> Result<Option<PathBuf>, String
         .transpose()
 }
 
+pub fn pick_legacy_profile(parent: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+    parent
+        .dialog()
+        .file()
+        .set_parent(parent)
+        .set_title("Choose your old Pip folder")
+        .blocking_pick_folder()
+        .map(|folder| {
+            folder
+                .into_path()
+                .map_err(|_| "Choose a local Pip folder.".to_owned())
+        })
+        .transpose()
+}
+
+fn web_address(address: &str) -> Result<tauri::Url, String> {
+    let invalid = || "This save does not contain a web link Pip can open.".to_owned();
+    let url = tauri::Url::parse(address).map_err(|_| invalid())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.has_host()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || address.contains('\\')
+        || address.chars().any(char::is_control)
+    {
+        return Err(invalid());
+    }
+    Ok(url)
+}
+
+pub fn open_saved_link(address: &str) -> Result<(), String> {
+    let url = web_address(address)?;
+    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
+        .map_err(|_| "Pip couldn’t open the saved link in your default browser.".to_owned())
+}
+
 /// The core resolves and checks the managed original before calling this adapter.
 pub fn open_original(original: &Path) -> Result<(), String> {
     tauri_plugin_opener::open_path(viewer_path(original)?, None::<&str>)

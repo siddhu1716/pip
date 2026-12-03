@@ -1,11 +1,22 @@
 {
   "identifier": "desk",
-  "description": "The local Desk can select one screenshot, save it, search the library and open a saved item by ID.",
+  "description": "The local Desk can save and recover selected items, import a user-picked Pip library and manage its project checkpoints and focus sessions.",
   "windows": ["main"],
   "permissions": [
     "allow-pick-screenshot",
     "allow-save-screenshot",
     "allow-search-screenshots",
-    "allow-open-screenshot"
+    "allow-open-screenshot",
+    "allow-import-legacy-profile",
+    "allow-latest-legacy-import",
+    "allow-rollback-legacy-import",
+    "allow-search-legacy-items",
+    "allow-open-legacy-original",
+    "allow-open-legacy-link",
+    "allow-work-state",
+    "allow-save-checkpoint",
+    "allow-resume-checkpoint",
+    "allow-start-focus",
+    "allow-finish-focus"
   ]
 }

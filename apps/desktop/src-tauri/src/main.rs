@@ -3,9 +3,11 @@
 use pip_core::{Library, Screenshot};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
+
+mod continuity;
 
 #[derive(Serialize)]
 struct Selection {
@@ -14,14 +16,14 @@ struct Selection {
 }
 
 struct Desk {
-    library: Library,
+    library: Arc<Library>,
     pending: Option<(String, PathBuf)>,
 }
 
 impl Desk {
     fn new(profile: &Path) -> Result<Self, String> {
         Ok(Self {
-            library: Library::open(profile).map_err(|error| error.to_string())?,
+            library: Arc::new(Library::open(profile).map_err(|error| error.to_string())?),
             pending: None,
         })
     }
@@ -123,7 +125,18 @@ fn main() {
             pick_screenshot,
             save_screenshot,
             search_screenshots,
-            open_screenshot
+            open_screenshot,
+            continuity::import_legacy_profile,
+            continuity::latest_legacy_import,
+            continuity::rollback_legacy_import,
+            continuity::search_legacy_items,
+            continuity::open_legacy_original,
+            continuity::open_legacy_link,
+            continuity::work_state,
+            continuity::save_checkpoint,
+            continuity::resume_checkpoint,
+            continuity::start_focus,
+            continuity::finish_focus,
         ])
         .run(tauri::generate_context!())
         .expect("open Pip Desk");
