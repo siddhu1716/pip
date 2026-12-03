@@ -14,6 +14,7 @@ from comtypes import COMError
 from PIL import ImageGrab
 from pywinauto import Desktop
 from pywinauto.uia_defines import NoPatternInterfaceError
+import win32gui
 from win32com.client import GetObject
 from win32com.shell import shell, shellcon
 
@@ -303,6 +304,8 @@ def check_work_loop(executable, work, picker_folder, evidence):
         imported = wait_for(legacy.materialized, "the imported media viewer copy")
         assert_viewer_received(imported, pid)
         assert imported.read_bytes() == legacy.image_bytes
+        Desktop(backend="win32").window(handle=hwnd).set_focus()
+        wait_for(lambda: win32gui.GetForegroundWindow() == hwnd, "the Desk foreground after its external viewer")
         fill(search, legacy.note_query)
         visible_text(desk, legacy.note_body)
         measure_search(desk, search, legacy, evidence)
