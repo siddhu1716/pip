@@ -9,7 +9,7 @@ import wave
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from wake_keyword import RATE, check_file, load_model
+from wake_keyword import MODES, RATE, STANDARD, check_file, load_model
 from make_wake_trials import WAKE, synthesize
 
 
@@ -22,10 +22,10 @@ NEIGHBOURS = (
 )
 
 
-def run(output):
+def run(output, wake_filter=STANDARD):
     settings = [(phrase, voice, rate) for phrase in (*WAKE, *NEIGHBOURS)
                 for voice in (0, 1) for rate in (-2, 0, 2)]
-    model = load_model()
+    model = load_model(wake_filter)
     with tempfile.TemporaryDirectory() as folder, output.open("x", encoding="utf-8", newline="") as log:
         scratch = Path(folder)
         voices, samples = synthesize(settings, scratch)
@@ -40,10 +40,12 @@ def run(output):
                 wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
                 wav.writeframes(bytes(12800) + pcm.tobytes() + bytes(38400))
             results.writerow(dict(phrase=phrase, voice=voices[voice], rate=rate,
-                                  expected=int(phrase in WAKE), detected=int(check_file(model, clip) is not None)))
+                                  expected=int(phrase in WAKE), detected=int(check_file(model, clip, wake_filter) is not None)))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    run(parser.parse_args().output)
+    parser.add_argument("--wake-filter", choices=MODES, default=STANDARD)
+    args = parser.parse_args()
+    run(args.output, args.wake_filter)

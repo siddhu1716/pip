@@ -83,7 +83,27 @@ def spoken_wave(text, directory):
     return audio
 
 
-def transcribe(source, cancellation=None):
+def transcribe(source, cancellation=None, *, engine="windows"):
+    cancellation = cancellation or SpeechCancellation()
+    if cancellation.cancelled:
+        return ""
+    if engine == "whisper":
+        import local_dictation
+        if local_dictation.installed():
+            pcm = local_dictation.short_pcm(source)
+            if pcm is not None:
+                try:
+                    result = local_dictation.recognize(pcm, cancellation)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    pass  # The existing Windows recognizer can still use the original WAV.
+                else:
+                    if cancellation.cancelled:
+                        return ""
+                    if not result:
+                        raise ValueError("Pip found no speech. Try again or type your words.")
+                    return result
+    if cancellation.cancelled:
+        return ""
     result = powershell("""
     Add-Type -AssemblyName System.Speech
     $r=$null

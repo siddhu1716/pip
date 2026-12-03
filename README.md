@@ -6,6 +6,8 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 [Visit Pip on GitHub Pages](https://siddhu1716.github.io/pip/) · [Download the apps](https://github.com/siddhu1716/pip/releases/latest) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
 
+[Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
+
 ## How Pip works
 
 The optional local wake detector listens for **Hey Pip** and **Hello Pip**. It recognized 183/200 synthetic wake phrases and had zero false wakes in 10.75 hours of recorded human speech. The live check missed both phrases on the wired and built-in microphones. You can click Sprout to ask a question or use **Check microphone…** to see what the selected input hears. [Wake setup and measurements](docs/wake-validation.md)
@@ -14,8 +16,12 @@ Save a link, note or screenshot from a paired phone, then find it by its content
 
 Sprout is the face of a desktop app on your Windows laptop. SQLite stores the journal and saved media references, llama.cpp answers local questions, and Piper speaks replies. Your paired phone and optional ESP32 device use the laptop over a private connection.
 
+Windows speech handles dictation by default. To try the English Whisper model for short questions, choose **Saves → Memory controls → Dictation engine**. The top-edge pet shows when Pip is listening, transcribing, thinking or speaking. [Local dictation setup and measurements](docs/local-dictation.md)
+
 | Try this | What happens |
 | --- | --- |
+| Tap **Ctrl+Shift+F8** | Opens the small chat beside Sprout and preserves your draft. Hold the shortcut until **Listening** appears, speak, then release F8 to ask. Esc cancels an open recording. |
+| Press **Ctrl+Shift+F9** and circle a detail | On release, Pip explains the selected area in the compact chat. Choosing a cloud provider opens a review first. You can also choose **Circle and explain…** from Sprout’s menu. |
 | Say **“Hey Pip”** or **“Hello Pip”** | Enable wake listening in Sprout’s right-click menu. Say the phrase, pause for the listening prompt, then ask one question aloud. An English Windows speech language and a microphone are required. |
 | Circle a detail or press **Ctrl+Alt+Space** in another Windows app | Choose **+ → Circle something** and draw around the item. The shortcut captures the whole foreground window. Send the crop or snapshot with a spoken or typed question. |
 | Paste a link or share a screenshot to Pip | Pip saves the original, your reason and the project. Search for it later by words you remember. |

@@ -68,6 +68,7 @@ class PocketChat(tk.Toplevel):
                               command=lambda:self.app.saved.paste(self.app.pocket_message.set))
         self.menu.add_command(label="Point at my screen…",command=lambda:self.app.actions.select(self))
         self.menu.add_command(label="Circle something…",command=lambda:self.app.actions.select(self, circle=True))
+        self.menu.add_command(label="Circle and explain…", command=lambda: self.after_idle(self.app.explain_circle))
         self.menu.add_command(label="Read text in selection",command=lambda:self.app.actions.read_region(self.app.pocket_message.set))
         self.menu.add_command(label="Remember selected area…",command=self.app.actions.save_region)
         self.menu.add_command(label="Clear selected area",command=self.app.actions.forget_region)

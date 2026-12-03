@@ -18,6 +18,16 @@ Right-click Pip > Open desk for checkpoints and focus, Talk for voice, and Save
 to Pip for your collection. Close the desk to return to the pet. To exit the app,
 right-click the pet > Quit Pip.
 
+QUICK VOICE AND SCREEN CONTROLS
+Tap Ctrl+Shift+F8 to type beside Sprout. Hold the same shortcut until
+Listening appears, then speak and release F8 to ask. Esc cancels a recording.
+Ctrl+Shift+F9 opens Circle and explain. Circle a detail and release to ask about
+the crop. Esc cancels the selection. Your typed draft stays in the composer.
+Both actions are also available from Sprout's right-click menu if the shortcut
+is already in use. The folded top-edge pet shows the current voice stage.
+Windows speech is the default. To try the optional local English Whisper model,
+open Saves > Memory controls > Dictation engine. See docs/local-dictation.md.
+
 TRY THE BOARD BEFORE IT ARRIVES
 Right-click Pip > Try virtual board. Press A to pet, Shake for spiral eyes, or
 toggle desk focus. Paste a note or link, or choose Send image. This stores the

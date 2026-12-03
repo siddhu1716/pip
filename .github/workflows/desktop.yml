@@ -20,6 +20,11 @@ jobs:
       - run: python -m pip install -r requirements-desktop.txt
       - run: python -m pip install claude-agent-sdk==0.2.189
       - run: python scripts/setup_wake.py
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/PipInference/whisper-tiny-en-d026532
+          key: windows-whisper-tiny-en-${{ hashFiles('scripts/setup_dictation.py') }}
+      - run: python scripts/setup_dictation.py
       - name: Build the CoreS3 USB setup simulator
         shell: pwsh
         run: |

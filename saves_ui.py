@@ -92,6 +92,12 @@ class SavesPanel:
         self.memory_menu.add_command(label="Set up local intent router…", command=lambda:self.setup_model("router"))
         self.memory_menu.add_command(label="Turn off intent routing", command=lambda:self.app.j.set("router_enabled","off"))
         self.memory_menu.add_command(label="Pause local semantic search", command=self.pause_search)
+        self.dictation_choice = tk.StringVar(frame, value=self.app.j.get("dictation_engine") or "windows")
+        self.dictation_menu = tk.Menu(self.memory_menu, tearoff=False)
+        self.memory_menu.add_cascade(label="Dictation engine", menu=self.dictation_menu)
+        for value, title in (("windows", "Windows speech"), ("whisper", "Whisper tiny.en · English")):
+            self.dictation_menu.add_radiobutton(label=title, variable=self.dictation_choice,
+                                                value=value, command=self.choose_dictation)
         self.link_previews=tk.BooleanVar(self.frame,value=self.app.j.get("public_link_previews")!="off")
         self.memory_menu.add_checkbutton(label="Fetch public link previews",variable=self.link_previews,
             command=lambda:self.app.j.set("public_link_previews","on" if self.link_previews.get() else "off"))
@@ -220,6 +226,32 @@ class SavesPanel:
             self.app.next_embedding=0;self.refresh()
             self.app.tell(f"Local {role} model ready.")
         self.app.task("Preparing local "+role,work,ready)
+
+    def choose_dictation(self):
+        from local_dictation import installed
+        from scripts.setup_dictation import install
+
+        if self.dictation_choice.get() == "windows":
+            self.app.j.set("dictation_engine", "windows")
+            self.app.tell("Windows speech handles dictation.")
+            return
+        if not installed() and not messagebox.askyesno(
+                "Set up English dictation?", "Download the 104 MB Whisper model for short voice questions?",
+                parent=self.frame):
+            self.dictation_choice.set(self.app.j.get("dictation_engine") or "windows")
+            return
+
+        def ready(_):
+            if self.dictation_choice.get() == "whisper":
+                self.app.j.set("dictation_engine", "whisper")
+                self.app.tell("Whisper is ready for English push-to-talk questions up to 30 seconds.")
+
+        def failed(error):
+            self.dictation_choice.set(self.app.j.get("dictation_engine") or "windows")
+            self.app.tell("Whisper setup failed. Choose Whisper to retry. " + error)
+
+        if "Preparing local dictation" not in self.app.busy:
+            self.app.task("Preparing local dictation", install, ready, failed)
 
     def pause_search(self):
         self.app.j.set("semantic_enabled","off")

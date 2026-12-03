@@ -86,10 +86,11 @@ class App:
         self.board_preview = None
         self.stick_status = tk.StringVar(root,value="StickS3 disconnected")
         self.rec = Recorder()
+        self.shortcut_recording = None
         self.mic_mode = ""
         self.busy = set()
         self.wake_events = queue.SimpleQueue()
-        self.wake = WakeListener(self.wake_events)
+        self.wake = WakeListener(self.wake_events, self.j.get("wake_filter"))
         self.wake_poll_id = None
         self.mic_check = None
         self.wake_enabled = tk.BooleanVar(root, value=self.j.get("wake_listening") == "on")
@@ -167,7 +168,8 @@ class App:
                              (self.find,"Search journal"), (self.tree,"Journal entries")):
             widget.accessibility_label = name
         self.accessibility = WindowsControls(self.root)
-        self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window,self.keyboard_desk)
+        self.window_shortcut = WindowShortcut(self.root, self.actions.capture_window, self.keyboard_desk,
+                                              self.quick_shortcut, self.explain_circle)
         self.tick_id = self.root.after(300,self.tick)
         self.pocket()
 
@@ -320,6 +322,31 @@ class App:
     def open_tab(self, tab):
         self.restore()
         self.book.select(tab)
+
+    def quick_shortcut(self, phase):
+        if phase == "release":
+            recording = self.shortcut_recording
+            self.shortcut_recording = None
+            if recording is not None and self.rec.question is recording and self.mini and self.mini.panel:
+                self.mini.panel.voice()
+            return
+        if self.actions.selecting or self.rec.active or self.awaiting_voice or self.root.grab_current():
+            return
+        self.pocket()
+        self.mini.dock.reveal()
+        self.mini.quick_chat(write=True)
+        if phase == "hold":
+            self.mini.panel.voice()
+            if self.mini.panel.listening:
+                self.shortcut_recording = self.rec.question
+                self.pocket_message.set("Listening… Release F8 to ask. Esc cancels.")
+
+    def explain_circle(self):
+        if self.actions.selecting or self.rec.active or self.awaiting_voice or self.root.grab_current():
+            return
+        self.pocket()
+        self.mini.dock.reveal()
+        self.mini.select_screen(circle=True, explain=True)
 
     def keyboard_desk(self):
         self.open_tab(self.desk)
@@ -595,7 +622,8 @@ class App:
                     self.redraw()
                     self.tell("Review your words, then choose Ask Pip or Ask my dot.")
                 if notify: notify("Transcribing…")
-                self.task("Transcribing question",lambda:transcribe(audio, cancellation),got,notify)
+                engine = self.j.get("dictation_engine")
+                self.task("Transcribing question",lambda:transcribe(audio, cancellation, engine=engine),got,notify)
             else:
                 self.pause_wake()
                 self.rec.start(None);self.mic_mode=mode
@@ -813,7 +841,8 @@ class App:
         def got(text):
             self.transcript.insert("end",("\n" if self.transcript.get("1.0","end").strip() else "")+text)
             self.tell("Transcript ready. Review and save it.")
-        self.task("Transcribing locally",lambda:transcribe(p),got)
+        engine = self.j.get("dictation_engine")
+        self.task("Transcribing locally",lambda:transcribe(p, engine=engine),got)
 
     def open_recordings(self):
         p=self.j.home/"recordings";p.mkdir(exist_ok=True);os.startfile(p)
@@ -1065,6 +1094,8 @@ class App:
                 self.privacy_label.config(text=state)
             if self.mini:
                 self.mini.privacy_indicator(state)
+                if self.mini.dock.enabled and self.mini.dock.state() != "withdrawn":
+                    self.mini.dock.update_status()
             self.saved.poll()
             self.inbox.poll()
             self.mail.tick()

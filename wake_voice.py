@@ -23,8 +23,9 @@ def messages(process):
 
 
 class WakeListener:
-    def __init__(self, events):
+    def __init__(self, events, mode=wake_keyword.STANDARD):
         self.events = events
+        self.mode = mode if mode in wake_keyword.MODES else wake_keyword.STANDARD
         self.process = None
         self.question_process = None
         self.generation = 0
@@ -44,10 +45,13 @@ class WakeListener:
         try:
             if wake_keyword.installed():
                 question = launch([*native,"-QuestionOnSignal"],stdin=subprocess.PIPE)
-                command = [sys.executable,str(ROOT/"wake_keyword.py"),"--owner",str(os.getpid())]
+                command = [sys.executable,str(ROOT/"wake_keyword.py"),"--owner",str(os.getpid()),
+                           "--mode",self.mode]
                 if wake_wave:
                     command += ["--wave",str(wake_wave)]
             else:
+                if self.mode == wake_keyword.CAREFUL:
+                    raise OSError("Run Set up Pip.cmd to use the Careful wake filter.")
                 command = native + (["-WakeWave",str(wake_wave)] if wake_wave else [])
             detector = launch(command)
         except OSError as error:

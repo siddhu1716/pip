@@ -25,8 +25,9 @@ COMMAND = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy"
            "Bypass", "-File", str(LISTENER), "-WakeOnly"]
 
 
-def physical_trial(path, duration, expected_device, neural):
-    command = [sys.executable,str(LISTENER.with_name("wake_keyword.py")),"--owner",str(os.getpid())] if neural else COMMAND
+def physical_trial(path, duration, expected_device, neural, wake_filter=wake_keyword.STANDARD):
+    command = [sys.executable,str(LISTENER.with_name("wake_keyword.py")),"--owner",str(os.getpid()),
+               "--mode",wake_filter] if neural else COMMAND
     proc = subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8", stderr=subprocess.DEVNULL,
                             creationflags=subprocess.CREATE_NO_WINDOW)
     events = queue.Queue()
@@ -136,6 +137,9 @@ def run(args):
         raise ValueError("Use one playback at a time for physical testing.")
     items = read_manifest(args.manifest)
     neural = wake_keyword.installed() if args.engine=="auto" else args.engine=="keyword"
+    wake_filter = getattr(args, "wake_filter", wake_keyword.STANDARD)
+    if wake_filter == wake_keyword.CAREFUL and not neural:
+        raise ValueError("The Careful filter requires the local keyword engine.")
     if neural and not wake_keyword.installed():
         raise ValueError("Run scripts/setup_wake.py and install the desktop requirements first.")
     device = "file"
@@ -148,6 +152,7 @@ def run(args):
     if neural:
         from importlib.metadata import version
         digest=hashlib.sha256(version("sherpa-onnx").encode())
+        digest.update(wake_filter.encode())
         for source in [Path(wake_keyword.__file__),wake_keyword.KEYWORDS]:
             digest.update(source.read_bytes().replace(b"\r\n",b"\n"))
         for name in wake_keyword.FILES:
@@ -180,16 +185,17 @@ def run(args):
             path, duration = item["path"],item["duration"]
             if args.mode=="file" and neural:
                 if not hasattr(workers,"model"):
-                    workers.model=wake_keyword.load_model()
-                when=wake_keyword.check_file(workers.model,path)
+                    workers.model=wake_keyword.load_model(wake_filter)
+                when=wake_keyword.check_file(workers.model,path,wake_filter)
                 detected,exposure=when is not None,duration
             elif args.mode=="file":
                 detected,exposure,when = file_trial(path,duration)
             else:
-                detected,exposure,when = physical_trial(path,duration,device,neural)
+                detected,exposure,when = physical_trial(path,duration,device,neural,wake_filter)
             positive = item["expected"]=="wake"
             early = bool(positive and when is not None and when<item["start"])
-            return dict(mode=args.mode,engine="keyword" if neural else "windows",listener_sha256=signature,input_device=device,mic=args.mic or "",
+            return dict(mode=args.mode,engine="keyword" if neural else "windows",wake_filter=wake_filter if neural else None,
+                        listener_sha256=signature,input_device=device,mic=args.mic or "",
                         id=item["id"],sha256=item["sha256"],positive=positive,category=item.get("category",""),
                         detected=detected and not early,early_activation=early,exposure_s=exposure,
                         wake_start_ms=round(item["start"]*1000,2),wake_end_ms=round(item["end"]*1000,2),
@@ -219,6 +225,7 @@ if __name__ == "__main__":
     parser.add_argument("manifest",type=Path,help="CSV columns: id,file,expected,wake_end_ms")
     parser.add_argument("--mode",choices=("microphone","file"),default="microphone")
     parser.add_argument("--engine",choices=("auto","keyword","windows"),default="auto")
+    parser.add_argument("--wake-filter",choices=wake_keyword.MODES,default=wake_keyword.STANDARD)
     parser.add_argument("--mic",help="Optional display label for a physical microphone. The SAPI ID identifies it.")
     parser.add_argument("--results",type=Path,required=True)
     parser.add_argument("--jobs",type=int,choices=range(1,9),default=1,help="File-only parallelism, up to 8")

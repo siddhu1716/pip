@@ -112,7 +112,7 @@ class DeskActions:
         panel.entry.focus_force()
         panel.entry.selection_range(0, "end")
 
-    def select(self, panel, circle=False):
+    def select(self, panel, circle=False, explain=False):
         from devices import visible_exclusion
         if self.app.capture_paused() or visible_exclusion(self.app.excluded_apps):
             return self.app.pocket_message.set("Capture is paused or an excluded window is visible.")
@@ -138,7 +138,15 @@ class DeskActions:
             panel.show()
             panel.write()
             if image is not None and generation == self.app.privacy_generation and not self.app.capture_paused():
-                self.attach(panel, image, "Selection")
+                if explain:
+                    # Keep the user's unsent draft intact. Only the new crop belongs to this turn.
+                    self.region_version += 1
+                    self.region = image
+                    panel.layout()
+                    self.app.ask_model("Explain what I circled on my screen.", notify=self.app.pocket_message.set)
+                    panel.layout()
+                else:
+                    self.attach(panel, image, "Selection")
 
         def begin():
             try:

@@ -164,7 +164,9 @@ class PhoneInbox:
                             raise ValueError("The voice recording is empty or incomplete.")
                 except (wave.Error, EOFError) as error:
                     raise ValueError("Invalid WAV") from error
-                words=transcribe(body)
+                with self.app.library.connection() as db:
+                    setting = db.execute("SELECT value FROM settings WHERE key='dictation_engine'").fetchone()
+                words = transcribe(body, engine=setting[0] if setting else "windows")
                 return spoken_wave(self.respond("ask",words.encode("utf-8"),origin=origin),directory)
         words=body.decode("utf-8").strip()
         if not words: raise ValueError("Enter a question.")

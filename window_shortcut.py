@@ -4,6 +4,7 @@ import ctypes as ct
 from collections import deque
 from ctypes import wintypes as wt
 import os
+import time
 
 from desktop_pet import (
     SubclassProc,
@@ -16,9 +17,14 @@ from desktop_pet import (
     winfun,
 )
 
+QUICK_CHAT_ID = 9
+EXPLAIN_ID = 10
+VK_F8, VK_F9 = 0x77, 0x78
+CTRL_SHIFT_NOREPEAT = 0x4006
+HOLD_SECONDS = 0.35
 
 class WindowShortcut:
-    def __init__(self, root, capture, open_desk=None):
+    def __init__(self, root, capture, open_desk=None, quick_chat=None, explain=None):
         self.hwnd = create_window(
             0, "STATIC", None, 0, 0, 0, 0, 0, -3, None, None, None
         )
@@ -26,6 +32,11 @@ class WindowShortcut:
         self.capture = capture
         self.open_desk = open_desk
         self.desk_enabled = False
+        self.quick_chat = quick_chat
+        self.explain = explain
+        self.quick_enabled = self.explain_enabled = False
+        self.pressed_at = None
+        self.holding = False
         self.pending = deque(maxlen=8)
         self.callback = SubclassProc(self.message)
         if self.hwnd and install_subclass(self.hwnd, self.callback, 7, 0):
@@ -34,8 +45,19 @@ class WindowShortcut:
             )
             if open_desk:
                 self.desk_enabled = bool(user.RegisterHotKey(wt.HWND(self.hwnd),8,0x4003,ord("P")))
+            if quick_chat:
+                self.quick_enabled = bool(user.RegisterHotKey(wt.HWND(self.hwnd), QUICK_CHAT_ID, CTRL_SHIFT_NOREPEAT, VK_F8))
+            if explain:
+                self.explain_enabled = bool(user.RegisterHotKey(wt.HWND(self.hwnd), EXPLAIN_ID, CTRL_SHIFT_NOREPEAT, VK_F9))
 
     def message(self, hwnd, msg, wp, lp, subclass_id, ref):
+        if msg == 0x0312 and wp == QUICK_CHAT_ID and self.quick_enabled:
+            if self.pressed_at is None:
+                self.pressed_at = time.monotonic()
+            return 0
+        if msg == 0x0312 and wp == EXPLAIN_ID and self.explain_enabled:
+            self.pending.append((self.explain, ()))
+            return 0
         if msg == 0x0312 and wp == 8 and self.desk_enabled:
             self.pending.append((self.open_desk,()))
             return 0
@@ -55,9 +77,22 @@ class WindowShortcut:
         while self.pending:
             callback,args=self.pending.popleft()
             callback(*args)
+        if self.pressed_at is not None:
+            # Only sample F8, and only during an explicitly registered shortcut.
+            if not (user.GetAsyncKeyState(VK_F8) & 0x8000):
+                phase = "release" if self.holding else "tap"
+                self.pressed_at, self.holding = None, False
+                self.quick_chat(phase)
+            elif not self.holding and time.monotonic() - self.pressed_at >= HOLD_SECONDS:
+                self.holding = True
+                self.quick_chat("hold")
 
     def close(self):
         if self.hwnd:
+            if self.quick_enabled:
+                user.UnregisterHotKey(wt.HWND(self.hwnd), QUICK_CHAT_ID)
+            if self.explain_enabled:
+                user.UnregisterHotKey(wt.HWND(self.hwnd), EXPLAIN_ID)
             if self.desk_enabled:
                 user.UnregisterHotKey(wt.HWND(self.hwnd),8)
             if self.enabled:

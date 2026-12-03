@@ -255,9 +255,9 @@ class DesktopPet(tk.Toplevel):
             mood = "curious"
         self.face.react(mood)
 
-    def select_screen(self, circle=False):
+    def select_screen(self, circle=False, explain=False):
         self.quick_chat(write=True)
-        self.app.actions.select(self.panel, circle=circle)
+        self.app.actions.select(self.panel, circle=circle, explain=explain)
 
     def privacy_indicator(self, state):
         if state != self.last_privacy:
@@ -271,6 +271,8 @@ class DesktopPet(tk.Toplevel):
         menu.add_command(label="Save to Pip…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.saves)))
         menu.add_command(label="Point at my screen…",command=self.select_screen)
         menu.add_command(label="Circle something…",command=lambda:self.select_screen(circle=True))
+        menu.add_command(label="Circle and explain…", command=lambda: self.after_idle(self.app.explain_circle),
+                         accelerator="Ctrl+Shift+F9" if self.app.window_shortcut.explain_enabled else "")
         menu.add_command(label="Active window: Ctrl+Alt+Space" if self.app.window_shortcut.enabled else "Window shortcut in use by another app",state="disabled")
         menu.add_command(label="Undock Pip" if self.dock.enabled else "Dock at the top edge",command=self.dock.toggle)
         menu.add_command(label="Open desk", accelerator="Ctrl+Alt+P" if self.app.window_shortcut.desk_enabled else "",
@@ -283,7 +285,8 @@ class DesktopPet(tk.Toplevel):
                 resume.add_command(label=name,command=lambda p=name:self.after_idle(lambda:self.resume_project(p)))
             menu.add_cascade(label="Resume project",menu=resume)
         menu.add_command(label="Try virtual board…", command=lambda:self.after_idle(self.app.open_board_preview))
-        menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)))
+        menu.add_command(label="Talk to Pip…", command=lambda:self.after_idle(lambda:self.quick_chat(write=True)),
+                         accelerator="Ctrl+Shift+F8" if self.app.window_shortcut.quick_enabled else "")
         menu.add_command(label="Inbox and applications…",command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.mail_tab)))
         menu.add_command(label="Meetings…", command=lambda:self.after_idle(lambda:self.app.open_tab(self.app.meet)))
         menu.add_command(label="React to copied text", command=self.react_to_clip)

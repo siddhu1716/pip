@@ -75,7 +75,26 @@ The desktop acceptance test opens this panel through Sprout’s menu and supplie
 
 When two Windows voices spoke 24 deliberately similar phrases at three speeds, the released detector woke **50 times across 144 non-commands**. Examples included “Hey Pippa” and “Hello Pippin.” It recognized 10 of the 12 exact wake-phrase controls from the same recording session. The original 400 negative fixtures and the English audiobook recordings did not cover this concentration of similar words. Someone using Pip around people with similar names may experience accidental activations. [Every phrase and decision](validation/wake-neighbours-windows.csv)
 
-Removing the detector's wait for a trailing blank brought the end-to-prompt p95 down to 676 ms on recorded wake phrases, but also triggered an additional “Hey Pippa” recording. Waiting for three blanks with shorter audio blocks reduced false wakes to 22/144, missed two more of the original 200 positives, and took 713 ms at p95 in the detector alone. Pip retains its one-blank setting. Live microphone recognition and the 700 ms physical latency target remain open.
+### Choosing a wake filter
+
+Right-click Sprout, open **Check microphone…** and select **Use Careful wake filter** if similar names wake the pet. **Compare both filters** checks one input with both settings. Say one phrase once. Each filter reports whether it detected a wake during the same check. The comparison stops once both respond or after 15 seconds of input. The preference stays in the local profile. Changing it leaves wake listening off when it was already off. The check saves no recording or voiceprint.
+
+| Local wake filter | Correct wake phrases | False wakes on original 400 negatives | False wakes on 144 similar names | p95 from phrase end to detector decision |
+| --- | --- | --- | --- | --- |
+| Standard (default) | 183/200 | 0 | 50 | 641 ms |
+| Careful | 181/200 | 0 | 22 | 713 ms |
+
+Standard waits for one blank output after the keyword. Careful waits for three and feeds the detector smaller audio blocks. Both use Pip’s installed English keyword model. [Upstream keyword settings](https://k2-fsa.github.io/sherpa/onnx/c-api/html/structSherpaOnnxKeywordSpotterConfig.html)
+
+The 600 original files were replayed through both settings. The similar-name figures come from the earlier tuning run using those same configurations on two synthetic voices. Microphone acoustics, device delay and the time until Sprout displays its prompt are outside these numbers. If the microphone is missing genuine commands, keep Standard. Physical recognition and the 700 ms live latency target remain open. [Per-phrase comparison](validation/wake-filter-neighbours-windows.csv)
+
+An earlier experiment with no trailing blank reduced end-to-prompt p95 to 676 ms and triggered one additional “Hey Pippa” recording.
+
+The Careful file-input benchmark accepts the published fixtures.
+
+```powershell
+.venv\Scripts\python.exe scripts\qualify_wake.py .\wake-fixtures\manifest.csv --mode file --engine keyword --wake-filter careful --results .\wake-careful.jsonl
+```
 
 ```powershell
 .venv\Scripts\python.exe scripts\benchmark_wake_neighbours.py --output wake-neighbours.csv
