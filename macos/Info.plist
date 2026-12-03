@@ -5,6 +5,7 @@
 <key>CFBundleDisplayName</key><string>Pip</string>
 <key>CFBundleIdentifier</key><string>app.pip.desktop.preview</string>
 <key>CFBundleExecutable</key><string>Pip</string>
+<key>CFBundleIconFile</key><string>Pip.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
