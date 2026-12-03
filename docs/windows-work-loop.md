@@ -21,6 +21,13 @@ The backup includes the original SQLite journal, which can contain old settings 
 
 The installed checks use a disposable legacy profile, the system picker and a real viewer. They exercise import, restart, moving the source, offline search, checkpoint resume, early focus completion, expiry after a restart and rollback. Windows x64 and ARM64 have separate NSIS and MSI jobs. Each job checks the installed executable and running architecture. The Windows measurements separate process launch, first usable control, visible search results, and idle CPU for Pip plus its WebView2 processes. The Rust benchmark also times 50 literal queries against 200 distinct saved images. These measurements cover exact retrieval. The semantic retrieval evaluation belongs to Sprint 1. [Installer and measurement harness](../scripts/desk-acceptance/windows.py) · [Rust benchmark](../crates/pip-core/tests/search_latency.rs)
 
+Both x64 installers completed the full workflow on GitHub-hosted Windows using the application built at `40e0744`. The search figures time accepted input to the matching visible result for 50 queries against 200 imported saves. The separate raw figure starts before UI Automation dispatch. Idle covers the foreground app and its own WebView2 children for at least 60 seconds. First launch includes initializing a new WebView2 profile on the runner. [Release Rust search p95 of 0.708 ms](https://github.com/siddhu1716/pip/actions/runs/47187343198/job/144542894728) · [Windows legacy suite with 107 tests and the browser test](https://github.com/siddhu1716/pip/actions/runs/47189244156)
+
+| Installed package | First usable control | Search p95 | Raw dispatch to result p95 | Idle CPU, one core |
+| --- | ---: | ---: | ---: | ---: |
+| [x64 MSI](https://github.com/siddhu1716/pip/actions/runs/47190680135/job/144555110269) | 8.63 s | 207 ms | 226 ms | 0.29% |
+| [x64 NSIS](https://github.com/siddhu1716/pip/actions/runs/47190680135/job/144555110319) | 7.96 s | 201 ms | 226 ms | 0.44% |
+
 ## Opening an app by name
 
 The existing Windows command interface accepts “Open VS Code” or the name of an installed app. It reads the Windows Apps folder on demand and keeps the list in memory for five minutes. A missing name or a stale launch ID prompts a refresh. Several matching names prompt a choice. The Rust Desk in this release handles the library, checkpoints and focus.
