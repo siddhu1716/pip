@@ -47,7 +47,8 @@ class WindowsWorkspaceTest(unittest.TestCase):
             replies = []
             self.app.spoken_question(f"Open folder {self.folder}", replies.append)
             self.assertIn("File Explorer", replies[-1])
-            launch.assert_called_with(str(self.folder))
+            launch.assert_called_with(str(Path(os.environ["SystemRoot"]) / "explorer.exe"),
+                                      arguments=f'"{self.folder}"')
             with patch("windows_actions.filedialog.askdirectory", return_value=""):
                 self.assertIn("cancelled", self.ask("Open a folder"))
                 self.assertEqual(launch.call_count, 2)

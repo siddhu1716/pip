@@ -284,7 +284,8 @@ def workspace_request(app, words, notify):
         if folder is None:
             notify("Folder selection cancelled.")
         else:
-            os.startfile(str(folder))
+            explorer = Path(os.environ["SystemRoot"]) / "explorer.exe"
+            os.startfile(str(explorer), arguments=subprocess.list2cmdline([str(folder)]))
             notify(f"Opened {folder} in File Explorer.")
         return True
 
