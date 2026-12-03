@@ -32,7 +32,7 @@ final class DeskUITests: XCTestCase {
         let app = XCUIApplication(url: appURL)
         app.launch()
         defer { app.terminate() }
-        let installed = try XCTUnwrap(NSRunningApplication(processIdentifier: app.processID)?.bundleURL)
+        let installed = try XCTUnwrap(NSWorkspace.shared.frontmostApplication?.bundleURL)
         XCTAssertEqual(installed.resolvingSymlinksInPath().path, appURL.resolvingSymlinksInPath().path)
 
         try control(app, types: [.button], names: ["Choose screenshot"]).click()
@@ -65,8 +65,10 @@ final class DeskUITests: XCTestCase {
                              try XCTUnwrap(Bundle(url: appURL)?.executableURL).path]
         try offline.run()
         defer { if offline.isRunning { offline.terminate() } }
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "The installed app did not relaunch offline")
-        XCTAssertEqual(app.processID, offline.processIdentifier, "XCTest must drive the offline process")
+        XCTAssertTrue(app.windows["Pip Desk"].firstMatch.waitForExistence(timeout: 20), "The installed app did not relaunch offline")
+        app.activate()
+        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offline.processIdentifier,
+                       "XCTest must drive the offline process")
         let search = try control(app, types: [.searchField, .textField], names: ["Search saved screenshots", "Search by reason, project or filename"])
         search.click()
         search.typeText("missing search result")
