@@ -10,6 +10,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
+from comtypes import COMError
 from PIL import ImageGrab
 from pywinauto import Desktop
 from win32com.client import GetObject
@@ -18,12 +19,18 @@ from win32com.shell import shell, shellcon
 
 def wait_for(get, description, timeout=20):
     end = time.monotonic() + timeout
+    last_error = None
     while True:
-        value = get()
-        if value:
-            return value
+        try:
+            value = get()
+            if value:
+                return value
+        except COMError as error:
+            # WebView2 can replace its accessibility provider during a relaunch.
+            # Only the read-only lookup is repeated within its original deadline.
+            last_error = error
         if time.monotonic() >= end:
-            raise AssertionError(f"Timed out waiting for {description}")
+            raise AssertionError(f"Timed out waiting for {description}") from last_error
         time.sleep(.25)
 
 
