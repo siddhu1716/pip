@@ -10,7 +10,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15-intel
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
@@ -21,6 +21,12 @@ jobs:
       - name: Build app, share extension and Live Activity
         working-directory: mobile/ios
         run: xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/pip-sim" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
+      - name: Exercise offline owners, recovery and reconnect on an iPhone Simulator
+        working-directory: mobile/ios
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
+          xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-test" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
       - name: Package simulator app
         run: ditto -c -k --keepParent "$RUNNER_TEMP/pip-sim/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/Pip-Simulator.zip"
       - uses: actions/upload-artifact@v4

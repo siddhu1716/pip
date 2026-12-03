@@ -1,0 +1,84 @@
+import Foundation
+import Darwin
+
+struct PhoneCapture: Codable {
+    let id: UUID
+    let destination: String
+    let type: String
+    let reason: String
+    let created: Date
+}
+
+struct CaptureQueue {
+    let root: URL
+    static func shared() throws -> Self {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
+            throw PhoneError.message("Pip’s shared storage is unavailable. Check the app group on this build.")
+        }
+        return Self(root: container.appendingPathComponent("PhoneCaptures", isDirectory: true))
+    }
+
+    private func prepare() throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        var url = root
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+    }
+
+    func enqueue(_ data: Data, type: String, reason: String, destination: String?) throws {
+        guard let destination else { throw PhoneError.message("Pair your laptop in My Pip before saving captures.") }
+        let limit = type.hasPrefix("image/") ? 16 * 1024 * 1024 : type.hasPrefix("video/") ? 64 * 1024 * 1024 : 262144
+        guard !data.isEmpty, data.count <= limit, reason.utf8.count <= 4096 else {
+            throw PhoneError.message("The capture or its reason is too large or empty.")
+        }
+        try prepare()
+        let item = PhoneCapture(id: UUID(), destination: destination, type: type, reason: reason, created: Date())
+        let stage = root.appendingPathComponent(".stage-" + item.id.uuidString)
+        try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: stage) }
+        try data.write(to: stage.appendingPathComponent("body"))
+        try JSONEncoder().encode(item).write(to: stage.appendingPathComponent("item.json"))
+        try FileManager.default.moveItem(at: stage, to: folder(item))
+    }
+
+    private func folder(_ item: PhoneCapture) -> URL { root.appendingPathComponent(item.id.uuidString) }
+
+    func items() throws -> [PhoneCapture] {
+        try prepare()
+        return try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { UUID(uuidString: $0.lastPathComponent) != nil }
+            .map { try JSONDecoder().decode(PhoneCapture.self, from: Data(contentsOf: $0.appendingPathComponent("item.json"))) }
+            .sorted { $0.created < $1.created }
+    }
+
+    func lastDelivery(_ destination: String?) -> Date? {
+        guard let destination else { return nil }
+        let data = try? Data(contentsOf: root.appendingPathComponent(".last-" + destination))
+        return data.flatMap { try? JSONDecoder().decode(Date.self, from: $0) }
+    }
+
+    /// The app and share extension can both retry. Only the sender holding the lock removes acknowledged files.
+    func deliver(to destination: String, send: (PhoneCapture, Data) async throws -> Void) async throws {
+        try prepare()
+        let fd = open(root.appendingPathComponent(".delivery-lock").path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { throw PhoneError.message("Could not open the pending captures.") }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { return }
+        for item in try items() where item.destination == destination {
+            try Task.checkCancellation()
+            let data = try Data(contentsOf: folder(item).appendingPathComponent("body"), options: .mappedIfSafe)
+            try await send(item, data)
+            try JSONEncoder().encode(Date()).write(to: root.appendingPathComponent(".last-" + destination), options: .atomic)
+            try FileManager.default.removeItem(at: folder(item))
+        }
+    }
+
+    func sendPending(pairing: String) async throws {
+        guard let destination = Bridge.destination(pairing) else { return }
+        try await deliver(to: destination) { item, data in
+            _ = try await Bridge.send("capture", data: data, type: item.type, note: item.reason, pairing: pairing, timeout: 8)
+        }
+    }
+}

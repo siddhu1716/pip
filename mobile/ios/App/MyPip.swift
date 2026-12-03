@@ -7,6 +7,7 @@ struct LaptopOverview: Decodable {
 }
 
 struct MyPip: View {
+    @EnvironmentObject var focus: PhoneFocus
     @State private var address = Bridge.defaults.string(forKey: "pair") ?? ""
     @State private var laptop: LaptopOverview?
     @State private var status = ""
@@ -81,8 +82,11 @@ struct MyPip: View {
             let raw = try await Bridge.send("overview", data: Data(), pairing: target)
             let info = try JSONDecoder().decode(LaptopOverview.self, from: Data(raw.utf8))
             guard info.companion == "Pip", address == target else { return }
+            let previous = Bridge.destination()
             Bridge.defaults.set(target, forKey: "pair")
             laptop = info; status = ""
+            await focus.paired(previous: previous)
+            await CaptureDelivery.shared.refresh()
         } catch {
             if address == target { laptop = nil; status = "Couldn’t reach Pip. Check the private URL, Wi-Fi and laptop receiver." }
         }
