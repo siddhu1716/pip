@@ -125,9 +125,8 @@ def exercise(executable, work, picker_folder, evidence):
         profile = work / ("commands-restarted" if enabled else "commands-first")
         microphone = None
         if enabled and os.environ.get("PIP_QA_EDITOR"):
-            from windows_spoken_launch import microphone_file
-
-            microphone = microphone_file(work)
+            from windows_spoken_launch import hosted_microphone_file
+            microphone = hosted_microphone_file()
         with (
             hosted_microphone(executable, microphone),
             launch(

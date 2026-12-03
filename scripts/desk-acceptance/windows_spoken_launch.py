@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -56,6 +57,31 @@ def microphone_file(work, utterance=FIXTURE):
     return path
 
 
+def hosted_microphone_file():
+    if (
+        os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+        or os.environ.get("GITHUB_ACTIONS") != "true"
+    ):
+        raise RuntimeError(
+            "The shared synthetic microphone fixture requires a disposable hosted VM"
+        )
+    # The browser audio service can read this synthetic WAV without access to
+    # the runner account's private TEMP folder. Restrict the grant to its fixture.
+    folder = Path(
+        tempfile.mkdtemp(
+            prefix="pip-synthetic-audio-", dir=Path(os.environ["PUBLIC"]) / "Documents"
+        )
+    )
+    path = microphone_file(folder)
+    for item in (folder, path):
+        subprocess.run(
+            ["icacls.exe", str(item), "/grant", "*S-1-15-2-1:(RX)", "*S-1-15-2-2:(RX)"],
+            check=True,
+            capture_output=True,
+        )
+    return path
+
+
 def microphone_args(path):
     # WebView2 forwards these switches as Windows arguments. Embedded quotes
     # in the filename make Chromium open a different path and deliver silence.
@@ -87,7 +113,12 @@ def hosted_microphone(executable, path):
             "The virtual device is limited to the disposable installed Desk test"
         )
     key_name = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
-    flags = microphone_args(path)
+    log_file = path.with_suffix(".browser.log")
+    flags = (
+        microphone_args(path)
+        + " "
+        + subprocess.list2cmdline(["--enable-logging", f"--log-file={log_file}"])
+    )
     with winreg.CreateKeyEx(
         winreg.HKEY_LOCAL_MACHINE,
         key_name,
@@ -103,6 +134,25 @@ def hosted_microphone(executable, path):
         winreg.SetValueEx(key, executable.name, 0, winreg.REG_SZ, flags)
         try:
             yield
+        except Exception:
+            if log_file.is_file():
+                matches = [
+                    line
+                    for line in log_file.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).splitlines()
+                    if any(
+                        word in line.casefold()
+                        for word in (
+                            "fake device",
+                            "wav",
+                            "audio service",
+                            "audioservice",
+                        )
+                    )
+                ]
+                print("Synthetic input diagnostics", matches[-15:], flush=True)
+            raise
         finally:
             winreg.DeleteValue(key, executable.name)
 
