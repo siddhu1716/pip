@@ -61,10 +61,20 @@ jobs:
       - name: Build and test the shared interface
         working-directory: apps/desktop
         if: matrix.name != 'Windows ARM64'
+        env:
+          PIP_DESK_EVIDENCE: ${{ runner.temp }}/desk-interface
         run: |
           npm run build
           npx playwright install chromium
           npm test
+      - name: Save shared interface screenshots
+        if: matrix.name != 'Windows ARM64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Desk-interface-${{ matrix.target }}
+          path: ${{ runner.temp }}/desk-interface/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Test the Rust library and native command boundary
         if: matrix.name != 'Windows ARM64'
         shell: bash
