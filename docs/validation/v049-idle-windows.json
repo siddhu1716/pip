@@ -1,0 +1,46 @@
+{
+  "seconds": 5403.75,
+  "samples": 181,
+  "external_socket_attempts": 0,
+  "profile_wav_files": 0,
+  "new_journal_events": 0,
+  "privacy": [
+    {
+      "seconds": 2.0,
+      "state": "Local"
+    },
+    {
+      "seconds": 32.02,
+      "state": "Capture paused"
+    },
+    {
+      "seconds": 932.3,
+      "state": "Local"
+    }
+  ],
+  "busy_cpu_percent_of_one_core": 6.2,
+  "working_set_bytes": {
+    "first": 80453632,
+    "last": 78880768,
+    "minimum": 78745600,
+    "maximum": 80699392
+  },
+  "handles": {
+    "first": 442,
+    "last": 434,
+    "minimum": 434,
+    "maximum": 442
+  },
+  "gdi": {
+    "first": 236,
+    "last": 236,
+    "minimum": 236,
+    "maximum": 236
+  },
+  "user_objects": {
+    "first": 97,
+    "last": 95,
+    "minimum": 95,
+    "maximum": 97
+  }
+}

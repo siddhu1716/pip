@@ -196,3 +196,7 @@ We wrote 50 new English questions about the existing 200-item synthetic collecti
 | What did I plan to test? | 12/12 | None |
 
 These questions exercise different wording for the same saved material used in development. The collection has synthetic text and legible English screenshots. Personal libraries, multilingual speech and the contents of private reels still need separate evaluation. [All questions, source ranks and timings](validation/v049-reworded-retrieval.csv)
+
+## Overnight endurance
+
+An eight-hour Windows observation caught a desktop reopen failure on v0.4.4. All 25 phone saves survived it. The recovered profile finished all remaining cycles on v0.4.6. Separate processes exercised revocation and reconnection across clean restarts and forced stops. Each of the five disposable profiles passed the final on-disk checks. The v0.4.9 floating pet also completed a 90-minute idle and privacy check. [Per-build durations, failures and results](validation/overnight-windows-2026-12-03.md)
