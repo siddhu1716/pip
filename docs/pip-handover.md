@@ -1,6 +1,18 @@
 # Pip engineering handover
 
-Pip helps a developer recover a piece of work they deliberately saved. A screenshot, reel link, note or coding-session handoff belongs to a project and carries the reason it was saved. The laptop keeps the original, its provenance and the next checkpoint. A dock tap starts focus on that checkpoint. This is the public engineering brief for both desktop chats. The owner keeps the full Word handover privately.
+Pip helps a developer recover something they deliberately saved and resume their work. The phone sends the item. The paired laptop preserves the original, makes it searchable and holds the user's checkpoints. A project and a personal note are optional. A dock tap starts focus on a checkpoint. This is the public engineering brief for both desktop chats.
+
+## Send a memory to Pip
+
+The owner clarified the capture flow on 4 December 2026. Send a screenshot or forward an Instagram reel link in an iMessage conversation with **Pip**. Pressing Send completes the user's part. The user can add a message such as “for my desk” if they wish. A screenshot is stored as the attachment Pip received. A shared reel URL is stored as a link with any supplied caption or preview. If the reel becomes private, the link and original message remain searchable. [Kami interaction reference](https://kami.so/)
+
+The paired Windows PC or Mac owns durable storage and inference. It records the sender's paired conversation, message identity, source and time, saves the original first, then extracts available text locally. A second delivery of a message reuses the first receipt. If the laptop is asleep, the transport may acknowledge receipt and show a queued state. **Saved to your laptop** requires a durable acknowledgement from Pip. First prove the receiving route's attachment handling, offline retention, expiry and redelivery on a real iPhone paired to each desktop OS.
+
+Pip can propose a title, topic or existing project using text visible in the screenshot, a shared caption and the user's existing projects. Uncertain items stay in the Inbox. A user can find and correct them later. Keep suggestions separate from the user's words and preserve corrections during reclassification. For example, sending a screenshot of a missing Python module without a caption should let the user later find “that Python import error” and open the original. Store a reason only when the user supplies one.
+
+The next shared milestone is one real iMessage → local Inbox → search and open round trip. Kami demonstrates the interaction. Apple's Messages for Business is a candidate transport that requires an approved messaging provider and registration. Confirm eligibility, access to attachments, privacy terms and cost for Pip before selecting it. The native phone share clients and private Wi-Fi receiver are existing prototypes of a different route. The ordinary desktop experience should open on the Inbox and project work. Keep recovery of existing desktop saves during this transition. [Apple program](https://register.apple.com/resources/messages/messaging-documentation/) · [Current phone prototypes](../mobile/README.md)
+
+Benchmark a small local classifier only after delivery works. Compare simple local matching, the existing local model path and a Colibri decision model on the same labeled screenshots and reel shares, including ambiguous and link-only cases. Measure correct project suggestions, wrong assignments, abstentions, search quality, cold and warm latency, peak resident memory, idle CPU and disk reads on 8 GB and 16 GB laptops. Enable a model only where it improves retrieval at an acceptable resource cost. The Inbox and exact search work with classification disabled. [Jev decision pattern](borrowed/alfred.md) · [Colibri evaluation](borrowed/colibri.md)
 
 ## The three desktop surfaces
 
@@ -14,11 +26,11 @@ The portable interface uses React, TypeScript and Tailwind. Tauri 2 hosts one Ru
 
 Preserve the working desktop references and the original release tags. Review the feature and performance evidence for both platforms, the SQLite layouts, credential boundaries and licences. Report contradictions and stop for the owner's audit acceptance. [Repository audit](repo-audit.md) · [Memory migration](memory-schema.md) · [Threat model](threat-model.md)
 
-The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. The Windows and Mac chats now use `codex/s0-unify` for the screenshot recovery workflow. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
+The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. Both platforms use `main` as their permanent base and `codex/s0-unify` as their shared working branch for PR #6. Five merged development branches were renamed under `old/` at their original commits. `legacy/` preserves the two release baselines. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
 
 The original screenshot release at `c4bf579` passed its installed Windows and Mac tests. The Mac chat also recorded successful physical M1 recovery on PR #6. The Windows chat continues on the shared branch with migration, checkpoints, focus and installer qualification. [Windows work loop](windows-work-loop.md)
 
-In Sprint 0, work together from `codex/s0-unify`. The first acceptance test follows this user story.
+The first Sprint 0 acceptance test used the following desktop story to establish offline byte recovery. The phone capture decision above supersedes its form as the everyday product design.
 
 > On either laptop I pick a screenshot, choose a project and write “why I saved this.” After quitting Pip and moving the source file, I reopen Pip offline, search for my reason and open the saved original.
 
@@ -42,7 +54,7 @@ Every action passes policy. Reads and drafts are distinct from mutations and des
 
 **Handoff for the Mac chat**
 
-> Your MacBook handoff `07873a4` is integrated and the owner accepted Phase 0. Preserve newer local changes, fetch origin, switch to `codex/s0-unify` and fast-forward it. Read AGENTS.md and docs/pip-handover.md. Use PR #6 to validate the installed Mac screenshot workflow on the same revision as Windows. Pick a screenshot, add a project and reason, quit, move the source, reopen offline and find it by the reason. Open the original. Report the commit, result, screenshots and any native fix on PR #6. Keep all shared interface work on the same branch.
+> Use `main` as the permanent base and `codex/s0-unify` as the shared working branch for open PR #6. Preserve any local edits, fetch origin, and fast-forward the shared branch. Read AGENTS.md and the “Send a memory to Pip” section of docs/pip-handover.md. The physical M1 screenshot check for 0.1 is recorded. For the new flow, the iPhone sends an ordinary iMessage to Pip with an image or reel URL and no required explanation. The paired laptop owns storage, inference and recall. Coordinate the receiving transport and shared Rust contract on the PR before implementing a Mac adapter. Record the tested commit and device result there.
 
 ## Engineering references and decisions
 
