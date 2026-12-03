@@ -1,4 +1,5 @@
 import json
+import importlib.util
 import sys
 import unittest
 from types import SimpleNamespace
@@ -9,6 +10,22 @@ import windows_actions as actions
 
 def catalog(*apps):
     return SimpleNamespace(stdout=json.dumps([{"Name": name, "AppID": ident} for name, ident in apps]))
+
+
+@unittest.skipUnless(sys.platform == "win32" and importlib.util.find_spec("pythoncom"), "Windows shell bindings")
+class NativeAppDiscoveryTests(unittest.TestCase):
+    def test_reads_windows_app_names_without_starting_powershell(self):
+        apps = [SimpleNamespace(Name="Sketch Blue", Path="Contoso.Sketch!blue")]
+        with patch("win32com.client.dynamic.Dispatch") as shell, \
+             patch.object(actions.subprocess, "run", side_effect=AssertionError("unexpected PowerShell discovery")):
+            shell.return_value.NameSpace.return_value.Items.return_value = apps
+            self.assertEqual(actions._read_windows_apps(), [{"Name": "Sketch Blue", "AppID": "Contoso.Sketch!blue"}])
+
+    def test_unavailable_shell_folder_uses_windows_fallback(self):
+        with patch("win32com.client.dynamic.Dispatch") as shell, \
+             patch.object(actions.subprocess, "run", return_value=catalog(("Sketch", "blue"))):
+            shell.return_value.NameSpace.return_value = None
+            self.assertEqual(actions._read_windows_apps(), [{"Name": "Sketch", "AppID": "blue"}])
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows Start menu")
