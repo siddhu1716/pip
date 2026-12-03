@@ -30,4 +30,3 @@ CREATE TABLE legacy_focus_refs (
     import_id INTEGER PRIMARY KEY REFERENCES legacy_imports(id),
     focus_id TEXT NOT NULL REFERENCES work_focus(id)
 ) STRICT;
-

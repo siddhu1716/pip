@@ -1,5 +1,11 @@
 # Local memory records
 
+## Windows profile migration in Desk 0.2
+
+Schema version 2 adds imported saves, origins, import history and versioned checkpoints with durable focus deadlines to the existing screenshot database. Existing screenshot IDs, captures and image bytes are preserved. Each explicitly selected legacy folder gets a consistent SQLite backup and verified media. Saved items remain scoped to their source import, including multiple original URLs that share a legacy content ID. Independent managed copies let the new Desk reopen media after the old profile or safety backup moves.
+
+The active Desk reads saved notes, links, images and videos, their project and reason, source events, checkpoint versions and associated focus state. Older checkpoint events and project settings supply missing versions where supported. The original journal in the backup can contain other journal history, pairing values and preferences. The importer does not enable legacy capture, cloud integrations, listeners or connector credentials. [Windows workflow and recovery](windows-work-loop.md) · [Migration schema](../crates/pip-core/src/migration.sql)
+
 ## Sprint 0 screenshot library
 
 Pip Desk stores explicitly selected images in `screenshot-library.sqlite3` under the per-user application directory for `app.pipcompanion.desk`. Schema version 1 writes two records in one transaction. `originals` holds the SHA-256 content ID, format and exact bytes. `captures` holds the filename, project, reason, picker origin, save time and searchable text. Saving the same file with a second reason creates a second capture. Retrying the same capture reuses its record.

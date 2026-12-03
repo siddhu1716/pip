@@ -16,6 +16,8 @@ Preserve the working desktop references and the original release tags. Review th
 
 The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. The Windows and Mac chats now use `codex/s0-unify` for the screenshot recovery workflow. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
 
+The original screenshot release at `c4bf579` passed its installed Windows and Mac tests. The Mac chat also recorded successful physical M1 recovery on PR #6. The Windows chat continues on the shared branch with migration, checkpoints, focus and installer qualification. [Windows work loop](windows-work-loop.md)
+
 In Sprint 0, work together from `codex/s0-unify`. The first acceptance test follows this user story.
 
 > On either laptop I pick a screenshot, choose a project and write “why I saved this.” After quitting Pip and moving the source file, I reopen Pip offline, search for my reason and open the saved original.
