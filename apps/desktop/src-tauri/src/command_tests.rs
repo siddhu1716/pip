@@ -13,7 +13,9 @@ fn only_the_selected_screenshot_can_be_saved_and_reopened_by_id() {
 
     let selection = desk.picker_result(Some(source.clone())).unwrap().unwrap();
     assert_eq!(selection.filename, "prototype.png");
-    assert!(desk.save("unknown selection", "Lamp", "brass hinge").is_err());
+    assert!(desk
+        .save("unknown selection", "Lamp", "brass hinge")
+        .is_err());
     assert!(desk.save(&selection.token, "Lamp", "").is_err());
     let saved = desk.save(&selection.token, "Lamp", "brass hinge").unwrap();
     assert!(desk.save(&selection.token, "Lamp", "reuse").is_err());
@@ -26,11 +28,14 @@ fn only_the_selected_screenshot_can_be_saved_and_reopened_by_id() {
     assert_eq!(found[0].id, saved.id);
     assert_eq!(found[0].project, "Lamp");
     assert_eq!(found[0].reason, "brass hinge");
-    assert!(desk.open(source.to_str().unwrap(), |_| panic!("unselected file")).is_err());
+    assert!(desk
+        .open(source.to_str().unwrap(), |_| panic!("unselected file"))
+        .is_err());
     desk.open(&saved.id, |original| {
         assert_eq!(fs::read(original).unwrap(), PNG);
         Ok(())
-    }).unwrap();
+    })
+    .unwrap();
 }
 
 #[test]

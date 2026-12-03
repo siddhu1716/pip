@@ -46,7 +46,8 @@ impl Desk {
             .as_ref()
             .filter(|(selected, _)| selected == token)
             .ok_or("Choose the screenshot again.")?;
-        let saved = self.library
+        let saved = self
+            .library
             .save_screenshot(path, project, reason)
             .map_err(|error| error.to_string())?;
         self.pending = None;
@@ -54,7 +55,9 @@ impl Desk {
     }
 
     fn search(&self, query: &str) -> Result<Vec<Screenshot>, String> {
-        self.library.search(query).map_err(|error| error.to_string())
+        self.library
+            .search(query)
+            .map_err(|error| error.to_string())
     }
 
     fn open(
@@ -62,13 +65,18 @@ impl Desk {
         id: &str,
         viewer: impl FnOnce(&Path) -> Result<(), String>,
     ) -> Result<(), String> {
-        let original = self.library.original(id).map_err(|error| error.to_string())?;
+        let original = self
+            .library
+            .original(id)
+            .map_err(|error| error.to_string())?;
         viewer(&original)
     }
 }
 
 fn desk(state: &Mutex<Desk>) -> Result<MutexGuard<'_, Desk>, String> {
-    state.lock().map_err(|_| "Reopen Pip to use your library.".to_owned())
+    state
+        .lock()
+        .map_err(|_| "Reopen Pip to use your library.".to_owned())
 }
 
 #[tauri::command(async)]
@@ -91,7 +99,10 @@ fn save_screenshot(
 }
 
 #[tauri::command(async)]
-fn search_screenshots(state: State<'_, Mutex<Desk>>, query: String) -> Result<Vec<Screenshot>, String> {
+fn search_screenshots(
+    state: State<'_, Mutex<Desk>>,
+    query: String,
+) -> Result<Vec<Screenshot>, String> {
     desk(&state)?.search(&query)
 }
 

@@ -28,7 +28,7 @@ impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Input(message) => f.write_str(message),
-            Self::Storage(e) => write!(f, "Pip couldn't access the screenshot or its local library: {e}"),
+            Self::Storage(e) => write!(f, "Pip couldn't access the screenshot or its local library ({e})."),
             Self::Database(_) => f.write_str("Pip couldn't read or write its local library. Check free space and access, then try again."),
         }
     }
@@ -81,7 +81,14 @@ pub struct Library {
 
 impl Library {
     pub fn open(profile: &Path) -> Result<Self> {
-        fs::create_dir_all(profile)?;
+        let mut directories = fs::DirBuilder::new();
+        directories.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            directories.mode(0o700);
+        }
+        directories.create(profile)?;
         let library = Self {
             root: profile.canonicalize()?,
         };
@@ -185,8 +192,8 @@ impl Library {
         let db = self.connect(false)?;
         let (format, bytes): (String, Vec<u8>) = db
             .query_row(
-                "SELECT format, bytes FROM originals WHERE id=?1",
-                [id],
+                "SELECT format, bytes FROM originals WHERE id=?1 AND length(bytes) BETWEEN 1 AND ?2",
+                params![id, MAX_BYTES as i64],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?
@@ -216,8 +223,14 @@ impl Library {
                         "Pip found an unexpected link at the saved original.",
                     ));
                 }
-                if meta.len() == bytes.len() as u64 && fs::read(&path)? == bytes {
-                    return Ok(path);
+                if meta.len() == bytes.len() as u64 {
+                    let mut existing = Vec::with_capacity(bytes.len());
+                    File::open(&path)?
+                        .take(MAX_BYTES + 1)
+                        .read_to_end(&mut existing)?;
+                    if existing == bytes {
+                        return Ok(path);
+                    }
                 }
             }
             Err(e) if e.kind() == ErrorKind::NotFound => {}

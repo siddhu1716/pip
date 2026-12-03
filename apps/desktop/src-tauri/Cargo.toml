@@ -11,8 +11,8 @@ tauri-build = "2"
 pip-core = { path = "../../../crates/pip-core" }
 pip-platform = { path = "../../../crates/pip-platform" }
 serde = { version = "1", features = ["derive"] }
-tauri = "2"
-tauri-plugin-dialog = "2"
+tauri.workspace = true
+tauri-plugin-dialog.workspace = true
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

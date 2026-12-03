@@ -171,8 +171,11 @@ fn starting_the_screenshot_library_leaves_both_legacy_formats_untouched() {
     let paths = ["journal.sqlite", "library.sqlite3"].map(|name| profile.path().join(name));
     for db_path in &paths {
         let db = rusqlite::Connection::open(db_path).unwrap();
-        db.execute_batch("CREATE TABLE saves(id INTEGER PRIMARY KEY, body TEXT);
-                          INSERT INTO saves(body) VALUES ('legacy user data');").unwrap();
+        db.execute_batch(
+            "CREATE TABLE saves(id INTEGER PRIMARY KEY, body TEXT);
+                          INSERT INTO saves(body) VALUES ('legacy user data');",
+        )
+        .unwrap();
     }
     let before = paths.each_ref().map(|p| fs::read(p).unwrap());
     let library = Library::open(profile.path()).unwrap();
