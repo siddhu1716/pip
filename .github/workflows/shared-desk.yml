@@ -71,6 +71,9 @@ jobs:
         run: |
           host=$(rustc -vV | awk '/^host: / {print $2}')
           cargo test --workspace --locked --release --target "$host"
+      - name: Measure local search across 200 originals
+        if: matrix.name == 'Windows x64'
+        run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test search_latency -- --ignored --nocapture
       - name: Build native packages
         working-directory: apps/desktop
         run: npm run tauri -- build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
