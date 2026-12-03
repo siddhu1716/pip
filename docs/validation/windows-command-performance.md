@@ -47,6 +47,21 @@ With the same three recognition threads and 200 prerecorded clips, letting unuse
 
 In a separate run through the packaged workers, recognition peaked at 281 MiB working set and synthesis peaked at 49 MiB. Recognition returned the first transcript in 1,047 ms and subsequent transcripts at 405 ms p95. Speech synthesis returned the first WAV in 243 ms and later WAVs at 5.7 ms p95. These are worker measurements. Playback onset and the application's own memory usage are separate.
 
+### Speaking to the Windows Desk
+
+Two Windows voices at five rates sent 50 editor commands and 50 session questions through the actual Desk WebView, local recognizer and Rust backend on a private Windows desktop. The first build acknowledged 81 of 100. It answered all 50 session questions and missed the beginning of 19 editor requests. Waiting for the first audio buffer before showing **Listening** recovered those requests. A second check found that activating **Finish speaking** could also submit whatever had previously been typed. Giving the microphone controls explicit button types fixed the duplicate action. [Capture change](https://github.com/siddhu1716/pip/commit/6dbca7c) · [Duplicate action fix](https://github.com/siddhu1716/pip/commit/5120929)
+
+In the final 100 trials, every editor request surfaced the Microsoft-signed VS Code window and every session question showed the expected **Needs your input** result. Each trial began with the editor closed or minimized. The observer checked that session queries left the editor minimized and counted unexpected windows. All 100 passed, with zero unintended windows and zero text-form submissions. The editor, provider data and generated audio belonged to the test. [All 100 paired trials](windows-spoken-commands.csv)
+
+| Measurement on the 16 GB Windows laptop | Trials | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Finish speaking to Windows launch acknowledgement, warm | 49 | 342 ms | 533 ms |
+| End of speech to Windows launch acknowledgement, warm | 49 | 1,102 ms | 1,416 ms |
+| End of speech to visible VS Code window, warm | 49 | 1,538 ms | 2,006 ms |
+| End of speech to the requested session status | 50 | 1,096 ms | 1,274 ms |
+
+The first cold editor launch took 3.01 seconds to acknowledge and 6.37 seconds to display its window. The remaining requests used a warm speech worker and a running editor. Timing starts at the last synthetic sample above −50 dBFS, including 0.59–0.95 seconds of generated silence before the driver presses **Finish speaking**. These data come from a local debug build with a separate application profile. The two-second dispatch target passed in this synthetic run. The p95 to a visible window was 6 ms over two seconds. Physical microphone and speaker latency still need measurement. [Speech timing method](../../scripts/desk-acceptance/windows_spoken_launch.mjs)
+
 ## Session status and release qualification
 
 A local debug build read 200 cached sessions 50 times with a p95 of 6.3 ms. This measures Rust and SQLite reads. In a separate one-session synthetic Claude profile, initial discovery took 5.5 s and an unchanged refresh took 441 ms, including helper startup. The repeat avoided the SDK import and transcript reads. [Index benchmark](../../crates/pip-core/tests/sessions.rs) · [Installed discovery fixtures](../../scripts/desk-acceptance/windows_commands.py)
