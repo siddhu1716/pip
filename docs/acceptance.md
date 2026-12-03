@@ -173,3 +173,9 @@ The updated simulator also paired with a published v0.4.7 receiver. When that re
 ```powershell
 .venv\Scripts\python.exe scripts\benchmark_robot_display.py --trials 60 --output display-results.json
 ```
+
+### CoreS3 USB provisioning and firmware images
+
+The v0.4.8 CoreS3 build with its optional local Wi-Fi header contained all four synthetic test values in the flash image, including the Wi-Fi password and the laptop Shortcut key. The updated firmware produced the same 1,457,024-byte image with or without that header. Neither image contained any of the four test values. Both used the pinned PlatformIO target and the project's eye artwork. [Firmware hashes, sizes and scan results](validation/cores3-credential-builds.json)
+
+On Windows, the USB setup command sent a synthetic configuration to the firmware's C++ decoder running in a native process. A different handshake received only the initial probe. The simulated radio accepted a valid frame, retained its active session after a malformed frame and started unconfigured in a new process. The console displayed a confirmation without printing the password or laptop key. The test used pipes for USB and an in-memory stand-in for Wi-Fi. Physical reset and radio behavior need a board. [Setup procedure](../COMPANION.md) · [Windows checks](https://github.com/siddhu1716/pip/actions/runs/47003270167)
