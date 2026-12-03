@@ -28,6 +28,13 @@ def block_size(mode):
     return 160 if mode == CAREFUL else BLOCK
 
 
+def microphone_recorder(mic, frames):
+    # Core Audio sets the hardware buffer. SoundCard still returns the requested
+    # number of 16 kHz frames to each caller after resampling.
+    buffer_size = None if sys.platform == "darwin" else 2 * frames
+    return mic.recorder(samplerate=RATE, blocksize=buffer_size)
+
+
 def installed():
     return (all((MODEL_DIR/name).is_file() for name in FILES) and
             find_spec("sherpa_onnx") is not None and find_spec("soundcard") is not None)
@@ -120,7 +127,7 @@ def listen(model, mode=STANDARD):
         raise RuntimeError("Choose an input in Windows Sound settings.")
     stream=model.create_stream()
     frames = block_size(mode)
-    with mic.recorder(samplerate=RATE,blocksize=frames*2) as recorder:
+    with microphone_recorder(mic, frames) as recorder:
         emit("ready",mic.id)
         while True:
             samples=mono_input(recorder.record(numframes=frames))

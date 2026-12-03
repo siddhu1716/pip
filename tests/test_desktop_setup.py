@@ -76,16 +76,28 @@ class DesktopSetupTest(unittest.TestCase):
         self.assertIsNone(self.app.setup_window)
 
     def test_three_distinct_takes_and_retry(self):
+        installed = patch("desktop_setup.wake_keyword.installed", return_value=True)
+        installed.start()
+        self.addCleanup(installed.stop)
         self.app.j.set("setup_step", "3")
         self.app.open_setup()
         guide = self.app.setup_window
         self.assertFalse(self.app.wake_enabled.get())
+        self.assertEqual([w.cget("text") for w in guide.call_tiles], ["Record 1", "Call 2", "Call 3"])
         for event, expected in (("missed", 0), ("heard", 1), ("heard", 2), ("heard", 3)):
             proc = Mock(stdout=io.StringIO("ready\n" + event + "\n"))
             with patch("desktop_setup.subprocess.Popen", return_value=proc):
-                guide.start_check("practice")
+                self.assertTrue(guide.record_call.cget("takefocus"))
+                guide.record_call.invoke()
                 self.wait_for(lambda: guide.process is None)
             self.assertEqual(guide.count, expected)
+            if event == "missed":
+                self.assertEqual(guide.record_call.cget("text"), "Retry 1")
+            for index in range(expected):
+                tile = guide.call_tiles[index]
+                self.assertEqual(tile.cget("text"), f"✓ Heard {index+1}")
+                self.assertEqual(str(tile.cget("image")), str(guide.call_icons["heard"]))
+        self.assertIsNone(guide.record_call)
         self.assertFalse(self.app.wake_enabled.get())
         self.assertEqual(self.app.j.get("setup_heard"), "3")
         guide.close()

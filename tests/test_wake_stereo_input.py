@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 
 import numpy as np
@@ -20,6 +20,15 @@ def opposed_input(clip):
         # Halving leaves headroom for negating the most negative PCM16 value.
         left = frames // 2
         return source.getframerate(), np.column_stack((left, -left)).astype("<i2")
+
+
+class MicrophoneBufferTest(unittest.TestCase):
+    def test_driver_buffer_for_mac_and_two_detector_blocks_for_windows(self):
+        for platform, expected in (("darwin", None), ("win32", 2 * wake.BLOCK)):
+            mic = Mock()
+            with self.subTest(platform=platform), patch.object(wake.sys, "platform", platform):
+                wake.microphone_recorder(mic, wake.BLOCK)
+                mic.recorder.assert_called_once_with(samplerate=wake.RATE, blocksize=expected)
 
 
 class StereoMixTest(unittest.TestCase):

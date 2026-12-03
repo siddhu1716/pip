@@ -19,12 +19,24 @@ STEPS = (
     ("Meet Pip", "Meet your desk companion", "Pip lives at the edge of your screen. Click Sprout to chat, or call out while you work."),
     ("Microphone", "Let Pip hear you", "Check the microphone you’ll use for questions. Your computer may ask for permission when you start the check."),
     ("Screen help", "Choose what Pip can see", "Point to a window or circle part of your screen when you want help. Pip attaches that selection to your question."),
-    ("Wake phrase", "Practice calling Pip", "Record three short takes. Say “Hey Pip” once each time the listening prompt appears. Each take is checked on this device and then discarded."),
+    ("Wake phrase", "Practice calling Pip", "Select the next microphone. When it says “Listening”, say “Hey Pip” once. A green check means Pip recognized that call."),
     ("Voice", "Choose Pip’s voice", "Pick a voice and hear a short introduction. You can change it here anytime."),
     ("First request", "Give Pip a first task", "Try an app or folder name you already use. Pip will open it here and tell you what happened."),
 )
 PAPER, WHITE, INK, MUTED, GREEN, PALE = "#f3f6f2", "#ffffff", "#192e29", "#4d645c", "#195741", "#e0ede4"
 FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
+
+
+def microphone_icon(parent, background):
+    from PIL import Image, ImageDraw, ImageTk
+    image = Image.new("RGBA", (80, 80))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((2, 2, 77, 77), fill=background)
+    draw.rounded_rectangle((33, 17, 47, 42), radius=7, fill=WHITE)
+    draw.arc((24, 24, 56, 52), start=0, end=180, fill=WHITE, width=4)
+    draw.line((40, 51, 40, 60), fill=WHITE, width=4)
+    draw.line((32, 60, 48, 60), fill=WHITE, width=4)
+    return ImageTk.PhotoImage(image.resize((40, 40), Image.Resampling.LANCZOS), master=parent)
 
 
 class DesktopSetup(tk.Toplevel):
@@ -44,6 +56,7 @@ class DesktopSetup(tk.Toplevel):
         self.message = tk.StringVar(self)
         self.page = self.saved_number("setup_step", len(STEPS)-1) if not app.j.get("setup_complete") else 0
         self.count = self.saved_number("setup_heard", 3)
+        self.call_icons = {}
         from PIL import Image, ImageTk
         with Image.open(ROOT / "art/desk.png") as sheet:
             cell = sheet.width // 3
@@ -68,10 +81,14 @@ class DesktopSetup(tk.Toplevel):
         return item
 
     def button(self, parent, words, call, *, primary=False, side=None):
-        b = tk.Button(parent, text=words, command=call, font=(FONT, 10, "bold"), relief="flat",
-                      bg=GREEN if primary else PALE, fg=WHITE if primary else GREEN,
-                      highlightthickness=2, highlightcolor=GREEN, highlightbackground=parent["bg"],
-                      borderwidth=0, padx=12, pady=5, cursor="hand2", takefocus=True)
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            b = ttk.Button(parent, text=words, command=call, takefocus=True,
+                           default="active" if primary else "normal")
+        else:
+            b = tk.Button(parent, text=words, command=call, font=(FONT, 10, "bold"), relief="flat",
+                          bg=GREEN if primary else PALE, fg=WHITE if primary else GREEN,
+                          highlightthickness=2, highlightcolor=GREEN, highlightbackground=parent["bg"],
+                          borderwidth=0, padx=12, pady=5, cursor="hand2", takefocus=True)
         b.pack(side=side or "top", anchor="w", padx=(0, 5), pady=2)
         return b
 
@@ -112,7 +129,10 @@ class DesktopSetup(tk.Toplevel):
         tk.Label(card, textvariable=self.message, bg=WHITE, fg=GREEN, font=(FONT, 11), wraplength=425,
                  justify="left", anchor="w").pack(fill="x", pady=(4, 0))
         (self.welcome, self.microphone, self.screen, self.practice, self.voice, self.trial)[self.page]()
-        self.next_button.focus_set()
+        if self.page == 3 and self.record_call is not None:
+            self.record_call.focus_set()
+        else:
+            self.next_button.focus_set()
 
     def welcome(self):
         self.text(self.body, "“Open VS Code.”", 16, GREEN, True)
@@ -161,16 +181,38 @@ class DesktopSetup(tk.Toplevel):
 
     def practice(self):
         self.text(self.body, f"{self.count} of 3 calls recognized", 14, GREEN, True)
-        if self.count < 3:
-            if wake_keyword.installed():
-                self.button(self.body, f"Record take {self.count+1}", lambda: self.start_check("practice"), primary=True)
+        self.record_call = None
+        if not self.call_icons:
+            for state, color in (("ready", "#435b6e"), ("waiting", "#697278"), ("heard", "#187643")):
+                self.call_icons[state] = microphone_icon(self, color)
+        row = tk.Frame(self.body, bg=WHITE)
+        row.pack(fill="x", pady=(2, 9))
+        installed = wake_keyword.installed()
+        self.call_tiles = []
+        for index in range(3):
+            number = index + 1
+            if index == self.count and installed:
+                tile = ttk.Button(row, text=f"Record {number}", image=self.call_icons["ready"], compound="top",
+                                  takefocus=True, command=lambda: self.start_check("practice"))
+                tile.accessibility_label = f"Record wake call {number}"
+                self.record_call = tile
             else:
-                self.button(self.body, "Download the offline wake model", self.install_wake)
-        else:
+                heard = index < self.count
+                tile = tk.Label(row, text=f"✓ Heard {number}" if heard else f"Call {number}",
+                                image=self.call_icons["heard" if heard else "waiting"], compound="top",
+                                bg=WHITE, fg=GREEN if heard else MUTED, font=(FONT, 11))
+                tile.accessibility_label = f"Wake call {number}, " + ("recognized" if heard else "waiting")
+            row.columnconfigure(index, weight=1, uniform="call")
+            tile.grid(row=0, column=index, padx=4, sticky="ew")
+            self.call_tiles.append(tile)
+        if self.count < 3 and not installed:
+            self.button(self.body, "Download the offline wake model", self.install_wake)
+        elif self.count == 3:
             self.button(self.body, "Practice again", self.reset_practice)
         self.wake_choice = tk.BooleanVar(self, self.app.wake_enabled.get())
         tk.Checkbutton(self.body, text="Listen for “Hey Pip” while Pip is running", variable=self.wake_choice,
-                       command=self.save_wake, bg=WHITE, anchor="w", font=(FONT, 11),
+                       command=self.save_wake, bg=WHITE, fg=INK, activebackground=WHITE, activeforeground=INK,
+                       disabledforeground=MUTED, anchor="w", font=(FONT, 11),
                        state="normal" if self.count == 3 or self.wake_choice.get() else "disabled").pack(fill="x")
 
     def reset_practice(self):
@@ -238,6 +280,8 @@ class DesktopSetup(tk.Toplevel):
             while not events.empty():
                 event = events.get()
                 if event == "ready":
+                    if mode == "practice" and self.record_call is not None:
+                        self.record_call.configure(text="Listening…")
                     self.message.set("Listening now. Say “Hey Pip”." if mode == "practice" else "Checking input…")
                 elif event in ("heard", "missed") or event.startswith("error ") or event == "end":
                     self.stop_check()
@@ -249,6 +293,8 @@ class DesktopSetup(tk.Toplevel):
                     elif event == "heard":
                         self.message.set("Microphone ready. Pip could open your input.")
                     elif event == "missed":
+                        if self.record_call is not None:
+                            self.record_call.configure(text=f"Retry {self.count+1}")
                         self.message.set("Pip didn’t hear “Hey Pip”. Try once more after the listening prompt.")
                     else:
                         self.message.set("Pip couldn’t use the microphone. Check microphone access and your selected input.")
@@ -264,6 +310,8 @@ class DesktopSetup(tk.Toplevel):
             if self.process.poll() is None:
                 self.process.kill()
             self.process = None
+        if self.page == 3 and self.record_call is not None:
+            self.record_call.configure(text=f"Record {self.count+1}")
 
     def voice(self):
         saved = self.app.j.get("desktop_voice") or "default"
@@ -277,7 +325,8 @@ class DesktopSetup(tk.Toplevel):
         bar.pack(fill="x")
         for name in ("On this device", "Cloud"):
             tk.Radiobutton(bar, text=name, variable=self.kind, value=name, command=self.voice_options,
-                           bg=WHITE, font=(FONT, 11)).pack(side="left")
+                           bg=WHITE, fg=INK, activebackground=WHITE, activeforeground=INK,
+                           font=(FONT, 11)).pack(side="left")
         self.options = tk.Frame(self.body, bg=WHITE)
         self.options.pack(fill="x")
         self.voice_options()
