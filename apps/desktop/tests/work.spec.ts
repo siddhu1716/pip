@@ -121,3 +121,28 @@ test("confirm a retry and rollback, search imported notes and explicitly open th
   await expect(page.getByText("Import rolled back.")).toBeVisible();
   await expect(page.getByText("No imported saves found")).toBeVisible();
 });
+
+test("find and open an imported save from the everyday Desk after leaving the import screen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile import" }).click();
+  await page.getByRole("button", { name: "Choose old Pip folder" }).click();
+  await page.getByRole("button", { name: "Confirm import" }).click();
+  await expect(page.getByText("Profile imported.")).toBeVisible();
+  await page.getByRole("button", { name: "Screenshots", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search saved screenshots" });
+  await search.fill("spacing");
+  const saved = page.getByRole("article").filter({ hasText: "Hinge specification" });
+  await expect(saved.getByText("Compare the screw spacing")).toBeVisible();
+  await expect(saved.getByText("Desktop", { exact: true })).toBeVisible();
+  await expect(saved.getByText("Matched reason")).toBeVisible();
+  await saved.getByRole("button", { name: "Open link" }).click();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("opened")!))).toEqual({ importId: 4, id: "l" });
+  await page.getByRole("button", { name: "Profile import" }).click();
+  await page.getByRole("button", { name: "Undo import" }).click();
+  await page.getByRole("button", { name: "Confirm rollback" }).click();
+  await expect(page.getByText("Import rolled back.")).toBeVisible();
+  await page.getByRole("button", { name: "Screenshots", exact: true }).click();
+  await expect(search).toHaveValue("spacing");
+  await expect(page.getByText("No matching screenshots")).toBeVisible();
+  await expect(saved).toHaveCount(0);
+});
