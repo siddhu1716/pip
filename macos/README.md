@@ -23,4 +23,6 @@ The library is stored in `~/Library/Application Support/Pip/MacPreview/library.s
 
 Save a project checkpoint and choose **25 min** or **50 min** under **Project focus**. The menu bar shows the remaining minutes even after the popover closes. The session keeps its original project, next step, and deadline through sleep or relaunch. Choose **Finish early** to end it.
 
+When starting focus with the saved-items search clear, Sprout selects one related note or link if it finds a word match. Words in the next step count more than words in the project title. You can copy the selected item or open a selected link.
+
 **Copy checkpoint** copies the saved project and next step as plain text. In the matching iOS build, open **My Pip → Mac checkpoint → Paste** to keep an offline copy. Universal Clipboard can carry the text between nearby devices signed in to the same Apple Account with Handoff enabled. You can also transfer the text yourself. Paste again after editing the checkpoint on Mac.

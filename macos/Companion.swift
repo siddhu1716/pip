@@ -149,9 +149,15 @@ final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataS
 
     @objc private func startFocus(_ sender: NSButton) {
         do {
-            _ = try library.startFocus(minutes: sender.tag)
+            let session = try library.startFocus(minutes: sender.tag)
             feedback.stringValue = ""
             refreshFocus()
+            if query.stringValue.isEmpty, let related = session.relatedItem(in: items),
+               let index = items.firstIndex(where: { $0.id == related.id }) {
+                results.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+                results.scrollRowToVisible(index)
+                feedback.stringValue = "Selected a saved item for this focus session."
+            }
         } catch { feedback.stringValue = error.localizedDescription }
     }
 

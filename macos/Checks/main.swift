@@ -27,6 +27,10 @@ if args[2] == "save" {
     let active = try ui.library.activeFocus()!
     precondition(active.project == "Desk lamp" && active.step == "Measure the hinge")
     precondition(!ui.finishButton.isHidden && ui.focusLabel.stringValue.contains("25 min"))
+    precondition(ui.results.selectedRow >= 0 && ui.items[ui.results.selectedRow].text == "Brass hinge prototype")
+    precondition(active.relatedItem(in: [SavedItem(id: 3, text: "The weekend plans")]) == nil)
+    let ties = [SavedItem(id: 9, text: "HINGE sketches"), SavedItem(id: 7, text: "Hinge models")]
+    precondition(active.relatedItem(in: ties)?.id == 9)
     let repeated = try ui.library.startFocus(minutes: 50)
     precondition(repeated.id == active.id && repeated.deadline == active.deadline)
     precondition(ui.items.count == 2 && ui.input.stringValue.isEmpty)

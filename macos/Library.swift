@@ -16,6 +16,31 @@ struct ProjectFocus {
     let project: String
     let step: String
     let deadline: Date
+
+    func relatedItem(in items: [SavedItem]) -> SavedItem? {
+        let common: Set<String> = ["an", "and", "are", "as", "at", "be", "by", "do", "for", "from",
+                                   "in", "is", "it", "my", "of", "on", "or", "our", "that", "the",
+                                   "this", "to", "with"]
+        func words(_ text: String) -> Set<String> {
+            let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            return Set(folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { $0.count > 1 }).subtracting(common)
+        }
+        let stepWords = words(step)
+        let projectWords = words(project)
+        var best: SavedItem?
+        var bestScore = 0
+        // Library order is newest first, so ties keep the most recent save.
+        for item in items {
+            let terms = words(item.text)
+            let score = 2 * stepWords.intersection(terms).count + projectWords.intersection(terms).count
+            if score > bestScore {
+                best = item
+                bestScore = score
+            }
+        }
+        return best
+    }
 }
 
 final class Library {
