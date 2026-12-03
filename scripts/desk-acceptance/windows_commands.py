@@ -123,12 +123,18 @@ def exercise(executable, work, picker_folder, evidence):
         # A fresh WebView profile gives this host its own debugging port and job;
         # both launches still use the same native Pip index and provider settings.
         profile = work / ("commands-restarted" if enabled else "commands-first")
+        microphone = None
+        if enabled and os.environ.get("PIP_QA_EDITOR"):
+            from windows_spoken_launch import microphone_file
+
+            microphone = microphone_file(work)
         with launch(
             executable,
             profile,
             picker_folder,
             extra_env=env,
             accounting_job=accounting_job,
+            microphone=microphone,
         ) as (desk, pid, _):
             press_button(desk, "Commands and sessions")
             if not enabled:
@@ -180,22 +186,12 @@ def exercise(executable, work, picker_folder, evidence):
                         f"name: Cached session {i}\n"
                     )
                 press_button(desk, "Show all and refresh")
-                port = profile.with_suffix(".qa-port").read_text()
-                subprocess.run(
-                    [
-                        "node",
-                        Path(__file__).with_name("windows_session_performance.mjs"),
-                        port,
-                        evidence / "windows-session-performance.json",
-                    ],
-                    check=True,
-                    timeout=180,
-                )
+                measure_session_form(desk, evidence)
                 if os.environ.get("PIP_QA_EDITOR"):
-                    from windows_spoken_launch import exercise as spoken_launch
+                    from windows_spoken_launch import native_launch
 
                     measure_tracking_idle(accounting_job, pid, evidence)
-                    spoken_launch(port, evidence)
+                    native_launch(desk, evidence)
 
     check(False)
     import win32job
@@ -221,6 +217,68 @@ def exercise(executable, work, picker_folder, evidence):
             }
         )
     )
+
+
+def measure_session_form(desk, evidence):
+    from pywinauto.uia_defines import IUIA
+    from windows import control, fill, wait_for
+    import statistics
+
+    uia = IUIA().iuia
+    root = desk.element_info.element
+    named = lambda label: uia.CreatePropertyCondition(30005, label)
+    # This last fixture is created only after the Desk restarts. Count all rows
+    # before timing to verify that discovery and the cross-surface merge finished.
+    wait_for(
+        lambda: root.FindFirst(4, named("Cached session 195")),
+        "200 indexed fixtures",
+        timeout=90,
+    )
+    assert root.FindAll(4, named("Open session")).Length == 200
+    field = control(desk, "Ask Pip", "Edit")
+    ask = control(desk, "Ask", "Button")
+    feedback = root.FindFirst(4, uia.CreatePropertyCondition(30003, 50017))  # StatusBar
+    if not feedback:
+        raise AssertionError("The installed command form has no status feedback")
+
+    def submit(query, expected):
+        fill(field, query)
+        result = named(expected)
+        assert not feedback.FindFirst(4, result), "Timing requires a change of result"
+        start = time.perf_counter()
+        ask.iface_invoke.Invoke()
+        while not feedback.FindFirst(4, result):
+            if time.perf_counter() - start > 10:
+                raise AssertionError(f"Missing result for {query}")
+            time.sleep(0.005)
+        return (time.perf_counter() - start) * 1000
+
+    def describe(values):
+        return {
+            "n": len(values),
+            "median_ms": round(statistics.median(values), 2),
+            "p95_ms": round(sorted(values)[(len(values) * 95 + 99) // 100 - 1], 2),
+        }
+
+    all_rows, attention = [], []
+    for _ in range(25):
+        all_rows.append(submit("show my sessions", "200 matching sessions."))
+        attention.append(
+            submit("which sessions need me?", "Shared fix · Needs your input")
+        )
+    assert root.FindAll(4, named("Open session")).Length == 1
+    result = {
+        "sessions": 200,
+        "show_all": describe(all_rows),
+        "needs_input": describe(attention),
+        "method": "Installed native Ask button dispatch to changed accessible command result",
+    }
+    (evidence / "windows-session-performance.json").write_text(
+        json.dumps(result, indent=2)
+    )
+    print("Installed session form", result, flush=True)
+    if max(result[key]["p95_ms"] for key in ("show_all", "needs_input")) >= 500:
+        raise AssertionError("Installed session queries reached 500 ms p95")
 
 
 def measure_tracking_idle(job, pid, evidence):

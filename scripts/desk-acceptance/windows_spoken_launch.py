@@ -3,9 +3,10 @@
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import time
+import wave
+from concurrent.futures import ThreadPoolExecutor
 
 
 FIXTURE = Path(__file__).with_name("fixtures") / "open-vs-code.wav"
@@ -42,7 +43,20 @@ def measure_recognition(helpers, evidence):
     print("Installed speech recognition", result, flush=True)
 
 
-def exercise(port, evidence):
+def microphone_file(work):
+    # Leave time for the packaged WebView to attach its AudioWorklet to the
+    # newly opened virtual device before the first word starts.
+    path = work / "command-microphone.wav"
+    with wave.open(str(FIXTURE)) as source, wave.open(str(path), "wb") as fixture:
+        fixture.setparams(source.getparams())
+        fixture.writeframes(b"\0" * source.getframerate() * source.getsampwidth())
+        fixture.writeframes(source.readframes(source.getnframes()))
+    return path
+
+
+def native_launch(desk, evidence):
+    from windows import control, press_button
+    from pywinauto.uia_defines import IUIA
     import win32api
     import win32gui
     import win32process
@@ -77,32 +91,44 @@ def exercise(port, evidence):
     if editor_window():
         raise AssertionError("The spoken-launch test needs a fresh editor window")
     out = evidence / "windows-spoken-launch.json"
-    with subprocess.Popen(
-        ["node", Path(__file__).with_suffix(".mjs"), port, FIXTURE, out]
-    ) as driver:
-        deadline = time.monotonic() + 40
-        visible = None
+
+    def visible_time():
+        deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
-            if visible is None and editor_window():
-                visible = time.time_ns() // 1_000_000
-            if driver.poll() is not None and (driver.returncode or visible is not None):
-                break
+            if editor_window():
+                return time.perf_counter()
             time.sleep(0.025)
-        if driver.poll() is None:
-            driver.kill()
-        if driver.wait() or visible is None:
-            raise AssertionError(
-                "The installed Desk did not open a visible Microsoft VS Code window"
-            )
-    trace = json.loads(out.read_text())
-    if trace["end_ms"] > visible or trace["ack_ms"] < trace["end_ms"]:
-        raise AssertionError("Inconsistent spoken launch observation times")
-    trace.update(
-        end_to_visible_ms=visible - trace["end_ms"],
-        visible_ms=visible,
-        voice="Microsoft David Desktop, synthetic fixture",
-        target="Microsoft VS Code",
-        method="Synthetic microphone stream, normal Talk and Finish controls, native Windows app and visible top-level window",
-    )
+        raise AssertionError(
+            "No visible signed VS Code window received the spoken launch"
+        )
+
+    uia = IUIA().iuia
+    root = desk.element_info.element
+    ack = uia.CreatePropertyCondition(30005, "Opening VS Code.")
+    field = control(desk, "Ask Pip", "Edit")
+    press_button(desk, "Talk")
+    finish = control(desk, "Finish speaking", "Button")
+    with wave.open(str(FIXTURE)) as source:
+        time.sleep(1 + source.getnframes() / source.getframerate())
+    with ThreadPoolExecutor(1) as observer:
+        window = observer.submit(visible_time)
+        released = time.perf_counter()
+        finish.iface_invoke.Invoke()
+        while not root.FindFirst(4, ack):
+            if time.perf_counter() - released > 15:
+                raise AssertionError(
+                    f"No launch acknowledgement. Transcript: {field.iface_value.CurrentValue!r}"
+                )
+            time.sleep(0.01)
+        accepted = time.perf_counter()
+        visible = window.result(timeout=20)
+    trace = {
+        "heard": field.iface_value.CurrentValue,
+        "release_to_dispatch_ack_ms": round((accepted - released) * 1000, 1),
+        "release_to_visible_ms": round((visible - released) * 1000, 1),
+        "voice": "Microsoft David Desktop, synthetic fixture",
+        "target": "Microsoft VS Code",
+        "method": "File-backed WebView microphone, native Talk and Finish controls, visible window matched by signed executable",
+    }
     out.write_text(json.dumps(trace, indent=2), encoding="utf-8")
     print("Installed spoken launch", trace, flush=True)
