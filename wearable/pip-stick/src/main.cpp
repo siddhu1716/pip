@@ -35,7 +35,13 @@ void gesture(const char* event, const char* name, uint32_t now) {
     if (Serial) Serial.printf("PIP/1 EVENT %s\n", event);
 }
 
-void onLine(const char* line) {
+void onLine(char* line) {
+#ifdef PIP_CORES3
+    if (const char* reply = pip_setup::usbReply(line, corelink::configure)) {
+        Serial.println(reply);
+        return;
+    }
+#endif
     if (strcmp(line, "PIP/1 HELLO") == 0) {
         Serial.println("PIP/1 READY");
         return;
@@ -48,7 +54,11 @@ void onLine(const char* line) {
 }
 
 void readDesk() {
+#ifdef PIP_CORES3
+    static char line[320];
+#else
     static char line[48];
+#endif
     static size_t length = 0;
     static bool overflow = false;
     for (int budget = 128; budget && Serial.available(); --budget) {
@@ -58,6 +68,9 @@ void readDesk() {
                 line[length] = '\0';
                 onLine(line);
             }
+#ifdef PIP_CORES3
+            memset(line, 0, length);
+#endif
             length = 0;
             overflow = false;
         } else if (ch != '\r') {
