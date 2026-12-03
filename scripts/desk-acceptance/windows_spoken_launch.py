@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 import wave
@@ -55,6 +56,16 @@ def microphone_file(work):
     return path
 
 
+def microphone_args(path):
+    # WebView2 forwards these switches as Windows arguments. Embedded quotes
+    # in the filename make Chromium open a different path and deliver silence.
+    return subprocess.list2cmdline([
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+        f"--use-file-for-fake-audio-capture={path.resolve(strict=True)}%noloop",
+    ])
+
+
 @contextmanager
 def hosted_microphone(executable, path):
     if path is None:
@@ -74,10 +85,7 @@ def hosted_microphone(executable, path):
             "The virtual device is limited to the disposable installed Desk test"
         )
     key_name = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
-    flags = (
-        "--use-fake-device-for-media-stream --use-fake-ui-for-media-stream "
-        f'--use-file-for-fake-audio-capture="{path.resolve(strict=True)}%noloop"'
-    )
+    flags = microphone_args(path)
     with winreg.CreateKeyEx(
         winreg.HKEY_LOCAL_MACHINE,
         key_name,

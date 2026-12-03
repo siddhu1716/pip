@@ -100,8 +100,8 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
         webview_profile.with_suffix(".qa-port").write_text(str(port))
         browser_args += f" --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
         if microphone:
-            browser_args += (" --use-fake-device-for-media-stream --use-fake-ui-for-media-stream "
-                             f'--use-file-for-fake-audio-capture="{microphone.resolve(strict=True)}%noloop"')
+            from windows_spoken_launch import microphone_args
+            browser_args += " " + microphone_args(microphone)
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=browser_args)
     if extra_env:
