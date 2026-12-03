@@ -43,7 +43,7 @@ On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Star
 1. Right-click Pip → **Open desk**. Set the project to `Workshop`, enter `Choose a hinge finish` as the next step, then **Save checkpoint**.
 2. Choose **Try virtual board**. Its two-eye screen previews the K150 at 240 × 135. Try **A · Pet**, **Shake** and **Tap tag · Start focus**. The gestures use the desktop USB protocol handler. The simulated tag sends the same HTTP request as an iPhone Shortcut to start desk focus. An actual iPhone is needed to check phone-side Focus and app blocking.
 3. Enter `Workshop hinge finish: saffron enamel` and choose **Send link or note**. Or use **Send image…** with your own screenshot. The preview submits it through the real phone receiver, bound to this PC, into your normal SQLite library.
-4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` Pip uses the installed local model by default. For offline recall, type `/find hinge`. Quit and restart Pip and repeat that lookup.
+4. Press **B · Revisit**. Open **Talk** and ask `Which finish did I save for the workshop hinge?` Pip uses the installed local model by default. For offline recall, ask “find my saved hinge note”. Quit and restart Pip and repeat that lookup.
 5. For a spoken turn, use **Talk → Ask aloud**, speak a question, then **Stop & ask**. Pip transcribes using Windows speech, includes matching saves in the model request, and speaks the answer through the PC. **Dictate** lets you review the words before sending.
 
 ## Start on Windows
@@ -51,7 +51,7 @@ On a new PC run **Set up Pip.cmd** once for local inference. Double-click **Star
 1. Install Python 3 with Tk. The desktop app has been exercised on Windows with Python 3.12.
 2. Clone the repository and double-click **Start Pip.cmd**. If an older copy of Pip is running, right-click its character and choose **Quit Pip** first. Both copies use the same local journal.
 3. Copy a reel link or take a screenshot with **Win + Shift + S**. Right-click the character, choose **Save to Pip**, add a short reason, and click **Paste link or screenshot**.
-4. Use **Desk** to save a checkpoint, or type `/find magnetic clip` in **Talk**. **Revisit a save** rotates through earlier saves for the active project.
+4. Use **Desk** to save a checkpoint, or ask “find my saved magnetic clip” in **Talk**. **Revisit a save** rotates through earlier saves for the active project.
 
 For daily phone capture, forward a message, reel or screenshot to Pip's private Telegram bot, or use an iPhone NFC Shortcut to start focus and send an explicitly copied item over Wi-Fi. [One-time phone setup and local memory sync](PHONE_SETUP.md)
 

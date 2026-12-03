@@ -103,7 +103,7 @@ class PhoneCaptureTest(unittest.TestCase):
             path.write_bytes(b"original screenshot")
             return path
         client.download.side_effect = download
-        send(1,text="/pair " + inbox.state()["code"])
+        send(1,text=inbox.state()["code"])
         send(2,text="https://example.org/latch\nkeep the brass latch specification")
         send(3,photo=[{"file_id":"original-photo","width":100,"height":90}],caption="magnetic torsion diagram")
         with patch("saved_items.windows_capture",return_value="dimensions"):
@@ -120,8 +120,8 @@ class PhoneCaptureTest(unittest.TestCase):
         self.assertTrue(all(data["text"].startswith("Saved") for method,data in outgoing))
         self.lib.link("https://example.org/latch","private unshared client note")
         self.lib.message("desktop-only zirconium",origin="Telegram")
-        send(4,text="/find latch")
-        send(5,text="/find torsion")
+        send(4,text="Show me the latch link")
+        send(5,text="Can you find my torsion screenshot?")
         send(6,text="/find zirconium")
         send(7,owner=77,text="/find latch")
         send(8,text="/find unshared")

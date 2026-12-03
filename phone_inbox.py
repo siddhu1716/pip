@@ -86,9 +86,9 @@ class PhoneInbox:
         state=self.bot.state()
         if state["owner"]:
             return self.app.tell("Paired. Forward a message, photo or reel to your personal bot.")
-        self.app.copy("/pair "+state["code"])
+        self.app.copy(state["code"])
         self.next_poll=0
-        self.app.tell("Pairing command copied. Send it in your bot’s private Telegram chat, then forward an item.")
+        self.app.tell("Pairing code copied. Paste it in your bot’s private chat, then share an item.")
 
     def pause(self):
         self.app.j.set("telegram_enabled","off")

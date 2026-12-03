@@ -14,6 +14,16 @@ from saved_items import IMAGES, VIDEOS, tokens
 MAX_FILE = 20_000_000
 
 
+def recall_words(message):
+    text = message.get("text", "").strip()
+    if message.get("forward_origin") or re.search(r"https?://", text, re.I):
+        return None
+    match = re.fullmatch(r"(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?"
+                         r"(?:/find|find|show(?: me)?|bring back|pull up|where (?:was|is)|what was)"
+                         r"(?:\s+(.+?))?[?.!]*", text, re.I | re.S)
+    return (match[1] or "") if match else None
+
+
 class TelegramError(Exception):
     def __init__(self, message, status=None):
         super().__init__(message)
@@ -126,17 +136,27 @@ class TelegramInbox:
 
     def recall(self, owner, query):
         terms = tokens(query)
+        wants_image = bool(re.search(r"\b(screenshots?|images?|photos?|pictures?)\b", query, re.I))
+        wants_link = bool(re.search(r"\b(links?|reels?)\b", query, re.I))
+        terms -= {"photo","photos","image","images","picture","pictures"}
         best = None
         best_score = 0
         with self.lib.connection() as db:
             shares = db.execute("""SELECT * FROM telegram_share WHERE bot=? AND owner=? ORDER BY message_id DESC""",
                                 (self.bot,owner))
             for share in shares:
+                image = share["media_kind"] == "photo" or Path(share["filename"]).suffix.lower() in IMAGES
+                if wants_image and not image:
+                    continue
+                if wants_link and not re.search(r"https?://", share["body"], re.I):
+                    continue
                 score = len(terms & tokens(share["body"] + " " + share["filename"]))
+                if not terms and (wants_image or wants_link):
+                    score = 1
                 if score > best_score:
                     best, best_score = share, score
         if best is None:
-            return "sendMessage", {"text": "No matching share in this chat. Try /find with a word from its caption, filename or message."}
+            return "sendMessage", {"text": "No matching share in this chat. Try asking “find my hinge screenshot” with a word you remember."}
         kind = best["media_kind"]
         if kind:
             return "send" + kind.capitalize(), {kind: best["file_id"], "caption": best["body"]}
@@ -169,18 +189,19 @@ class TelegramInbox:
             owner=state["owner"]
             private=chat.get("type")=="private" and chat.get("id") == message.get("from",{}).get("id") and chat.get("id")
             if private and owner is None:
-                if secrets.compare_digest(message.get("text","").encode(),("/pair "+state["code"]).encode()):
+                pairing = message.get("text","").strip().removeprefix("/pair ")
+                if secrets.compare_digest(pairing.encode(),state["code"].encode()):
                     owner=chat["id"]
                     notices.append("Telegram paired. Forward a link or photo to your bot.")
             elif private and chat["id"]==owner:
                 try:
-                    command, _, query = message.get("text","").strip().partition(" ")
-                    if command.casefold() == "/find":
+                    query = recall_words(message)
+                    if query is not None:
                         method, data = self.recall(owner, query)
                         self.reply(owner, method, data, notices)
                     elif ident := self.import_message(message,project):
                         saved.append(ident)
-                        self.reply(owner, "sendMessage", {"text": "Saved to Pip. Use /find to get it back."}, notices)
+                        self.reply(owner, "sendMessage", {"text": "Saved to Pip."}, notices)
                 except ValueError as exc:
                     notices.append(str(exc))
             with self.lib.connection() as db:

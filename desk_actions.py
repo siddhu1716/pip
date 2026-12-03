@@ -25,6 +25,8 @@ class DeskActions:
         self.selecting = False
         self.cancel_selection = None
         self.matches = []
+        self.shown_match = None
+        self.awaiting_open_name = False
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
     def mode(self):
@@ -231,21 +233,51 @@ class DeskActions:
     def open_original(self):
         if not self.matches:
             return self.app.pocket_message.set("Find a saved item first.")
-        item = self.matches[0]
+        self.open_item(self.matches[0], self.app.pocket_message.set)
+
+    def open_item(self, item, notify):
         if item["kind"] == "Link":
             webbrowser.open(item["source"])
         elif item["kind"] == "Note":
-            self.app.pocket_message.set(item["source"])
+            notify(item["source"])
+            return
         else:
             os.startfile(self.app.library.media / item["source"])
+        notify("Opened " + item["title"] + ".")
 
     def report_search(self, items):
         self.matches = items
+        self.shown_match = items[0] if items else None
         if not items:
             return "No matching saves."
-        return self.app.library.describe(items[0], 350) + "\n\n+  ·  Open found original"
+        return self.app.library.describe(items[0], 350) + '\n\nSay “open this” to see the original.'
 
     def handle(self, words, notify):
+        shown = self.shown_match
+        self.shown_match = None
+        utterance = words.casefold().strip(" ?!.,")
+        if re.fullmatch(r"(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?open "
+                        r"(?:it|this|that)(?: (?:one|thing|item|save|link|screenshot))?(?:,? please)?", utterance):
+            selected = self.app.saved.selected() if self.app.saved.frame.winfo_viewable() else None
+            item = None if self.region is not None else (shown or selected)
+            if item:
+                try:
+                    self.open_item(item, notify)
+                except (OSError, ValueError) as error:
+                    notify(str(error))
+            else:
+                self.awaiting_open_name = True
+                notify("What would you like me to open?")
+            return True
+        if self.awaiting_open_name:
+            self.awaiting_open_name = False
+            if utterance in ("cancel", "never mind", "nevermind"):
+                notify("Okay.")
+                return True
+            if not re.match(r"^(open|launch|start|find|show|check|is|what|why|how|save|stop|finish)\b", utterance):
+                words = "Open " + words
+            if self.region is not None and re.match(r"^(open|launch|start)\s", words, re.I):
+                self.drop_region()
         if self.region is None and words.casefold().strip(" .?!").replace("’", "'") in (
             "today's save", "show today's save", "show me today's save", "revisit a save",
         ):
@@ -263,7 +295,8 @@ class DeskActions:
             self.app.open_workspace_tools()
             notify("Tools and sessions opened.")
             return True
-        if self.region is None:
+        if self.region is None or re.match(r"^(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?"
+                                           r"(?:please )?(?:open|launch)\b", words, re.I):
             from windows_actions import workspace_request
             try:
                 if workspace_request(self.app, words, notify):

@@ -55,7 +55,7 @@ class ProjectContinuityTest(unittest.TestCase):
                     app.spoken_question("Open my project folder", replies.append)
                 self.assertIn("File Explorer", replies[-1])
                 self.assertEqual(Path(launch.call_args.args[0]), Path(os.environ["SystemRoot"]) / "explorer.exe")
-                self.assertEqual(Path(launch.call_args.kwargs["arguments"].strip('"')), workspace)
+                self.assertTrue(workspace.samefile(Path(launch.call_args.kwargs["arguments"].strip('"'))))
                 app.mini.resume_menu.invoke("Windmill")
                 app.root.update()
                 self.assertIsNone(app.hint_id)

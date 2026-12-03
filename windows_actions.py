@@ -2,6 +2,7 @@
 
 import ctypes
 from ctypes import wintypes
+import json
 import os
 from pathlib import Path
 import re
@@ -23,7 +24,7 @@ FOLDERS = {
     "pictures": "33E28130-4E1E-4676-835A-98395C3BC3BB",
 }
 EXAMPLES = (
-    "Open VS Code in Downloads\nOpen a folder\nOpen a new Claude Code session in Documents\n"
+    "Open VS Code\nOpen my project folder\nOpen Claude Code\nOpen Downloads\n"
     "Resume Copilot session Workshop\nIs my Copilot session Workshop done?\n"
     "Check my sessions\nSwitch to VS Code\nSave a note: measure the hinge\nStart focus for 25 minutes"
 )
@@ -46,7 +47,7 @@ def dialog_parent(app):
     return panel if panel and panel.visible else app.root
 
 
-def choose_folder(app, value):
+def matching_folders(app, value):
     text = (value or "").strip().strip('"')
     name = re.sub(r"^(?:my|the) ", "", text.casefold()).removesuffix(" folder")
     if name in ("project", "current project") and app.j.get("project"):
@@ -66,14 +67,19 @@ def choose_folder(app, value):
                         paths.add(candidate.resolve())
                 except OSError:
                     continue
-        if len(paths) == 1:
-            folder = paths.pop()
-        else:
-            chosen = filedialog.askdirectory(parent=dialog_parent(app), mustexist=True,
-                                             title=f"Choose folder · {text}" if text else "Choose a folder")
-            if not chosen:
-                return None
-            folder = Path(chosen)
+        return sorted(paths)
+    return [folder]
+
+
+def choose_folder(app, value):
+    paths = matching_folders(app, value)
+    if len(paths) == 1:
+        folder = paths[0]
+    else:
+        chosen = filedialog.askdirectory(parent=dialog_parent(app), mustexist=True, title="Which folder?")
+        if not chosen:
+            return None
+        folder = Path(chosen)
     if not folder.is_dir():
         raise ValueError(f"Folder could not be opened: {folder}")
     return folder.resolve()
@@ -90,7 +96,7 @@ def vscode_executable():
     for candidate in candidates:
         if candidate.is_file():
             return candidate
-    raise ValueError("Install Visual Studio Code on this PC or add its bin folder to PATH.")
+    raise ValueError("I couldn't find Visual Studio Code on this PC.")
 
 
 def open_editor(folder):
@@ -98,6 +104,27 @@ def open_editor(folder):
     # spaces or command-shell metacharacters.
     os.startfile(str(vscode_executable()), arguments=subprocess.list2cmdline(
         ["--new-window"] + ([str(folder)] if folder else [])))
+
+
+def open_named_app(name):
+    # Only Windows supplies launch identifiers. The person's words are used for matching.
+    command = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
+               "ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)")
+    result = subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],
+                            capture_output=True, encoding="utf-8", errors="replace", timeout=12,
+                            creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    apps = json.loads(result.stdout)
+    query = name.casefold()
+    matches = [row for row in apps if row["Name"].casefold() == query]
+    if not matches and len(query) >= 3:
+        matches = [row for row in apps if re.search(r"\b" + re.escape(query) + r"\b",row["Name"].casefold())]
+    if len(matches) == 1:
+        app = matches[0]
+        os.startfile("shell:AppsFolder\\" + app["AppID"])
+        return f"Opened {app['Name']}.", False
+    if matches:
+        return "Which app did you mean? " + ", ".join(row["Name"] for row in matches[:5]) + ".", True
+    return "I couldn't find that name. What is the app or folder called?", True
 
 
 def change_window(action, target, exclusions, cancelled=lambda: False):
@@ -172,6 +199,15 @@ def select_sessions(app, provider=None, label=None):
 
 
 def session_request(app, command, notify):
+    bare = re.fullmatch(rf"(?:open|launch|start) ({PROVIDER})", command, re.I)
+    if bare:
+        provider = "Claude" if "claude" in bare[1].lower() else "Copilot"
+        project = app.j.get("project")
+        candidates = matching_folders(app, project) if project else []
+        folder = candidates[0] if len(candidates) == 1 and candidates[0].is_dir() else Path.home()
+        start_terminal(provider, str(folder), [])
+        notify(f"Opened {provider} in {folder.name}.")
+        return True
     check = re.fullmatch(
         rf"(?:check(?: the status of| whether| if)?|status of|what(?:'s| is) the status of|are|is|did|has|have)"
         rf" (?:my |the )?(?:({PROVIDER}|coding) )?sessions?"
@@ -235,8 +271,8 @@ def session_request(app, command, notify):
 
 
 def workspace_request(app, words, notify):
-    raw = re.sub(r"^(?:hey pip[, ]+|pip[, ]+)?(?:please )?", "", words.strip(), flags=re.I)
-    command = raw.rstrip("?! .").replace("’", "'")
+    raw = re.sub(r"^(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?", "", words.strip(), flags=re.I)
+    command = re.sub(r",? please$", "", raw.rstrip("?! .").replace("’", "'"), flags=re.I)
     if command.casefold() in ("/actions", "windows actions", "what can you do on windows"):
         notify(EXAMPLES)
         return True
@@ -273,7 +309,7 @@ def workspace_request(app, words, notify):
                 notify("Folder selection cancelled.")
                 return True
         open_editor(folder)
-        notify(f"Opened {folder} in VS Code." if folder else "Opened VS Code.")
+        notify(f"Opened {folder.name} in VS Code." if folder else "Opened VS Code.")
         return True
     folder_match = re.fullmatch(r"open (?:a |the |my )?folder(?: (.+))?|open (?:my |the )?"
                                 r"(desktop|downloads|documents|pictures)(?: folder)?|open (?:the |my )?(.+) folder",
@@ -286,7 +322,7 @@ def workspace_request(app, words, notify):
         else:
             explorer = Path(os.environ["SystemRoot"]) / "explorer.exe"
             os.startfile(str(explorer), arguments=subprocess.list2cmdline([str(folder)]))
-            notify(f"Opened {folder} in File Explorer.")
+            notify(f"Opened {folder.name} in File Explorer.")
         return True
 
     focus = re.fullmatch(r"(?:start (?:a )?(?:desk )?focus(?: session)?(?: for)?|focus for)"
@@ -311,5 +347,23 @@ def workspace_request(app, words, notify):
         ident = app.library.message(note[1], app.j.get("project"))
         app.saved.captured(ident, "")
         notify("Saved in Pip.")
+        return True
+    named = re.fullmatch(r"(?:open|launch) (?:the |my )?(.+)", command, re.I)
+    if named:
+        name = named[1].strip()
+        folders = matching_folders(app, name)
+        if folders and all(folder.is_dir() for folder in folders):
+            folder = choose_folder(app, name) if len(folders) > 1 else folders[0]
+            if folder is None:
+                notify("Folder selection cancelled.")
+                return True
+            explorer = Path(os.environ["SystemRoot"]) / "explorer.exe"
+            os.startfile(str(explorer), arguments=subprocess.list2cmdline([str(folder)]))
+            notify(f"Opened {folder.name}.")
+            return True
+        def found(result):
+            message, app.actions.awaiting_open_name = result
+            notify(message)
+        app.task("Finding the app", lambda: open_named_app(name), found, notify)
         return True
     return False

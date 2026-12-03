@@ -5,9 +5,9 @@ After setup, the Windows pet can stay on the desktop. Received items go straight
 ## Forward from anywhere with Telegram
 
 1. Create a personal bot in Telegram's verified **@BotFather** and copy its bot token. On Windows, right-click Pip → **Open desk → iPhone → Pair Telegram / copy code**. Paste the token in that local password field. Windows encrypts it for your Windows account. You can also supply `PIP_TELEGRAM_TOKEN` through your environment.
-2. Switch to your bot's **private chat**, tap Start if needed, then send the copied `/pair …` command. Look for the paired status in Pip. Subsequent starts of Pip resume receiving.
+2. Switch to your bot's **private chat**, tap Start if needed, then paste the code Pip copied. Look for the paired status in Pip. Subsequent starts of Pip resume receiving.
 3. From Photos, Instagram, Messages, or another app, share or forward the chosen content to the bot in Telegram. Text, one web link per message, photos, and image/video attachments up to 20 MB are supported. A photo caption becomes its reason. Sharing a screenshot as a file preserves its original resolution for OCR.
-4. Wait for **Saved to Pip** in the bot conversation. Send `/find hinge` to get back the matching message, link or original Telegram attachment and caption. Use a word from the message, filename or reason. Chat recall covers shares received since this capability was added. Other chats and desktop-only notes stay private.
+4. Wait for **Saved to Pip** in the bot conversation. Ask “find my hinge screenshot” or “show me the latch link” to get back the matching message, link or original Telegram attachment and caption. Use a word from the message, filename or reason. Chat recall covers shares received since this capability was added. Other chats and desktop-only notes stay private.
 
 The bot receives updates while Windows Pip is running. Telegram holds undelivered bot updates for up to 24 hours, so use the synced Pip Inbox folder in START_HERE.txt if the PC will be offline longer. Telegram is the transport for this option; the local Wi-Fi option below sends directly to the PC. To use something from iMessage, explicitly share its text, link, or image. [Telegram Bot API](https://core.telegram.org/bots/api#getting-updates)
 
