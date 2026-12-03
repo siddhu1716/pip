@@ -27,7 +27,7 @@ final class DeskUITests: XCTestCase {
         let evidence = URL(fileURLWithPath: try XCTUnwrap(paths["evidence"]))
         let bytes = try Data(contentsOf: source)
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        let project = "Reading lamp"
+        let project = "Desk lamp"
         let reason = "Remember the brass retaining hinge"
         let app = XCUIApplication(url: appURL)
         app.launch()
@@ -55,14 +55,24 @@ final class DeskUITests: XCTestCase {
         textVisible("Saved \(source.lastPathComponent) to \(project).", in: app)
 
         app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         try FileManager.default.moveItem(at: source, to: source.deletingLastPathComponent().appendingPathComponent("moved.png"))
-        app.launch()
+        // Relaunch the installed executable with outbound IP connections denied for
+        // this process. Launch Services, XCTest and the host runner stay online.
+        let offline = Process()
+        offline.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
+        offline.arguments = ["-f", try XCTUnwrap(paths["policy"]),
+                             try XCTUnwrap(Bundle(url: appURL)?.executableURL).path]
+        try offline.run()
+        defer { if offline.isRunning { offline.terminate() } }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "The installed app did not relaunch offline")
+        XCTAssertEqual(app.processID, offline.processIdentifier, "XCTest must drive the offline process")
         let search = try control(app, types: [.searchField, .textField], names: ["Search saved screenshots", "Search by reason, project or filename"])
         search.click()
-        search.typeText("unmatched spaceflight")
+        search.typeText("missing search result")
         textVisible("No matching screenshots", in: app)
         search.typeKey("a", modifierFlags: .command)
-        search.typeText("brass retaining hinge")
+        search.typeText("retaining hinge")
         for text in [reason, project, source.lastPathComponent, "Desktop file picker", "Matched reason"] {
             textVisible(text, in: app)
         }
