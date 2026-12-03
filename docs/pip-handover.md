@@ -38,7 +38,7 @@ Every action passes policy. Reads and drafts are distinct from mutations and des
 
 **Handoff for the Mac chat**
 
-> Stay on your current Mac worktree and check `git status --short --branch`. Finish and push the Apple changes you already own, or confirm the checkout is clean and has no local-only commits. Give the owner your branch, full commit SHA and test results. Fetch `origin/codex/windows` and read its AGENTS.md, docs/pip-handover.md and docs/repo-audit.md. Review the Mac findings on PR #5. Once that PR is merged and the owner accepts Phase 0, take the shared Sprint 0 revision and validate the offline screenshot story on macOS. Put the tested revision, screenshot, result and any native fix on the shared PR.
+> The MacBook handoff is `07873a4`. Fetch origin and check your working tree for any newer local edits. After PR #5 merges, switch both chats to `codex/s0-unify`, tracking the same remote branch. Read AGENTS.md, docs/pip-handover.md and docs/repo-audit.md. Wait for the owner to accept the Phase 0 report. Then validate the first shared screenshot story on macOS, working on the same revision as Windows. Put the tested commit, screenshots, results and any native fix on the shared PR. Keep native permission and live microphone findings distinct from fixture results.
 
 ## Engineering references and decisions
 
