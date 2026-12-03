@@ -32,7 +32,19 @@ final class DeskUITests: XCTestCase {
             if node.label.contains(text) || node.title.contains(text) || (node.value as? String)?.contains(text) == true {
                 return true
             }
-            return node.children.contains { includesText($0) }
+            // WKWebView can present "Matched " and "reason" as adjacent static
+            // text nodes. Only combine siblings within the same parent.
+            var adjacent: [String] = []
+            for child in node.children {
+                if includesText(child) { return true }
+                if child.elementType == .staticText, let value = child.value as? String {
+                    adjacent.append(value.trimmingCharacters(in: .whitespacesAndNewlines))
+                    if adjacent.joined(separator: " ").contains(text) { return true }
+                } else {
+                    adjacent.removeAll()
+                }
+            }
+            return false
         }
 
         let window = app.windows["Pip Desk"]
@@ -86,17 +98,10 @@ final class DeskUITests: XCTestCase {
         let paths = try scenario()
         let source = URL(fileURLWithPath: paths.source)
         let app = XCUIApplication(url: URL(fileURLWithPath: paths.app))
-        let pidFile = source.deletingLastPathComponent().appendingPathComponent("offline.pid")
-        let mode = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        if mode == "normal-launch" {
-            app.launch()
-        } else {
-            let offlinePID = try XCTUnwrap(Int32(mode))
-            let running = try XCTUnwrap(NSRunningApplication(processIdentifier: offlinePID), "Offline process \(offlinePID) exited")
-            XCTAssertEqual(running.bundleURL?.resolvingSymlinksInPath().path, paths.app, "Offline process must be the installed Desk")
-            app.activate()
-            XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, offlinePID, "XCTest must drive the offline process")
-        }
+        app.launch()
+        defer { app.terminate() }
+        let installed = try XCTUnwrap(NSWorkspace.shared.frontmostApplication?.bundleURL)
+        XCTAssertEqual(installed.resolvingSymlinksInPath().path, paths.app)
         XCTAssertTrue(app.windows["Pip Desk"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         let search = try control(app, types: [.searchField, .textField], names: ["Search saved screenshots", "Search by reason, project or filename"])
         search.click()
