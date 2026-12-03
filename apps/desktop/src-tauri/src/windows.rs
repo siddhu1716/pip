@@ -240,7 +240,7 @@ fn speech_worker(app: &tauri::AppHandle, mode: &str) -> Result<Command, String> 
 pub fn transcribe_command(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
-    whisper: tauri::State<'_, crate::whisper::Whisper>,
+    workers: tauri::State<'_, crate::whisper::SpeechWorkers>,
 ) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(wav) = request.body() else {
         return Err("Send command audio.".into());
@@ -260,7 +260,7 @@ pub fn transcribe_command(
             .resource_dir()
             .map_err(|_| "Local speech unavailable.")?
             .join("providers");
-        let transcript = whisper.run(&dir, wav)?;
+        let transcript = workers.transcribe(&dir, wav)?;
         if transcript.is_empty() {
             return Err("No speech recognized. Try again or type a command.".into());
         }
@@ -281,6 +281,7 @@ pub fn transcribe_command(
 pub fn synthesize_reply(
     app: tauri::AppHandle,
     text: String,
+    workers: tauri::State<'_, crate::whisper::SpeechWorkers>,
 ) -> Result<tauri::ipc::Response, String> {
     if text.is_empty() || text.chars().count() > 1200 {
         return Err("This reply is too long to speak.".into());
@@ -303,11 +304,7 @@ pub fn synthesize_reply(
             return Ok(tauri::ipc::Response::new(bytes));
         }
     }
-    let bytes = run_child(
-        speech_worker(&app, "synthesize")?,
-        text.as_bytes().to_owned(),
-        Duration::from_secs(12),
-    )?;
+    let bytes = workers.synthesize(speech_worker(&app, "serve-replies")?, &text)?;
     if reusable && bytes.len() < 512 * 1024 {
         cache
             .lock()

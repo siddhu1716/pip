@@ -125,7 +125,7 @@ fn main() {
             let desk = Desk::new(&profile)?;
             let library = Arc::clone(&desk.library);
             app.manage(Mutex::new(desk));
-            app.manage(whisper::Whisper::default());
+            app.manage(whisper::SpeechWorkers::default());
             app.manage(sessions::Sessions::new(
                 &profile,
                 &app.path().resource_dir()?,

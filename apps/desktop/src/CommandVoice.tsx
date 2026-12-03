@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
+type Recording = {
+  stream: MediaStream;
+  context?: AudioContext;
+  node?: AudioWorkletNode;
+  chunks: Float32Array[];
+  timer?: number;
+  finish?: (flushed: boolean) => void;
+};
+
 function wave(chunks: Float32Array[], rate: number) {
   const size = chunks.reduce((n, c) => n + c.length, 0);
   const input = new Float32Array(size);
@@ -52,22 +61,20 @@ export function CommandVoice({
     "ready" | "starting" | "listening" | "thinking"
   >("ready");
   const serial = useRef(0);
-  const recording = useRef<{
-    context: AudioContext;
-    stream: MediaStream;
-    node: AudioWorkletNode;
-    chunks: Float32Array[];
-    timer: number;
-  } | null>(null);
+  const recording = useRef<Recording | null>(null);
   function release() {
     const active = recording.current;
     recording.current = null;
     if (active) {
       clearTimeout(active.timer);
-      active.node.port.onmessage = null;
-      active.node.disconnect();
+      active.finish?.(false);
+      if (active.node) {
+        active.node.port.onmessage = null;
+        active.node.port.close();
+        active.node.disconnect();
+      }
       active.stream.getTracks().forEach((t) => t.stop());
-      void active.context.close();
+      if (active.context) void active.context.close();
     }
     return active;
   }
@@ -93,14 +100,25 @@ export function CommandVoice({
     };
   }, []);
   async function finish() {
-    const active = release();
-    if (!active) return;
+    const active = recording.current;
+    if (!active?.node || !active.context || active.finish) return;
     const token = serial.current;
     setPhase("thinking");
     try {
+      clearTimeout(active.timer);
+      const flushed = new Promise<boolean>((resolve) => {
+        active.finish = resolve;
+        active.timer = window.setTimeout(() => resolve(false), 1000);
+      });
+      active.node.port.postMessage("finish");
+      active.stream.getTracks().forEach((track) => track.stop());
+      if (!(await flushed)) throw "Audio capture stopped. Try speaking again.";
+      if (token !== serial.current) return;
+      const rate = active.context.sampleRate;
+      release();
       const words = await invoke<string>(
         "transcribe_command",
-        wave(active.chunks, active.context.sampleRate),
+        wave(active.chunks, rate),
         { headers: { "x-pip-recognizer": whisper ? "whisper" : "system" } },
       );
       if (token === serial.current) submit(words);
@@ -112,50 +130,51 @@ export function CommandVoice({
             : "Speech was unavailable. Type a command or try again.",
         );
     } finally {
-      if (token === serial.current) setPhase("ready");
+      if (token === serial.current) {
+        release();
+        setPhase("ready");
+      }
     }
   }
   async function start() {
     const token = ++serial.current;
     setPhase("starting");
-    let stream: MediaStream | undefined, context: AudioContext | undefined;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1 },
         video: false,
       });
-      if (token !== serial.current) return;
-      context = new AudioContext();
+      if (token !== serial.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const active: Recording = { stream, chunks: [] };
+      recording.current = active;
+      const context = new AudioContext();
+      active.context = context;
       await context.audioWorklet.addModule("/command-microphone.js");
       if (token !== serial.current) return;
       const node = new AudioWorkletNode(context, "command-microphone", {
         numberOfOutputs: 0,
       });
-      const chunks: Float32Array[] = [];
-      node.port.onmessage = (e) => chunks.push(e.data);
+      active.node = node;
+      node.port.onmessage = ({ data }) => {
+        if (data === "finished") active.finish?.(true);
+        else if (data instanceof Float32Array) active.chunks.push(data);
+      };
       context.createMediaStreamSource(stream).connect(node);
       await context.resume();
       if (token !== serial.current) return;
-      recording.current = {
-        context,
-        stream,
-        node,
-        chunks,
-        timer: window.setTimeout(() => void finish(), 30000),
-      };
-      context = undefined;
-      stream = undefined;
+      active.timer = window.setTimeout(() => void finish(), 30000);
       setPhase("listening");
     } catch {
       if (token === serial.current) {
+        release();
         message(
           "Microphone unavailable. Check Windows microphone access or type your command.",
         );
         setPhase("ready");
       }
-    } finally {
-      stream?.getTracks().forEach((t) => t.stop());
-      if (context) void context.close();
     }
   }
   return (

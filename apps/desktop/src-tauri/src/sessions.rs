@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tauri::State;
 
@@ -201,18 +201,7 @@ pub fn run_child(mut cmd: Command, data: Vec<u8>, timeout: Duration) -> Result<V
             .read_to_end(&mut bytes)
             .map(|_| bytes)
     });
-    let start = Instant::now();
-    let success = loop {
-        match child.try_wait() {
-            Ok(Some(exit)) => break exit.success(),
-            Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(15)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break false;
-            }
-        }
-    };
+    let success = wait_for_helper(&mut child, timeout);
     if !success {
         return Err(
             "The local provider did not return an observation. Previous results are retained."
@@ -231,6 +220,38 @@ pub fn run_child(mut cmd: Command, data: Vec<u8>, timeout: Duration) -> Result<V
         return Err("Too many records in one provider response.".into());
     }
     Ok(bytes)
+}
+
+#[cfg(windows)]
+fn wait_for_helper(child: &mut std::process::Child, timeout: Duration) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn WaitForSingleObject(handle: *mut std::ffi::c_void, milliseconds: u32) -> u32;
+    }
+    let millis = timeout.as_millis().min(u128::from(u32::MAX - 1)) as u32;
+    // Child owns this process handle throughout the wait. A signalled process has exited.
+    let signalled = unsafe { WaitForSingleObject(child.as_raw_handle(), millis) } == 0;
+    if !signalled {
+        let _ = child.kill();
+    }
+    child.wait().is_ok_and(|exit| signalled && exit.success())
+}
+
+#[cfg(not(windows))]
+fn wait_for_helper(child: &mut std::process::Child, timeout: Duration) -> bool {
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(exit)) => return exit.success(),
+            Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(15)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
 }
 
 #[tauri::command(async)]

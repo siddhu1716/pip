@@ -1,25 +1,54 @@
-"""Silent, repeatable release-qualification sample. All audio is synthetic and stays in memory."""
+"""Measure the installed local workers with temporary synthetic speech and silent playback."""
 
 import argparse
+from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 from pathlib import Path
+import re
 import statistics
+import struct
 import subprocess
+import tempfile
 import time
 import wave
 
 
-def call(args, data):
-    start = time.perf_counter()
-    result = subprocess.run(
-        args, input=data, capture_output=True, timeout=15, check=True
-    )
-    return result.stdout, (time.perf_counter() - start) * 1000
+COMMANDS = (
+    "open VS Code",
+    "open downloads",
+    "check my sessions",
+    "show my sessions",
+    "which of my coding sessions need me",
+    "open documents",
+    "open pictures",
+    "open desktop",
+    "open Visual Studio Code",
+    "open that Copilot session",
+)
+CONTRASTS = (
+    "close the window",
+    "I saw pictures of the desktop",
+    "do not open downloads",
+    "tell me a story",
+    "the weather is cold today",
+    "how do I open VS Code",
+    "what time is it",
+    "show my position",
+    "a meadow by the river",
+    "open the calculator",
+)
+
+
+def normalize(text):
+    return " ".join(re.findall(r"[\w']+", text.casefold()))
 
 
 def describe(values):
     values = sorted(values)
+    if not values:
+        return {"n": 0}
     return {
         "n": len(values),
         "median_ms": round(statistics.median(values), 1),
@@ -27,73 +56,149 @@ def describe(values):
     }
 
 
-def bench(worker, repeats):
-    # Installed SAPI voices produce varied fixtures without touching a microphone or speaker.
+def synthesize_fixture(voice, path, phrase):
+    import win32com.client
+
+    stream = win32com.client.Dispatch("SAPI.SpFileStream")
+    stream.Format.Type = 18  # SAFT16kHz16BitMono
+    stream.Open(str(path), 3, False)
+    try:
+        voice.AllowAudioOutputFormatChangesOnNextSet = False
+        voice.AudioOutputStream = stream
+        voice.Speak(phrase)
+    finally:
+        stream.Close()
+    with wave.open(str(path)) as audio:
+        if audio.getparams()[:3] != (1, 2, 16000):
+            raise ValueError("The voice did not produce 16 kHz mono PCM")
+    return path.read_bytes()
+
+
+@contextmanager
+def framed(command, limit):
+    with (
+        subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as child,
+        ThreadPoolExecutor(1) as pool,
+    ):
+
+        def exchange(data):
+            child.stdin.write(struct.pack("<I", len(data)) + data)
+            child.stdin.flush()
+            (size,) = struct.unpack("<I", child.stdout.read(4))
+            if size > limit:
+                raise ValueError("Invalid speech response")
+            response = child.stdout.read(size)
+            if len(response) != size:
+                raise EOFError("Speech worker disconnected")
+            return response
+
+        try:
+            yield lambda wav: pool.submit(exchange, wav).result(timeout=15)
+        finally:
+            child.kill()
+            child.wait()
+
+
+@contextmanager
+def recognizer(worker, engine):
+    if engine == "system":
+
+        def recognize(wav):
+            return subprocess.run(
+                [worker, "recognize"],
+                input=wav,
+                capture_output=True,
+                timeout=15,
+                check=True,
+            ).stdout.decode()
+
+        yield recognize
+        return
+    with framed(
+        [worker.with_name("python.exe"), "-I", worker.with_name("command_stt.py")], 8192
+    ) as exchange:
+        yield lambda wav: exchange(wav).decode()
+
+
+def bench(worker, repeats, engine):
     import pythoncom
     import win32com.client
-    import tempfile
 
+    timings, tts, errors, contrast_errors, voice_names = [], [], [], [], []
+    tested_targets = set(map(normalize, COMMANDS))
+    positive = negative = 0
     pythoncom.CoInitialize()
-    speaker = win32com.client.Dispatch("SAPI.SpVoice")
-    voices = speaker.GetVoices()
-    phrases = [
-        "open VS Code",
-        "open downloads",
-        "check my sessions",
-        "show my sessions",
-        "which of my coding sessions need me",
-        "open documents",
-        "open pictures",
-        "open desktop",
-        "open Visual Studio Code",
-        "open that Copilot session",
-    ]
-    normalize = lambda s: " ".join(s.lower().strip().rstrip(".?!").split())
-    timings = []
-    tts = []
-    errors = []
-    voice_names = []
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "fixture.wav"
-        try:
-            for voice in voices:
+    try:
+        speaker = win32com.client.Dispatch("SAPI.SpVoice")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            recognizer(worker, engine) as recognize,
+        ):
+            for voice in speaker.GetVoices():
+                if not any(
+                    int(l, 16) & 0x3FF == 9
+                    for l in voice.GetAttribute("Language").split(";")
+                    if l
+                ):
+                    continue
                 speaker.Voice = voice
                 voice_names.append(voice.GetDescription())
                 for i in range(repeats):
                     speaker.Rate = (i % 5) - 2
-                    for phrase in phrases:
-                        stream = win32com.client.Dispatch("SAPI.SpFileStream")
-                        stream.Open(str(path), 3, False)
-                        speaker.AudioOutputStream = stream
-                        speaker.Speak(phrase)
-                        stream.Close()
-                        data = path.read_bytes()
-                        result, ms = call([worker, "recognize"], data)
-                        got = normalize(result.decode())
-                        if got != normalize(phrase):
-                            errors.append({"expected": phrase, "heard": got})
-                        timings.append(ms)
-        finally:
-            del speaker, voices
-            pythoncom.CoUninitialize()
-    for phrase in phrases:
-        data, ms = call([worker, "synthesize"], phrase.encode())
-        with wave.open(io.BytesIO(data)) as w:
-            assert w.getnframes() > 0
-        tts.append(ms)
+                    for phrase in (*COMMANDS, *CONTRASTS):
+                        wav = synthesize_fixture(
+                            speaker, Path(tmp) / "fixture.wav", phrase
+                        )
+                        start = time.perf_counter()
+                        heard = normalize(recognize(wav))
+                        timings.append((time.perf_counter() - start) * 1000)
+                        if phrase in COMMANDS:
+                            positive += 1
+                            if heard != normalize(phrase):
+                                errors.append({"expected": phrase, "heard": heard})
+                        else:
+                            negative += 1
+                            if heard in tested_targets:
+                                contrast_errors.append(
+                                    {"expected": phrase, "heard": heard}
+                                )
+    finally:
+        pythoncom.CoUninitialize()
+    if not timings:
+        raise ValueError("Install a Windows English voice to run this qualification")
+    start = time.perf_counter()
+    with framed([worker, "serve-replies"], 16 * 1024 * 1024) as synthesize:
+        for phrase in COMMANDS:
+            data = synthesize(phrase.encode())
+            tts.append((time.perf_counter() - start) * 1000)
+            with wave.open(io.BytesIO(data)) as audio:
+                assert audio.getnframes() > 0
+            start = time.perf_counter()
     return {
-        "source": "Synthetic SAPI voices, generated WAV to transcript. No application dispatched.",
+        "source": "Synthetic WAV to transcript, no application dispatch or microphone",
+        "engine": engine,
         "voices": voice_names,
-        "stt": describe(timings),
-        "correct_transcripts": len(timings) - len(errors),
+        "first_request_ms": round(timings[0], 1),
+        "subsequent_requests": describe(timings[1:]),
+        "correct_commands": positive - len(errors),
+        "commands": positive,
         "errors": errors,
-        "tts_complete_wav": describe(tts),
+        "contrast_phrases": negative,
+        "contrast_recognized_as_tested_command": contrast_errors,
+        "tts_first_wav_ms": round(tts[0], 1),
+        "tts_subsequent_wav": describe(tts[1:]),
     }
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("worker")
-    parser.add_argument("--repeats", type=int, default=5)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path, help="Installed PipSpeech.exe")
+    parser.add_argument("--repeats", type=int, default=5, choices=range(1, 11))
+    parser.add_argument("--engine", choices=("whisper", "system"), default="whisper")
     args = parser.parse_args()
-    print(json.dumps(bench(args.worker, args.repeats), indent=2))
+    print(json.dumps(bench(args.worker.resolve(), args.repeats, args.engine), indent=2))

@@ -82,8 +82,6 @@ COPILOT = {
 
 
 def copilot(root, previous):
-    import yaml
-
     if not root.exists():
         return [], "No local Copilot CLI session store found."
     rows = []
@@ -100,6 +98,8 @@ def copilot(root, previous):
         if cached and cached.get("signature") == signature:
             rows.append(cached)
             continue
+        import yaml
+
         with meta.open(encoding="utf-8-sig") as f:
             info = yaml.safe_load(f.read(131072)) or {}
         if not isinstance(info, dict):
@@ -139,16 +139,31 @@ def copilot(root, previous):
 
 
 def claude(root, previous):
+    paths = {p.stem: p for p in root.glob("*/*.jsonl") if uid(p.stem)}
+    signatures = {}
+    for ident, path in paths.items():
+        metadata = path.stat()
+        signatures[ident] = f"{metadata.st_mtime_ns}/{metadata.st_size}"
+    # The SDK's metadata comes from the same JSONL files. A warm refresh can
+    # reuse all verified observations without importing the SDK or reading text.
+    if (
+        previous
+        and previous.keys() == paths.keys()
+        and all(
+            previous[ident].get("signature") == signature
+            for ident, signature in signatures.items()
+        )
+    ):
+        return list(previous.values()), ""
     from claude_agent_sdk import list_sessions
 
-    paths = {p.stem: p for p in root.glob("*/*.jsonl") if uid(p.stem)}
     rows = []
     for item in list_sessions():
         ident = uid(item.session_id)
         if not ident:
             continue
         path = paths.get(ident)
-        signature = str(path.stat().st_mtime_ns) if path else str(item.last_modified)
+        signature = signatures.get(ident, str(item.last_modified))
         cached = previous.get(ident)
         if cached and cached.get("signature") == signature:
             rows.append(cached)

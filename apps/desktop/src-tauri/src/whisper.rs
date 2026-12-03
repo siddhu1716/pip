@@ -46,7 +46,7 @@ pub async fn install_command_speech(app: tauri::AppHandle) -> Result<(), String>
     .await
     .map_err(|_| "English speech setup stopped.")?
 }
-type Job = (Vec<u8>, mpsc::SyncSender<Result<String, String>>);
+type Job = (Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, String>>);
 struct Worker {
     child: Child,
     jobs: mpsc::Sender<Job>,
@@ -58,19 +58,18 @@ impl Drop for Worker {
     }
 }
 #[derive(Default)]
-pub struct Whisper(Mutex<Option<Worker>>);
+pub struct SpeechWorkers {
+    recognition: Mutex<Option<Worker>>,
+    replies: Mutex<Option<Worker>>,
+}
 impl Worker {
-    fn start(dir: &Path) -> Result<Self, String> {
-        let mut command = Command::new(dir.join("python.exe"));
+    fn start(command: &mut Command, limit: usize) -> Result<Self, String> {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
         let mut child = command
-            .current_dir(dir)
-            .arg("-I")
-            .arg(dir.join("command_stt.py"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -80,24 +79,23 @@ impl Worker {
         let mut output = child.stdout.take().ok_or("Speech output unavailable.")?;
         let (jobs, receiver) = mpsc::channel::<Job>();
         std::thread::spawn(move || {
-            for (wav, reply) in receiver {
-                let read = || -> std::io::Result<String> {
-                    input.write_all(&(wav.len() as u32).to_le_bytes())?;
-                    input.write_all(&wav)?;
+            for (request, reply) in receiver {
+                let mut exchange = || -> std::io::Result<Vec<u8>> {
+                    input.write_all(&(request.len() as u32).to_le_bytes())?;
+                    input.write_all(&request)?;
                     input.flush()?;
                     let mut header = [0; 4];
                     output.read_exact(&mut header)?;
                     let n = u32::from_le_bytes(header) as usize;
-                    if n > 8192 {
+                    if n > limit {
                         return Err(std::io::Error::other("Invalid speech response"));
                     }
-                    let mut text = vec![0; n];
-                    output.read_exact(&mut text)?;
-                    String::from_utf8(text).map_err(std::io::Error::other)
+                    let mut response = vec![0; n];
+                    output.read_exact(&mut response)?;
+                    Ok(response)
                 };
-                let mut read = read;
-                let result = read()
-                    .map_err(|_| "The verified English Whisper pack is unavailable.".to_owned());
+                let result =
+                    exchange().map_err(|_| "The local speech worker disconnected.".to_owned());
                 let failed = result.is_err();
                 let _ = reply.send(result);
                 if failed {
@@ -108,12 +106,33 @@ impl Worker {
         Ok(Self { child, jobs })
     }
 }
-impl Whisper {
-    pub fn run(&self, dir: &Path, wav: &[u8]) -> Result<String, String> {
-        let mut slot = self
-            .0
-            .lock()
-            .map_err(|_| "Reopen Pip to use local speech.")?;
+impl SpeechWorkers {
+    pub fn transcribe(&self, dir: &Path, wav: &[u8]) -> Result<String, String> {
+        let mut command = Command::new(dir.join("python.exe"));
+        command
+            .current_dir(dir)
+            .arg("-I")
+            .arg(dir.join("command_stt.py"));
+        let bytes = Self::request(&self.recognition, &mut command, wav, 8192)?;
+        String::from_utf8(bytes).map_err(|_| "Try speaking again.".to_owned())
+    }
+
+    pub fn synthesize(&self, mut command: Command, text: &str) -> Result<Vec<u8>, String> {
+        Self::request(
+            &self.replies,
+            &mut command,
+            text.as_bytes(),
+            16 * 1024 * 1024,
+        )
+    }
+
+    fn request(
+        slot: &Mutex<Option<Worker>>,
+        command: &mut Command,
+        input: &[u8],
+        limit: usize,
+    ) -> Result<Vec<u8>, String> {
+        let mut slot = slot.lock().map_err(|_| "Reopen Pip to use local speech.")?;
         if slot
             .as_mut()
             .is_some_and(|w| !matches!(w.child.try_wait(), Ok(None)))
@@ -124,15 +143,15 @@ impl Whisper {
         for attempt in 0..2 {
             let worker = match slot.as_mut() {
                 Some(w) => w,
-                None => slot.insert(Worker::start(dir)?),
+                None => slot.insert(Worker::start(command, limit)?),
             };
             let (answer, receive) = mpsc::sync_channel(1);
-            let value = if worker.jobs.send((wav.to_owned(), answer)).is_err() {
+            let value = if worker.jobs.send((input.to_owned(), answer)).is_err() {
                 Err("Local speech worker stopped.".into())
             } else {
                 receive
                     .recv_timeout(Duration::from_secs(12))
-                    .unwrap_or_else(|_| Err("Local speech recognition timed out.".into()))
+                    .unwrap_or_else(|_| Err("Local speech timed out.".into()))
             };
             if value.is_ok() {
                 return value;

@@ -6,6 +6,43 @@ using System.Speech.Synthesis;
 
 // Runs only for an explicit command or spoken reply. Audio stays in memory.
 internal static class SpeechWorker {
+    static MemoryStream Synthesize(SpeechSynthesizer speaker, string text) {
+        if (text.Length == 0 || text.Length > 1200) throw new InvalidDataException();
+        var wav = new MemoryStream();
+        try {
+            speaker.SetOutputToWaveStream(wav);
+            speaker.Speak(text);
+            speaker.SetOutputToNull();
+            wav.Position = 0;
+            return wav;
+        } catch {
+            wav.Dispose();
+            throw;
+        }
+    }
+
+    static void ServeReplies(Stream input, Stream output) {
+        using (var reader = new BinaryReader(input))
+        using (var writer = new BinaryWriter(output))
+        using (var speaker = new SpeechSynthesizer())
+        using (var idle = new System.Threading.Timer(_ => Environment.Exit(0), null, -1, -1)) {
+            while (true) {
+                idle.Change(30000, -1);
+                int count;
+                try { count = reader.ReadInt32(); }
+                catch (EndOfStreamException) { return; }
+                idle.Change(-1, -1);
+                if (count < 1 || count > 4800) throw new InvalidDataException();
+                var bytes = reader.ReadBytes(count);
+                if (bytes.Length != count) throw new EndOfStreamException();
+                using (var wav = Synthesize(speaker, Encoding.UTF8.GetString(bytes))) {
+                    writer.Write(checked((int)wav.Length));
+                    wav.CopyTo(output);
+                    writer.Flush();
+                }
+            }
+        }
+    }
     static SpeechRecognitionEngine Engine() {
         foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
             if (info.Culture.TwoLetterISOLanguageName != "en") continue;
@@ -46,15 +83,12 @@ internal static class SpeechWorker {
                     }
                 } else if(args[0]=="synthesize") {
                     var text=new StreamReader(input,Encoding.UTF8).ReadToEnd();
-                    if(text.Length==0 || text.Length>1200)return 2;
                     using(var speaker=new SpeechSynthesizer())
-                    using(var wav=new MemoryStream()) {
-                        speaker.SetOutputToWaveStream(wav);
-                        speaker.Speak(text);
-                        speaker.SetOutputToNull();
-                        wav.Position=0;
+                    using(var wav=Synthesize(speaker,text)) {
                         wav.CopyTo(output);
                     }
+                } else if(args[0]=="serve-replies") {
+                    ServeReplies(input, output);
                 } else return 2;
             }
             return 0;

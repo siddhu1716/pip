@@ -1,14 +1,13 @@
 """Installed native Desk checks with distinct local provider stores."""
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 import uuid
 
 
-def exercise(executable, work, picker_folder, evidence):
-    from windows import launch, press_button, control, fill, visible_text, wait_for
-
+def provider_stores(work):
     projects = [work / "Lamp", work / "Pip"]
     [p.mkdir(exist_ok=True) for p in projects]
     stores = work / "provider-fixtures"
@@ -95,12 +94,26 @@ def exercise(executable, work, picker_folder, evidence):
                 ),
             ),
         )
-    env = {
+    return {
         "COPILOT_HOME": str(copilot),
         "CLAUDE_CONFIG_DIR": str(claude),
         "CODEX_HOME": str(codex),
         "APPDATA": str(editor),
+        # Exercise the saved Codex index without discovering a host user's CLI.
+        # The app-server pagination contract is covered by the provider tests.
+        "PATH": os.pathsep.join(
+            [
+                os.environ["SystemRoot"],
+                os.path.join(os.environ["SystemRoot"], "System32"),
+            ]
+        ),
     }
+
+
+def exercise(executable, work, picker_folder, evidence):
+    from windows import launch, press_button, control, fill, visible_text, wait_for
+
+    env = provider_stores(work)
 
     def check(enabled):
         with launch(
@@ -125,6 +138,8 @@ def exercise(executable, work, picker_folder, evidence):
                         timeout=90,
                     )
             visible_text(desk, "Editor history fixture", timeout=90)
+            visible_text(desk, "Lamp check", timeout=90)
+            visible_text(desk, "Codex history fixture", timeout=90)
             visible_text(desk, "Shared fix", timeout=90)
             visible_text(desk, "Turn finished", timeout=90)
             field = control(desk, "Ask Pip", "Edit")
