@@ -198,6 +198,82 @@ def assert_viewer_received(path, pip_pid):
     print(f"Observed the managed original in the viewer: {observed}", flush=True)
 
 
+def check_work_loop(executable, work, picker_folder, evidence):
+    """A real legacy profile survives import, an offline restart, focus and rollback."""
+    from windows_fixture import LegacyProfile
+    from windows_measure import measure_idle, measure_search
+
+    legacy = LegacyProfile.create(work / "Legacy Pip")
+    fresh_project = "Window fittings"
+    fresh_step = "Order the second brass bracket"
+    def button(desk, label):
+        control(desk, label, "Button").invoke()
+
+    with launch(executable, work / "webview-work", picker_folder) as (desk, pid, _):
+        button(desk, "Profile import")
+        button(desk, "Choose old Pip folder")
+        button(desk, "Confirm import")
+        choose_fixture(pid, legacy.folder, title="Choose your old Pip folder")
+        visible_text(desk, "Profile imported.")
+        search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
+        fill(search, legacy.reason)
+        for text in [legacy.title, legacy.reason, *legacy.origins]:
+            visible_text(desk, text)
+        button(desk, "Project work")
+        select_project(desk, legacy.project)
+        button(desk, "Resume checkpoint")
+        visible_text(desk, legacy.step)
+        fill(control(desk, "Checkpoint project", "Edit", auto_id="checkpoint-project"), fresh_project)
+        fill(control(desk, "Next step", "Edit", auto_id="checkpoint-next"), fresh_step)
+        button(desk, "Save checkpoint")
+        visible_text(desk, "Resumed checkpoint")
+        visible_text(desk, fresh_step)
+        button(desk, "Start focus")
+        visible_text(desk, "Focus active")
+        button(desk, "Finish focus")
+        visible_text(desk, "Focus finished early")
+        set_minutes(desk, 1)
+        button(desk, "Start focus")
+        visible_text(desk, "Focus active")
+
+    legacy.verify_unchanged()
+    legacy.folder.rename(legacy.folder.with_name("Moved legacy profile"))
+    with launch(executable, work / "webview-work", picker_folder) as (desk, pid, hwnd):
+        button(desk, "Project work")
+        visible_text(desk, fresh_step)
+        visible_text(desk, "Focus active")
+        visible_text(desk, "Focus completed", timeout=80)
+        capture_window(hwnd, evidence / "windows-focus-completed.png")
+        button(desk, "Profile import")
+        search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
+        fill(search, legacy.reason)
+        visible_text(desk, legacy.title)
+        button(desk, "Open original")
+        imported = legacy.materialized()
+        assert_viewer_received(imported, pid)
+        assert imported.read_bytes() == legacy.image_bytes
+        fill(search, legacy.note_query)
+        visible_text(desk, legacy.note_body)
+        measure_search(desk, search, legacy, evidence)
+        button(desk, "Undo import")
+        button(desk, "Confirm rollback")
+        visible_text(desk, "Import rolled back.")
+        search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
+        fill(search, legacy.reason)
+        visible_text(desk, "No imported saves found")
+        button(desk, "Project work")
+        select_project(desk, fresh_project)
+        button(desk, "Resume checkpoint")
+        visible_text(desk, fresh_step)
+        button(desk, "Screenshots")
+        search = control(desk, "Search saved screenshots", "Edit")
+        fill(search, "retaining hinge")
+        visible_text(desk, "Remember the brass retaining hinge")
+        capture_window(hwnd, evidence / "windows-after-rollback.png")
+        measure_idle(pid, evidence)
+    legacy.verify_unchanged(legacy.folder.with_name("Moved legacy profile"))
+
+
 def check(executable, evidence):
     repo = Path(__file__).resolve().parents[2]
     fixture = repo / "crates/pip-core/tests/fixtures/screenshot.png"
@@ -243,6 +319,7 @@ def check(executable, evidence):
             control(desk, "Open original", "Button").invoke()
             assert_viewer_received(recovered, pid)
             assert recovered.read_bytes() == original_bytes
+        check_work_loop(executable, work, picker_folder, evidence)
     print(f"Installed Desk recovered {digest} with outgoing traffic blocked, after a clean restart and source move.")
 
 
