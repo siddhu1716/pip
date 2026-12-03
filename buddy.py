@@ -922,13 +922,18 @@ class App:
         button(b,"Pair Telegram / copy code",self.inbox.pair).pack(side="left")
         button(b,"Pause Telegram",self.inbox.pause).pack(side="left",padx=6)
         label(self.phone,"Tap the dock",14,bold=True).pack(anchor="w")
-        label(self.phone,"Set an NFC automation to start Foqos and send the copied item over your private Wi-Fi. Phone setup shows the actions.",
+        on_mac = sys.platform == "darwin"
+        dock_help = ("In Pip on iPhone, choose the apps to block and scan the dock. Scan the same dock to finish, "
+                     "even after the laptop timer ends." if on_mac else
+                     "Set an NFC automation to start Foqos and send the copied item over your private Wi-Fi. Phone setup shows the actions.")
+        label(self.phone,dock_help,
               10,MUTED,wrap=690).pack(anchor="w")
         b=row(self.phone);self.bridge_btn=button(b,"Enable Wi-Fi link",self.toggle_bridge);self.bridge_btn.pack(side="left")
         button(b,"Copy ON URL",lambda:self.copy_url("on")).pack(side="left",padx=6)
         button(b,"Copy OFF URL",lambda:self.copy_url("off")).pack(side="left")
         button(b,"Copy save URL",lambda:self.copy_url("capture")).pack(side="left",padx=6)
-        button(self.phone,"Phone setup",lambda:self.read_window("Phone setup",(ASSETS/"PHONE_SETUP.md").read_text(encoding="utf-8"))).pack(anchor="w")
+        guide = ASSETS / ("macos/iphone-setup.txt" if on_mac else "PHONE_SETUP.md")
+        button(self.phone,"Phone setup",lambda:self.read_window("Phone setup",guide.read_text(encoding="utf-8"))).pack(anchor="w")
 
     def toggle_bridge(self):
         if self.bridge:
@@ -941,13 +946,18 @@ class App:
         except OSError as e:return self.tell("Could not open the Wi-Fi link: "+str(e))
         self.j.set("phone_enabled","on")
         self.bridge_btn.config(text="Disable Wi-Fi link")
-        self.tell(f"Focus link at {addr}:47632. Use POST from Shortcuts on your private Wi-Fi.")
+        if sys.platform == "darwin":
+            self.tell("Wi-Fi link enabled. Copy the save URL and paste it into My Pip on your iPhone.")
+        else:
+            self.tell(f"Focus link at {addr}:47632. Use POST from Shortcuts on your private Wi-Fi.")
 
     def copy_url(self,state):
         if not self.bridge:return self.tell("Enable the Wi-Fi focus link first.")
         ip,port=self.bridge.server_address
         if state=="capture":
             self.copy(f"http://{ip}:{port}/capture/{self.j.get('pair')}")
+            if sys.platform == "darwin":
+                return self.tell("Private save URL copied. Paste it into My Pip on your iPhone and tap Connect to Pip.")
             return self.tell("Private save URL copied. Use it in your iPhone Shortcut.")
         self.copy(f"http://{ip}:{port}/focus/{self.j.get('pair')}/{state}")
         self.tell("Private "+state.upper()+" URL copied. Use Get Contents of URL with method POST in Shortcuts.")

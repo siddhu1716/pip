@@ -25,7 +25,7 @@ mkdir -p "$desktop/scripts"
 cp ../scripts/*.py "$desktop/scripts/"
 cp -R ../art ../phone_web "$desktop/"
 cp ../wearable/pip-stick/eyes.bin "$desktop/wearable/pip-stick/"
-cp *.py requirements.txt setup_desktop.command "$desktop/macos/"
+cp *.py requirements.txt setup_desktop.command iphone-setup.txt "$desktop/macos/"
 sources=(FullDesktop.swift ../mobile/ios/Shared/CopiedCheckpoint.swift Library.swift Companion.swift Pet.swift App/main.swift)
 for arch in arm64 x86_64; do
   xcrun swiftc -swift-version 5 -O -parse-as-library -target "$arch-apple-macos13.0" Capture.swift -o "$out/capture-$arch"

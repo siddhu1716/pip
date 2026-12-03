@@ -66,6 +66,12 @@ def check(home):
         root.mainloop()
         assert {app.book.tab(i, "text") for i in app.book.tabs()} == {
             "Desk", "Saves", "Journal", "Talk", "Meetings", "iPhone", "Connections", "Inbox"}
+        with patch.object(app, "read_window") as help_window:
+            next(child for child in app.phone.winfo_children()
+                 if isinstance(child, tk.Button) and child.cget("text") == "Phone setup").invoke()
+            title, instructions = help_window.call_args.args
+            assert title == "Phone setup"
+            assert all(text in instructions for text in ("My Pip", "Scan same dock to finish", "Lost dock recovery"))
         app.accessibility.poll()
         fields = {e.accessibilityLabel(): e for e in app.accessibility.groups[root].accessibilityChildren()}
         fields["Next action"].setAccessibilityValue_("Check the fit")
