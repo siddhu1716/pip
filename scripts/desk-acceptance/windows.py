@@ -1,9 +1,11 @@
 """Exercise the installed Pip Desk via Windows UI Automation on a disposable runner."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -19,7 +21,8 @@ import win32gui
 import win32con
 import win32process
 import win32ts
-from win32com.client import GetObject
+import win32api
+from windows_viewer import assert_viewer_received
 from win32com.shell import shell, shellcon
 
 
@@ -88,8 +91,15 @@ def offline(executable):
 
 @contextmanager
 def launch(executable, webview_profile, picker_folder, *, startup_sample=None):
+    browser_args = "--force-renderer-accessibility=complete"
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        webview_profile.with_suffix(".qa-port").write_text(str(port))
+        browser_args += f" --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
-               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-renderer-accessibility=complete")
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=browser_args)
     started = time.perf_counter()
     process = subprocess.Popen([executable], env=env, cwd=picker_folder)
     dispatched = time.perf_counter()
@@ -279,6 +289,11 @@ def capture_window(hwnd, path, *, previous=None):
             left, top, right, bottom = win32gui.GetClientRect(hwnd)
             x, y = win32gui.ClientToScreen(hwnd, (left, top))
             end_x, end_y = win32gui.ClientToScreen(hwnd, (right, bottom))
+            # VM displays can be smaller than the default client and title bar.
+            area = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, 2))["Work"]
+            x, y, end_x, end_y = max(x, area[0]), max(y, area[1]), min(end_x, area[2]), min(end_y, area[3])
+            if end_x - x < 320 or end_y - y < 250:
+                return False
             points = ((x + 16, y + 16), (end_x - 16, end_y - 16), ((x + end_x) // 2, (y + end_y) // 2))
             if any(win32gui.GetAncestor(win32gui.WindowFromPoint(point), win32con.GA_ROOT) != hwnd
                    for point in points):
@@ -292,47 +307,40 @@ def capture_window(hwnd, path, *, previous=None):
                 image.save(path)
             return stable
 
-        wait_for(frame, f"an unobscured, stable and distinct foreground Pip frame for {path.name}", timeout=12)
+        wait_for(frame, f"an unobscured, stable and distinct foreground Pip frame for {path.name}", timeout=4)
 
 
-def record_frame(hwnd, path, errors, *, previous=None):
+def record_frame(hwnd, path, errors, profile, expected, *, previous=None):
     try:
-        capture_window(hwnd, path, previous=previous)
-    except (AssertionError, OSError, win32gui.error) as error:
+        try:
+            capture_window(hwnd, path, previous=previous)
+            source = "native foreground client pixels"
+        except (AssertionError, OSError, win32gui.error) as display_error:
+            print(f"{display_error}. Reading the installed WebView compositor.", flush=True)
+            port = profile.with_suffix(".qa-port").read_text()
+            subprocess.run(["node", Path(__file__).with_name("windows_frame.mjs"), port, path, expected],
+                           check=True, timeout=15)
+            with Image.open(path) as image:
+                if all(low == high for low, high in image.convert("RGB").getextrema()):
+                    raise AssertionError("The compositor returned a blank frame")
+                if previous:
+                    with Image.open(previous) as baseline:
+                        if not different_screens(baseline, image):
+                            raise AssertionError("The compositor returned the previous view")
+            source = "installed Pip WebView2 viewport compositor"
+        path.with_suffix(".json").write_text(json.dumps({"source": source, "expected_visible": expected}))
+    except (AssertionError, OSError, win32gui.error, subprocess.SubprocessError) as error:
         # Complete independent workflow/CPU checks even if a hosted display is unavailable.
         errors.append(f"{path.name}: {error}")
         print(errors[-1], flush=True)
 
 
-def assert_viewer_received(path, pip_pid):
-    # Packaged viewers can reuse an existing window or launch with the path in argv.
-    # Observe both common OS handoff forms using the unique managed content hash.
-    processes = GetObject("winmgmts:")
-
-    def viewer():
-        for w in Desktop(backend="win32").windows(visible_only=True):
-            title = w.window_text()
-            if w.process_id() == pip_pid:
-                continue
-            if path.stem.lower() in title.lower():
-                return title
-            if title in {"Photos", "Paint", "Windows Photo Viewer"}:
-                viewer_window = Desktop(backend="uia").window(handle=w.handle)
-                if any(path.stem.lower() in (e.element_info.name or "").lower()
-                       for e in viewer_window.descendants()):
-                    return title
-        for p in processes.ExecQuery("SELECT ProcessId,Name,CommandLine FROM Win32_Process"):
-            if p.ProcessId != pip_pid and str(path).lower() in (p.CommandLine or "").lower():
-                return p.Name
-        return None
-
+def record_viewer(path, pip_pid, errors):
     try:
-        observed = wait_for(viewer, f"default viewer to receive {path.name}", timeout=25)
-    except AssertionError:
-        print("Visible windows after Open original:", [w.window_text() for w in Desktop(backend="win32").windows()
-                                                       if w.window_text()][:30], flush=True)
-        raise
-    print(f"Observed the managed original in the viewer: {observed}", flush=True)
+        assert_viewer_received(path, pip_pid)
+    except AssertionError as error:
+        errors.append(str(error))
+        print(error, flush=True)
 
 
 def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
@@ -380,14 +388,14 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
         visible_text(desk, fresh_step)
         visible_text(desk, "Focus active")
         visible_text(desk, "Focus completed", timeout=80)
-        record_frame(hwnd, evidence / "windows-focus-completed.png", frame_errors)
+        record_frame(hwnd, evidence / "windows-focus-completed.png", frame_errors, work / "webview-work", "Focus completed")
         press_button(desk, "Screenshots")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
         visible_text(desk, legacy.title)
         press_button(desk, "Open original")
         imported = wait_for(legacy.materialized, "the imported media viewer copy")
-        assert_viewer_received(imported, pid)
+        record_viewer(imported, pid, frame_errors)
         assert imported.read_bytes() == legacy.image_bytes
         activate(hwnd, search)
         fill(search, legacy.note_query)
@@ -411,7 +419,8 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
         fill(search, "retaining hinge")
         visible_text(desk, "Remember the brass retaining hinge")
         activate(hwnd, search)
-        record_frame(hwnd, evidence / "windows-after-rollback.png", frame_errors,
+        record_frame(hwnd, evidence / "windows-after-rollback.png", frame_errors, work / "webview-work",
+                     "Remember the brass retaining hinge",
                      previous=evidence / "windows-focus-completed.png")
         measure_idle(pid, evidence)
     legacy.verify_unchanged(legacy.folder.with_name("Moved legacy profile"))
@@ -463,14 +472,14 @@ def check(executable, evidence):
             fill(search, "retaining hinge")
             for label in (reason, chosen.name, "Desk lamp", "Desktop file picker", "Matched reason"):
                 visible_text(desk, label)
-            record_frame(hwnd, evidence / "windows-recovered.png", frame_errors)
+            record_frame(hwnd, evidence / "windows-recovered.png", frame_errors, work / "webview-reopened", reason)
             control(desk, "Open original", "Button").invoke()
-            assert_viewer_received(recovered, pid)
+            record_viewer(recovered, pid, frame_errors)
             assert recovered.read_bytes() == original_bytes
         check_work_loop(executable, work, picker_folder, evidence, frame_errors)
     check_performance(evidence)
     if frame_errors:
-        raise AssertionError("Installed screenshots incomplete: " + ", ".join(frame_errors))
+        raise AssertionError("Installed visual evidence incomplete: " + ", ".join(frame_errors))
     print(f"Installed Desk recovered {digest} with outgoing traffic blocked, after a clean restart and source move.")
 
 

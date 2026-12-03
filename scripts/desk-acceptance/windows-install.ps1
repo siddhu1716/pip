@@ -33,6 +33,8 @@ python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -B "$PSScriptRoot/windows_frames_test.py"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+python -B "$PSScriptRoot/windows_viewer_test.py"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($architecture -eq 'arm64') {
     # The hosted Windows 11 image can show first-logon windows over the test.
     python "$PSScriptRoot/windows_desktop.py" "$PSScriptRoot/windows.py" $app.FullName $evidence
