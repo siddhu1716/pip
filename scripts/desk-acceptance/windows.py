@@ -5,16 +5,20 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from comtypes import COMError
-from PIL import ImageGrab
+from PIL import Image, ImageChops, ImageGrab
 from pywinauto import Desktop
 from pywinauto.uia_defines import NoPatternInterfaceError
 import win32gui
+import win32con
+import win32process
+import win32ts
 from win32com.client import GetObject
 from win32com.shell import shell, shellcon
 
@@ -92,15 +96,16 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None):
     win = Desktop(backend="win32").window(process=process.pid, title="Pip Desk")
     try:
         win.wait("visible", timeout=40)
-        win.set_focus()
         # WebView2 accessibility descendants can belong to the renderer process.
         # Bind to the native HWND, then traverse without a PID filter on descendants.
         desk = Desktop(backend="uia").window(handle=win.handle)
         try:
-            control(desk, "Choose screenshot", "Button", timeout=40)
+            start_button = control(desk, "Choose screenshot", "Button", timeout=40)
+            usable = time.perf_counter()
             if startup_sample is not None:
-                startup_sample["cold_launch_to_usable_ms"] = round((time.perf_counter() - started) * 1000, 2)
+                startup_sample["launch_to_usable_ms"] = round((usable - started) * 1000, 2)
                 startup_sample["process_dispatch_ms"] = round((dispatched - started) * 1000, 2)
+            activate(win.handle, start_button)
             yield desk, process.pid, win.handle
         except Exception:
             print("Accessible Pip content:", [
@@ -235,11 +240,68 @@ def set_minutes(desk, minutes):
         wait_for(lambda: field.iface_range_value.CurrentValue == minutes, "one-minute focus duration")
 
 
-def capture_window(hwnd, path):
-    image = ImageGrab.grab(window=hwnd)
-    if image.convert("RGB").getextrema() == ((0, 0), (0, 0), (0, 0)):
-        raise AssertionError("The native Pip window screenshot was blank.")
-    image.save(path)
+def activate(hwnd, element):
+    foreground = win32gui.GetForegroundWindow()
+    print("Before activation:", {"session": win32ts.ProcessIdToSessionId(os.getpid()),
+          "foreground_class": win32gui.GetClassName(foreground) if foreground else None,
+          "foreground_title": win32gui.GetWindowText(foreground) if foreground else None,
+          "foreground_session": win32ts.ProcessIdToSessionId(win32process.GetWindowThreadProcessId(foreground)[1])
+          if foreground else None}, flush=True)
+    if foreground != hwnd:
+        try:
+            element.element_info.element.SetFocus()
+            if win32gui.GetForegroundWindow() != hwnd:
+                win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+                win32gui.SetForegroundWindow(hwnd)
+        except (COMError, win32gui.error) as error:
+            print(f"Native activation returned {error!r}", flush=True)
+    return win32gui.GetForegroundWindow() == hwnd
+
+
+def different_screens(before, after):
+    def content(image):
+        return image.convert("RGB").resize((160, 100), Image.Resampling.BOX)
+
+    channels = ImageChops.difference(content(before), content(after)).split()
+    largest = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
+    return sum(largest.histogram()[19:]) > 160 * 100 * .02
+
+
+def capture_window(hwnd, path, *, previous=None):
+    # PrintWindow can return an obsolete WebView surface after navigation. Read
+    # the actual presented client, and only while Pip owns those screen pixels.
+    last = None
+    with Image.open(previous) if previous else nullcontext() as baseline:
+        def frame():
+            nonlocal last
+            if win32gui.GetForegroundWindow() != hwnd:
+                return False
+            left, top, right, bottom = win32gui.GetClientRect(hwnd)
+            x, y = win32gui.ClientToScreen(hwnd, (left, top))
+            end_x, end_y = win32gui.ClientToScreen(hwnd, (right, bottom))
+            points = ((x + 16, y + 16), (end_x - 16, end_y - 16), ((x + end_x) // 2, (y + end_y) // 2))
+            if any(win32gui.GetAncestor(win32gui.WindowFromPoint(point), win32con.GA_ROOT) != hwnd
+                   for point in points):
+                return False
+            image = ImageGrab.grab(bbox=(x, y, end_x, end_y), all_screens=True).convert("RGB")
+            if all(lo == hi for lo, hi in image.getextrema()) or (previous and not different_screens(baseline, image)):
+                return False
+            stable = last is not None and not different_screens(last, image)
+            last = image
+            if stable:
+                image.save(path)
+            return stable
+
+        wait_for(frame, f"an unobscured, stable and distinct foreground Pip frame for {path.name}", timeout=12)
+
+
+def record_frame(hwnd, path, errors, *, previous=None):
+    try:
+        capture_window(hwnd, path, previous=previous)
+    except (AssertionError, OSError, win32gui.error) as error:
+        # Complete independent workflow/CPU checks even if a hosted display is unavailable.
+        errors.append(f"{path.name}: {error}")
+        print(errors[-1], flush=True)
 
 
 def assert_viewer_received(path, pip_pid):
@@ -273,10 +335,10 @@ def assert_viewer_received(path, pip_pid):
     print(f"Observed the managed original in the viewer: {observed}", flush=True)
 
 
-def check_work_loop(executable, work, picker_folder, evidence):
+def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
     """A real legacy profile survives import, an offline restart, focus and rollback."""
     from windows_fixture import LegacyProfile
-    from windows_measure import measure_idle, measure_search
+    from windows_measure import measure_idle, measure_search, write_sample
 
     legacy = LegacyProfile.create(work / "Legacy Pip")
     fresh_project = "Window fittings"
@@ -310,12 +372,15 @@ def check_work_loop(executable, work, picker_folder, evidence):
 
     legacy.verify_unchanged()
     legacy.folder.rename(legacy.folder.with_name("Moved legacy profile"))
-    with launch(executable, work / "webview-work", picker_folder) as (desk, pid, hwnd):
+    restart = {}
+    with launch(executable, work / "webview-work", picker_folder, startup_sample=restart) as (desk, pid, hwnd):
+        restart["measurement"] = "relaunch after normal quit using the same installed app and existing WebView profile"
+        write_sample(evidence, "restart", restart)
         press_button(desk, "Project work")
         visible_text(desk, fresh_step)
         visible_text(desk, "Focus active")
         visible_text(desk, "Focus completed", timeout=80)
-        capture_window(hwnd, evidence / "windows-focus-completed.png")
+        record_frame(hwnd, evidence / "windows-focus-completed.png", frame_errors)
         press_button(desk, "Screenshots")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
@@ -324,8 +389,7 @@ def check_work_loop(executable, work, picker_folder, evidence):
         imported = wait_for(legacy.materialized, "the imported media viewer copy")
         assert_viewer_received(imported, pid)
         assert imported.read_bytes() == legacy.image_bytes
-        Desktop(backend="win32").window(handle=hwnd).set_focus()
-        wait_for(lambda: win32gui.GetForegroundWindow() == hwnd, "the Desk foreground after its external viewer")
+        activate(hwnd, search)
         fill(search, legacy.note_query)
         visible_text(desk, legacy.note_body)
         measure_search(desk, search, legacy, evidence)
@@ -346,7 +410,9 @@ def check_work_loop(executable, work, picker_folder, evidence):
         visible_text(desk, "No matching screenshots")
         fill(search, "retaining hinge")
         visible_text(desk, "Remember the brass retaining hinge")
-        capture_window(hwnd, evidence / "windows-after-rollback.png")
+        activate(hwnd, search)
+        record_frame(hwnd, evidence / "windows-after-rollback.png", frame_errors,
+                     previous=evidence / "windows-focus-completed.png")
         measure_idle(pid, evidence)
     legacy.verify_unchanged(legacy.folder.with_name("Moved legacy profile"))
     legacy.verify_backup()
@@ -368,6 +434,7 @@ def check(executable, evidence):
     # Let Windows clean up the disposable WebView data folder with the runner. Its
     # browser child can hold a data-file handle briefly after the host window closes.
     work = Path(tempfile.mkdtemp(prefix="pip-installed-ui-"))
+    frame_errors = []
     with offline(executable):
         picker_folder = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_PERSONAL, 0, 0))
         chosen = picker_folder / "hinge drawing.png"
@@ -377,6 +444,7 @@ def check(executable, evidence):
         startup = {}
         with launch(executable, work / "webview-first", picker_folder, startup_sample=startup) as (desk, pid, _):
             startup.update(process_architecture(pid, executable))
+            startup["cold_launch_to_usable_ms"] = startup["launch_to_usable_ms"]
             write_sample(evidence, "startup", startup)
             control(desk, "Choose screenshot", "Button").invoke()
             choose_fixture(pid, chosen)
@@ -395,12 +463,14 @@ def check(executable, evidence):
             fill(search, "retaining hinge")
             for label in (reason, chosen.name, "Desk lamp", "Desktop file picker", "Matched reason"):
                 visible_text(desk, label)
-            capture_window(hwnd, evidence / "windows-recovered.png")
+            record_frame(hwnd, evidence / "windows-recovered.png", frame_errors)
             control(desk, "Open original", "Button").invoke()
             assert_viewer_received(recovered, pid)
             assert recovered.read_bytes() == original_bytes
-        check_work_loop(executable, work, picker_folder, evidence)
+        check_work_loop(executable, work, picker_folder, evidence, frame_errors)
     check_performance(evidence)
+    if frame_errors:
+        raise AssertionError("Installed screenshots incomplete: " + ", ".join(frame_errors))
     print(f"Installed Desk recovered {digest} with outgoing traffic blocked, after a clean restart and source move.")
 
 
@@ -408,5 +478,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("executable", type=Path)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument("--log-to-evidence", action="store_true")
     args = parser.parse_args()
+    if args.log_to_evidence:
+        sys.stdout = sys.stderr = (args.evidence / "native-console.log").open("w", encoding="utf-8", buffering=1)
     check(args.executable.resolve(strict=True), args.evidence)

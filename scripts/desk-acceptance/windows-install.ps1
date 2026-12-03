@@ -31,5 +31,12 @@ $app = Get-Item -LiteralPath (Join-Path $install 'pip-desktop.exe')
 Write-Output "Installed $format on native $architecture at $($app.FullName)"
 python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-python "$PSScriptRoot/windows.py" $app.FullName $evidence
+python -B "$PSScriptRoot/windows_frames_test.py"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($architecture -eq 'arm64') {
+    # The hosted Windows 11 image can show first-logon windows over the test.
+    python "$PSScriptRoot/windows_desktop.py" "$PSScriptRoot/windows.py" $app.FullName $evidence
+} else {
+    python "$PSScriptRoot/windows.py" $app.FullName $evidence
+}
 exit $LASTEXITCODE
