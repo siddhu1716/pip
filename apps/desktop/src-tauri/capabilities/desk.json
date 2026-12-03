@@ -1,0 +1,11 @@
+{
+  "identifier": "desk",
+  "description": "The local Desk can select one screenshot, save it, search the library and open a saved item by ID.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-pick-screenshot",
+    "allow-save-screenshot",
+    "allow-search-screenshots",
+    "allow-open-screenshot"
+  ]
+}

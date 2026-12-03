@@ -2,7 +2,7 @@
 
 [Current Windows and Mac engineering handover](docs/pip-handover.md) · [Legacy product plan and acceptance](docs/product-plan.md) · [Earlier product summary in Word](website/dist/Pip-product-summary.docx)
 
-Windows and Mac development share `codex/s0-unify` for Sprint 0. Both chats test the same revision and integrate reviewed changes into `main`. The `legacy/` branches preserve the pre-migration apps.
+Windows and Mac development share `codex/s0-unify` for Sprint 0. Both chats test the same revision and integrate reviewed changes into `main`. Try the [shared screenshot Desk](docs/shared-screenshot.md) or use the `legacy/` branches for the pre-migration apps.
 
 Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk. Start a focus session beside Sprout to work on your next step. Brick-style phone controls and an optional physical companion are on the roadmap.
 

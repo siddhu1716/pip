@@ -1,0 +1,27 @@
+name: DeskAcceptance
+options:
+  deploymentTarget:
+    macOS: "13.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  DeskUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - DeskUITests.swift
+      - path: Scenario.plist
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pipcompanion.desk.acceptance
+schemes:
+  DeskAcceptance:
+    build:
+      targets:
+        DeskUITests: [test]
+    test:
+      targets: [DeskUITests]

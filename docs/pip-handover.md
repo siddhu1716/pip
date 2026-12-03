@@ -14,6 +14,8 @@ The portable interface uses React, TypeScript and Tailwind. Tauri 2 hosts one Ru
 
 Preserve the working desktop references and the original release tags. Review the feature and performance evidence for both platforms, the SQLite layouts, credential boundaries and licences. Report contradictions and stop for the owner's audit acceptance. [Repository audit](repo-audit.md) · [Memory migration](memory-schema.md) · [Threat model](threat-model.md)
 
+The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. The Windows and Mac chats now use `codex/s0-unify` for the screenshot recovery workflow. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
+
 In Sprint 0, work together from `codex/s0-unify`. The first acceptance test follows this user story.
 
 > On either laptop I pick a screenshot, choose a project and write “why I saved this.” After quitting Pip and moving the source file, I reopen Pip offline, search for my reason and open the saved original.
@@ -38,7 +40,7 @@ Every action passes policy. Reads and drafts are distinct from mutations and des
 
 **Handoff for the Mac chat**
 
-> The MacBook handoff is `07873a4`. Fetch origin and check your working tree for any newer local edits. After PR #5 merges, switch both chats to `codex/s0-unify`, tracking the same remote branch. Read AGENTS.md, docs/pip-handover.md and docs/repo-audit.md. Wait for the owner to accept the Phase 0 report. Then validate the first shared screenshot story on macOS, working on the same revision as Windows. Put the tested commit, screenshots, results and any native fix on the shared PR. Keep native permission and live microphone findings distinct from fixture results.
+> Your MacBook handoff `07873a4` is integrated and the owner accepted Phase 0. Preserve newer local changes, fetch origin, switch to `codex/s0-unify` and fast-forward it. Read AGENTS.md and docs/pip-handover.md. Use PR #6 to validate the installed Mac screenshot workflow on the same revision as Windows. Pick a screenshot, add a project and reason, quit, move the source, reopen offline and find it by the reason. Open the original. Report the commit, result, screenshots and any native fix on PR #6. Keep all shared interface work on the same branch.
 
 ## Engineering references and decisions
 
@@ -46,6 +48,6 @@ Kami informs sending a screenshot from the phone and finding it later by its rea
 
 Use [OpenJarvis](borrowed/openjarvis.md) for desktop packaging research, [Mintu](borrowed/mintu.md) for overlay hit testing and [KuroCat](borrowed/kurocat.md) for later session hooks. Start the screenshot slice from Pip's own tested behavior. Before using another external pattern, record its immutable source files, licence and independent Pip implementation. Screenpipe and Karakeep are design references only. Any permitted verbatim MIT or Apache reuse requires retained notices in `THIRD_PARTY_NOTICES.md`. Check the licences of binaries and model weights separately.
 
-At scaffolding time review and pin `peditx/tauri-skills` for workspace setup and `j4flmao/agent-skills` for Tauri capabilities. Review hooks before enabling Ponytail or Graphify. Use the retrieval fixture on the 16 GB tier to choose the vector index. Measure the 8 GB tier before keeping a router resident. Signing credentials, live-account access and hardware availability belong in the relevant acceptance record.
+For Sprint 0, the two chats can consult the same pinned Tauri development skills. Review hooks before enabling Ponytail or Graphify. Use the retrieval fixture on the 16 GB tier to choose the vector index. Measure the 8 GB tier before keeping a router resident. Signing credentials, live-account access and hardware availability belong in the relevant acceptance record. [Desktop workspace skill at 179dcd2](https://github.com/peditx/tauri-skills/tree/179dcd23d3b4883a3bf12eed8e1dc5f93f2f039a/skills/tauri-desktop-apps) · [Tauri capabilities skill at bee4cfc](https://github.com/j4flmao/agent-skills/tree/bee4cfce58544ee4cb602cd12a4be61ee8956886/skills/desktop/tauri)
 
 Both chats use the same GitHub PR and native acceptance suites. Consult the UI/UX accessibility and Apple HIG skills for interaction checks and the reverse-engineering skill for a specific unresolved reference question. Use the Multica Karpathy guidelines to keep each change small and its outcome verifiable. [Shared tools and plugins](product-plan.md#development-skills-and-plugins) · [Karpathy skills](https://github.com/multica-ai/andrej-karpathy-skills)

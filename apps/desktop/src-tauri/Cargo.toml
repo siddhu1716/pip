@@ -1,0 +1,19 @@
+[package]
+name = "pip-desktop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+pip-core = { path = "../../../crates/pip-core" }
+pip-platform = { path = "../../../crates/pip-platform" }
+serde = { version = "1", features = ["derive"] }
+tauri = "2"
+tauri-plugin-dialog = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

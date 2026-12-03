@@ -1,0 +1,10 @@
+[package]
+name = "pip-platform"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+tauri = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"

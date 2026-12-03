@@ -16,3 +16,4 @@ pip_wifi.h
 *.apk
 mobile/ios/*.xcodeproj/
 mobile/ios/**/Info.plist
+/target/

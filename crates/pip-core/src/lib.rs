@@ -1,0 +1,281 @@
+use std::fmt;
+use std::fs::{self, File};
+use std::io::{self, Cursor, ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use image::{ImageFormat, ImageReader, Limits};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Row, TransactionBehavior};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use tempfile::NamedTempFile;
+
+const ORIGIN: &str = "Desktop file picker";
+const DATABASE: &str = "screenshot-library.sqlite3";
+const MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_DECODED_BYTES: u64 = 192 * 1024 * 1024;
+const MAX_SIDE: u32 = 32768;
+const COLUMNS: &str = "capture_id, id, filename, project, reason, origin, created_at";
+
+#[derive(Debug)]
+pub enum LibraryError {
+    Input(&'static str),
+    Storage(io::Error),
+    Database(rusqlite::Error),
+}
+
+impl fmt::Display for LibraryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Input(message) => f.write_str(message),
+            Self::Storage(e) => write!(f, "Pip couldn't access the screenshot or its local library: {e}"),
+            Self::Database(_) => f.write_str("Pip couldn't read or write its local library. Check free space and access, then try again."),
+        }
+    }
+}
+
+impl std::error::Error for LibraryError {}
+
+impl From<io::Error> for LibraryError {
+    fn from(value: io::Error) -> Self {
+        Self::Storage(value)
+    }
+}
+
+impl From<rusqlite::Error> for LibraryError {
+    fn from(value: rusqlite::Error) -> Self {
+        Self::Database(value)
+    }
+}
+
+type Result<T> = std::result::Result<T, LibraryError>;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Screenshot {
+    pub capture_id: i64,
+    pub id: String,
+    pub filename: String,
+    pub project: String,
+    pub reason: String,
+    pub origin: String,
+    pub created_at: i64,
+}
+
+fn read_capture(row: &Row<'_>) -> rusqlite::Result<Screenshot> {
+    Ok(Screenshot {
+        capture_id: row.get(0)?,
+        id: row.get(1)?,
+        filename: row.get(2)?,
+        project: row.get(3)?,
+        reason: row.get(4)?,
+        origin: row.get(5)?,
+        created_at: row.get(6)?,
+    })
+}
+
+/// The supplied directory is the new local profile, separate from either legacy database.
+pub struct Library {
+    root: PathBuf,
+}
+
+impl Library {
+    pub fn open(profile: &Path) -> Result<Self> {
+        fs::create_dir_all(profile)?;
+        let library = Self {
+            root: profile.canonicalize()?,
+        };
+        let mut db = library.connect(true)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        match tx.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))? {
+            0 => {
+                let tables: i64 = tx.query_row(
+                    "SELECT count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                if tables != 0 {
+                    return Err(LibraryError::Input(
+                        "This directory already contains an unrecognized screenshot library.",
+                    ));
+                }
+                tx.execute_batch(include_str!("schema.sql"))?;
+            }
+            1 => {}
+            _ => {
+                return Err(LibraryError::Input(
+                    "This library needs a newer version of Pip.",
+                ))
+            }
+        }
+        tx.commit()?;
+        Ok(library)
+    }
+
+    fn connect(&self, create: bool) -> Result<Connection> {
+        let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+        if create {
+            flags |= OpenFlags::SQLITE_OPEN_CREATE;
+        }
+        let db = Connection::open_with_flags(self.root.join(DATABASE), flags)?;
+        db.busy_timeout(Duration::from_secs(10))?;
+        db.pragma_update(None, "foreign_keys", true)?;
+        Ok(db)
+    }
+
+    pub fn save_screenshot(&self, path: &Path, project: &str, reason: &str) -> Result<Screenshot> {
+        let project = project.trim();
+        let reason = reason.trim();
+        if project.is_empty() || reason.is_empty() {
+            return Err(LibraryError::Input(
+                "Add a project and a reason before saving.",
+            ));
+        }
+        let filename = path
+            .file_name()
+            .ok_or(LibraryError::Input("Pick a screenshot file."))?
+            .to_string_lossy();
+        let (bytes, extension) = read_image(path)?;
+        let id = format!("{:x}", Sha256::digest(&bytes));
+        let search_text = format!("{filename}\n{project}\n{reason}").to_lowercase();
+
+        // SQLite commits the original and its capture together. A retry reuses both.
+        let mut db = self.connect(false)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "INSERT INTO originals(id, format, bytes) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO NOTHING",
+            params![id, extension, bytes],
+        )?;
+        tx.execute(
+            "INSERT INTO captures(id, filename, project, reason, origin, created_at, search_text)
+             VALUES (?1, ?2, ?3, ?4, ?5, unixepoch(), ?6)
+             ON CONFLICT(id, filename, project, reason, origin) DO NOTHING",
+            params![id, filename.as_ref(), project, reason, ORIGIN, search_text],
+        )?;
+        let capture = tx.query_row(
+            &format!("SELECT {COLUMNS} FROM captures WHERE id=?1 AND filename=?2 AND project=?3 AND reason=?4 AND origin=?5"),
+            params![id, filename.as_ref(), project, reason, ORIGIN],
+            read_capture,
+        )?;
+        tx.commit()?;
+        Ok(capture)
+    }
+
+    /// Empty search lists recent saves. Treat all user input as literal text.
+    pub fn search(&self, query: &str) -> Result<Vec<Screenshot>> {
+        let db = self.connect(false)?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {COLUMNS} FROM captures WHERE instr(search_text, ?1) > 0
+             ORDER BY created_at DESC, capture_id DESC LIMIT 100"
+        ))?;
+        let rows = stmt.query_map([query.trim().to_lowercase()], read_capture)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Only a saved content ID can select a file for the operating system's viewer.
+    pub fn original(&self, id: &str) -> Result<PathBuf> {
+        let missing = || LibraryError::Input("Pip couldn't find that saved screenshot.");
+        if id.len() != 64
+            || !id
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return Err(missing());
+        }
+        let db = self.connect(false)?;
+        let (format, bytes): (String, Vec<u8>) = db
+            .query_row(
+                "SELECT format, bytes FROM originals WHERE id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(missing)?;
+        if !matches!(format.as_str(), "png" | "jpg")
+            || format!("{:x}", Sha256::digest(&bytes)) != id
+        {
+            return Err(LibraryError::Input(
+                "The stored original failed its integrity check.",
+            ));
+        }
+
+        let directory = self.root.join("originals");
+        fs::create_dir_all(&directory)?;
+        if directory.canonicalize()? != directory
+            || fs::symlink_metadata(&directory)?.file_type().is_symlink()
+        {
+            return Err(LibraryError::Input(
+                "The original must open from Pip's own media directory.",
+            ));
+        }
+        let path = directory.join(format!("{id}.{format}"));
+        match fs::symlink_metadata(&path) {
+            Ok(meta) => {
+                if !meta.is_file() || path.canonicalize()? != path {
+                    return Err(LibraryError::Input(
+                        "Pip found an unexpected link at the saved original.",
+                    ));
+                }
+                if meta.len() == bytes.len() as u64 && fs::read(&path)? == bytes {
+                    return Ok(path);
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        // A viewer may edit its copy. Restore from the transactionally saved bytes.
+        let mut file = NamedTempFile::new_in(directory)?;
+        file.write_all(&bytes)?;
+        file.as_file().sync_all()?;
+        file.persist(&path).map_err(|e| e.error)?;
+        Ok(path)
+    }
+}
+
+fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str)> {
+    let invalid = || LibraryError::Input("Choose a complete PNG or JPEG screenshot.");
+    if !fs::metadata(path)?.is_file() {
+        return Err(invalid());
+    }
+    let file = File::open(path)?;
+    let before = file.metadata()?;
+    if !before.is_file() {
+        return Err(invalid());
+    }
+    if before.len() > MAX_BYTES {
+        return Err(LibraryError::Input(
+            "Choose a screenshot of 64 MiB or less.",
+        ));
+    }
+    let mut bytes = Vec::with_capacity(before.len() as usize);
+    (&file).take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+    let after = file.metadata()?;
+    if bytes.len() as u64 != before.len()
+        || before.len() != after.len()
+        || before.modified()? != after.modified()?
+    {
+        return Err(LibraryError::Input(
+            "The screenshot changed while Pip was saving it. Pick it again.",
+        ));
+    }
+    let format = image::guess_format(&bytes).map_err(|_| invalid())?;
+    // Decoders can finish the pixel data before the file's terminator arrives.
+    let extension = match format {
+        ImageFormat::Png if bytes.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82") => "png",
+        ImageFormat::Jpeg if bytes.ends_with(&[0xff, 0xd9]) => "jpg",
+        _ => return Err(invalid()),
+    };
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    let mut reader = ImageReader::with_format(Cursor::new(&bytes), format);
+    reader.limits(limits);
+    reader.decode().map_err(|err| match err {
+        image::ImageError::Limits(_) => {
+            LibraryError::Input("Choose a smaller screenshot. Its decoded image is too large.")
+        }
+        _ => invalid(),
+    })?;
+    Ok((bytes, extension))
+}
