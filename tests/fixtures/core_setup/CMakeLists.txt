@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.15)
+project(pip_core_setup LANGUAGES CXX)
+add_executable(pip_core_setup console.cpp)
+target_compile_features(pip_core_setup PRIVATE cxx_std_11)
+target_include_directories(pip_core_setup PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../wearable/pip-stick/src")

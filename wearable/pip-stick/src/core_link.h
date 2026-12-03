@@ -4,18 +4,22 @@
 #include <HTTPClient.h>
 #include <img_converters.h>
 #include <memory>
-#if __has_include("pip_wifi.h")
-#include "pip_wifi.h"
-#else
-#define PIP_WIFI_NAME ""
-#define PIP_WIFI_PASSWORD ""
-#define PIP_LAPTOP_ORIGIN ""
-#define PIP_PAIR_KEY ""
-#endif
+#include "core_setup.h"
 
 namespace corelink {
+static char origin[40]{};
+static char token[65]{};
+
 inline String endpoint(const char* verb) {
-    return String(PIP_LAPTOP_ORIGIN) + "/" + verb + "/" + PIP_PAIR_KEY;
+    return String(origin) + "/" + verb + "/" + token;
+}
+inline bool configure(const pip_setup::Network& next) {
+    WiFi.persistent(false);
+    if (!WiFi.mode(WIFI_STA)) return false;
+    WiFi.begin(next.ssid, next.password);
+    std::strcpy(origin, next.origin);
+    std::strcpy(token, next.token);
+    return true;
 }
 inline void eyes(uint16_t color, int height) {
     auto& display = CoreS3.Display;
@@ -25,14 +29,11 @@ inline void eyes(uint16_t color, int height) {
 }
 inline void setup() {
     auto cfg=M5.config(); CoreS3.begin(cfg);
-    if (strlen(PIP_WIFI_NAME)) {
-        WiFi.mode(WIFI_STA);
-        WiFi.begin(PIP_WIFI_NAME,PIP_WIFI_PASSWORD);
-    }
+    WiFi.persistent(false);
 }
 static bool cameraReady=false;
 inline bool picture() {
-    if (WiFi.status()!=WL_CONNECTED) return false;
+    if (!origin[0] || WiFi.status()!=WL_CONNECTED) return false;
     eyes(TFT_ORANGE,30);
     if (!cameraReady) cameraReady=CoreS3.Camera.begin();
     if (!cameraReady || !CoreS3.Camera.get()) return false;
@@ -46,7 +47,7 @@ inline bool picture() {
     return status==201;
 }
 inline bool voice() {
-    if (WiFi.status()!=WL_CONNECTED) return false;
+    if (!origin[0] || WiFi.status()!=WL_CONNECTED) return false;
     constexpr size_t samples=16000*4, bytes=samples*2;
     std::unique_ptr<uint8_t,decltype(&free)> buffer(static_cast<uint8_t*>(ps_malloc(44+bytes)),free);
     if (!buffer) return false;
@@ -79,7 +80,7 @@ inline bool voice() {
     return ok;
 }
 inline String deskState() {
-    if (WiFi.status()!=WL_CONNECTED) return "";
+    if (!origin[0] || WiFi.status()!=WL_CONNECTED) return "";
     HTTPClient client; client.begin(endpoint("state"));client.setConnectTimeout(700);client.setTimeout(900);
     int code=client.POST(""); String state=code==200?client.getString():""; client.end();
     return state;
