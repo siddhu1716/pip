@@ -167,14 +167,27 @@ def assert_viewer_received(path, pip_pid):
 
     def viewer():
         for w in Desktop(backend="win32").windows(visible_only=True):
-            if w.process_id() != pip_pid and path.stem.lower() in w.window_text().lower():
-                return w.window_text()
+            title = w.window_text()
+            if w.process_id() == pip_pid:
+                continue
+            if path.stem.lower() in title.lower():
+                return title
+            if title in {"Photos", "Paint", "Windows Photo Viewer"}:
+                viewer_window = Desktop(backend="uia").window(handle=w.handle)
+                if any(path.stem.lower() in (e.element_info.name or "").lower()
+                       for e in viewer_window.descendants()):
+                    return title
         for p in processes.ExecQuery("SELECT ProcessId,Name,CommandLine FROM Win32_Process"):
             if p.ProcessId != pip_pid and str(path).lower() in (p.CommandLine or "").lower():
                 return p.Name
         return None
 
-    observed = wait_for(viewer, f"default viewer to receive {path.name}", timeout=25)
+    try:
+        observed = wait_for(viewer, f"default viewer to receive {path.name}", timeout=25)
+    except AssertionError:
+        print("Visible windows after Open original:", [w.window_text() for w in Desktop(backend="win32").windows()
+                                                       if w.window_text()][:30], flush=True)
+        raise
     print(f"Observed the managed original in the viewer: {observed}", flush=True)
 
 

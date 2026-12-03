@@ -74,6 +74,24 @@ jobs:
       - name: Build native packages
         working-directory: apps/desktop
         run: npm run tauri -- build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
+      - name: Verify the installer formats for this target
+        shell: bash
+        working-directory: target/${{ matrix.target }}/release/bundle
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          if [[ "${{ runner.os }}" == macOS ]]; then
+            disks=(dmg/*.dmg)
+            test "${#disks[@]}" -eq 1
+            test -s "${disks[0]}"
+          else
+            installers=(nsis/*.exe)
+            packages=(msi/*.msi)
+            test "${#installers[@]}" -eq 1
+            test "${#packages[@]}" -eq 1
+            test -s "${installers[0]}"
+            test -s "${packages[0]}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Pip-Desk-${{ matrix.target }}
