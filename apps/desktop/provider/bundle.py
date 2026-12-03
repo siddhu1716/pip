@@ -85,7 +85,8 @@ def bundle(dest):
     shutil.copy2(
         Path(__file__).with_name("session_hooks.py"), dest / "session_hooks.py"
     )
-    shutil.copy2(Path(__file__).with_name("command_stt.py"), dest / "command_stt.py")
+    for name in ("command_stt.py", "whisper-cpu.conf"):
+        shutil.copy2(Path(__file__).with_name(name), dest / name)
     for script in ("whisper_assets.py", "setup_local.py", "model_download.py"):
         shutil.copy2(
             Path(__file__).resolve().parents[3] / "scripts" / script, dest / script

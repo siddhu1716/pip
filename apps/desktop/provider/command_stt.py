@@ -32,7 +32,7 @@ def load_model():
         language="en",
         task="transcribe",
         num_threads=min(3, os.cpu_count() or 1),
-        provider="cpu",
+        provider=f"cpu:{Path(__file__).resolve().with_name('whisper-cpu.conf')}",
     )
 
 

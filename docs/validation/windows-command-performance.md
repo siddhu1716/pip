@@ -43,6 +43,10 @@ The English pack downloads on request and is checked against pinned file lengths
 
 The MSI check uses the same 1.97-second synthetic Microsoft David clip on x64 and ARM64. It decodes the WAV six times with the installed speech helper after blocking outbound connections. The x64 launch test sends that clip through the Desk's Talk and Finish controls and checks the visible window's executable. [Fixture](../../scripts/desk-acceptance/fixtures/open-vs-code.wav) · [Installed test](../../scripts/desk-acceptance/windows_spoken_launch.py)
 
+With the same three recognition threads and 200 prerecorded clips, letting unused ONNX threads sleep reduced worker CPU time from 306.22 to 86.64 seconds. The batch finished in 44.79 seconds, down from 63.04 seconds. Median decoding latency fell from 278 to 203 ms and p95 from 465 to 383 ms. All 200 transcripts were identical across the two runs. CPU time measures work on the processor. Battery life has yet to be measured. [Bundled CPU settings](../../apps/desktop/provider/whisper-cpu.conf) · [Sherpa-ONNX provider configuration](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/csrc/session.cc)
+
+In a separate run through the packaged workers, recognition peaked at 281 MiB working set and synthesis peaked at 49 MiB. Recognition returned the first transcript in 1,047 ms and subsequent transcripts at 405 ms p95. Speech synthesis returned the first WAV in 243 ms and later WAVs at 5.7 ms p95. These are worker measurements. Playback onset and the application's own memory usage are separate.
+
 ## Session status and release qualification
 
 A local debug build read 200 cached sessions 50 times with a p95 of 6.3 ms. This measures Rust and SQLite reads. In a separate one-session synthetic Claude profile, initial discovery took 5.5 s and an unchanged refresh took 441 ms, including helper startup. The repeat avoided the SDK import and transcript reads. [Index benchmark](../../crates/pip-core/tests/sessions.rs) · [Installed discovery fixtures](../../scripts/desk-acceptance/windows_commands.py)

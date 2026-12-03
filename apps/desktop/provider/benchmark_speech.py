@@ -75,7 +75,7 @@ def synthesize_fixture(voice, path, phrase):
 
 
 @contextmanager
-def framed(command, limit):
+def framed(command, limit, resources=None):
     with (
         subprocess.Popen(
             command,
@@ -100,12 +100,25 @@ def framed(command, limit):
         try:
             yield lambda wav: pool.submit(exchange, wav).result(timeout=15)
         finally:
-            child.kill()
-            child.wait()
+            try:
+                if resources is not None and child.poll() is None:
+                    import win32process
+
+                    times = win32process.GetProcessTimes(child._handle)
+                    memory = win32process.GetProcessMemoryInfo(child._handle)
+                    resources.update(
+                        cpu_s=round((times["UserTime"] + times["KernelTime"]) / 1e7, 2),
+                        peak_working_set_mib=round(
+                            memory["PeakWorkingSetSize"] / 2**20, 1
+                        ),
+                    )
+            finally:
+                child.kill()
+                child.wait()
 
 
 @contextmanager
-def recognizer(worker, engine):
+def recognizer(worker, engine, resources=None):
     if engine == "system":
 
         def recognize(wav):
@@ -120,7 +133,9 @@ def recognizer(worker, engine):
         yield recognize
         return
     with framed(
-        [worker.with_name("python.exe"), "-I", worker.with_name("command_stt.py")], 8192
+        [worker.with_name("python.exe"), "-I", worker.with_name("command_stt.py")],
+        8192,
+        resources,
     ) as exchange:
         yield lambda wav: exchange(wav).decode()
 
@@ -130,6 +145,7 @@ def bench(worker, repeats, engine):
     import win32com.client
 
     timings, tts, errors, contrast_errors, voice_names = [], [], [], [], []
+    stt_resources, tts_resources = {}, {}
     tested_targets = set(map(normalize, COMMANDS))
     positive = negative = 0
     pythoncom.CoInitialize()
@@ -137,7 +153,7 @@ def bench(worker, repeats, engine):
         speaker = win32com.client.Dispatch("SAPI.SpVoice")
         with (
             tempfile.TemporaryDirectory() as tmp,
-            recognizer(worker, engine) as recognize,
+            recognizer(worker, engine, stt_resources) as recognize,
         ):
             for voice in speaker.GetVoices():
                 if not any(
@@ -172,7 +188,9 @@ def bench(worker, repeats, engine):
     if not timings:
         raise ValueError("Install a Windows English voice to run this qualification")
     start = time.perf_counter()
-    with framed([worker, "serve-replies"], 16 * 1024 * 1024) as synthesize:
+    with framed(
+        [worker, "serve-replies"], 16 * 1024 * 1024, tts_resources
+    ) as synthesize:
         for phrase in COMMANDS:
             data = synthesize(phrase.encode())
             tts.append((time.perf_counter() - start) * 1000)
@@ -183,6 +201,8 @@ def bench(worker, repeats, engine):
         "source": "Synthetic WAV to transcript, no application dispatch or microphone",
         "engine": engine,
         "voices": voice_names,
+        "recognition_process": stt_resources or None,
+        "synthesis_process": tts_resources,
         "first_request_ms": round(timings[0], 1),
         "subsequent_requests": describe(timings[1:]),
         "correct_commands": positive - len(errors),
