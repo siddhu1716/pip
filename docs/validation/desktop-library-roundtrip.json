@@ -1,0 +1,29 @@
+{
+  "version": "v0.4.8",
+  "captured_by_kind": {
+    "Note": 17,
+    "Link": 17,
+    "Image": 16
+  },
+  "screenshots_with_ocr": 16,
+  "export_records": 50,
+  "media_hashes_verified": 16,
+  "restored": {
+    "saves": 50,
+    "saves_fts": 50,
+    "source_event": 50,
+    "media_queue": 33,
+    "save_vector": 50
+  },
+  "after_delete": {
+    "saves": 0,
+    "saves_fts": 0,
+    "source_event": 0,
+    "media_queue": 0,
+    "save_vector": 0
+  },
+  "external_socket_attempts": 0,
+  "original_profile_preserved": true,
+  "restored_profile_integrity": "ok",
+  "remains_empty_after_reopen": true
+}
