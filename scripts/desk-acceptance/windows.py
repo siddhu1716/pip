@@ -148,7 +148,8 @@ def choose_fixture(pid, chosen, title="Choose a screenshot"):
             item.select()
         # Some fresh shell profiles open the user's Documents known folder regardless
         # of cwd. Use the exact accessible file-name input observed in the native dialog.
-        filename = dialog.child_window(auto_id="1148", control_type="Edit").wrapper_object()
+        input_id = "1152" if chosen.is_dir() else "1148"
+        filename = dialog.child_window(auto_id=input_id, control_type="Edit").wrapper_object()
         filename.iface_value.SetValue(str(chosen))
         wait_for(lambda: filename.iface_value.CurrentValue == str(chosen), "the full native file name")
         # Clicking a shell button by the global Win32 ID can hit a hidden wrapper;
