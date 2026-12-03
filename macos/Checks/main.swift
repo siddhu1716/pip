@@ -25,6 +25,8 @@ if args[2] == "save" {
     precondition(ui.items.count == 2 && ui.input.stringValue.isEmpty)
 } else {
     precondition(ui.items.count == 2)
+    ui.results.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    precondition(ui.openButton.isEnabled && ui.copyButton.isEnabled)
     precondition(ui.project.stringValue == "Desk lamp" && ui.nextStep.stringValue == "Measure the hinge")
     ui.query.stringValue = "HINGE"
     ui.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: ui.query))

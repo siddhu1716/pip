@@ -1,6 +1,6 @@
 import AppKit
 
-final class Companion: NSViewController, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+final class Companion: NSViewController, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     let library: Library
     let input = NSTextField()
     let query = NSSearchField()
@@ -11,6 +11,8 @@ final class Companion: NSViewController, NSTextFieldDelegate, NSTableViewDataSou
     let checkpointButton = NSButton(title: "Save checkpoint", target: nil, action: nil)
     let saveButton = NSButton(title: "Save item", target: nil, action: nil)
     let removeButton = NSButton(title: "Delete selected", target: nil, action: nil)
+    let openButton = NSButton(title: "Open link", target: nil, action: nil)
+    let copyButton = NSButton(title: "Copy", target: nil, action: nil)
     private(set) var items = [SavedItem]()
 
     init(library: Library) {
@@ -81,8 +83,13 @@ final class Companion: NSViewController, NSTextFieldDelegate, NSTableViewDataSou
         row(scroll)
         removeButton.target = self
         removeButton.action = #selector(confirmRemoval)
-        removeButton.isEnabled = false
-        row(removeButton, full: false)
+        openButton.target = self
+        openButton.action = #selector(openLink)
+        copyButton.target = self
+        copyButton.action = #selector(copyItem)
+        let actions = NSStackView(views: [openButton, copyButton, removeButton])
+        actions.spacing = 6
+        row(actions, full: false)
         feedback.font = .systemFont(ofSize: 12)
         feedback.textColor = .secondaryLabelColor
         row(feedback)
@@ -121,7 +128,7 @@ final class Companion: NSViewController, NSTextFieldDelegate, NSTableViewDataSou
         items = try library.search(query.stringValue)
         results.deselectAll(nil)
         results.reloadData()
-        removeButton.isEnabled = false
+        updateSelection()
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { items.count }
@@ -134,7 +141,32 @@ final class Companion: NSViewController, NSTextFieldDelegate, NSTableViewDataSou
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        updateSelection()
+    }
+
+    private var selectedLink: URL? {
+        guard items.indices.contains(results.selectedRow),
+              let url = URL(string: items[results.selectedRow].text),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    private func updateSelection() {
         removeButton.isEnabled = items.indices.contains(results.selectedRow)
+        copyButton.isEnabled = removeButton.isEnabled
+        openButton.isEnabled = selectedLink != nil
+    }
+
+    @objc private func openLink() {
+        if let url = selectedLink, !NSWorkspace.shared.open(url) { feedback.stringValue = "Could not open this link." }
+    }
+
+    @objc private func copyItem() {
+        guard items.indices.contains(results.selectedRow) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(items[results.selectedRow].text, forType: .string)
+        feedback.stringValue = "Copied."
     }
 
     @objc func confirmRemoval() {
