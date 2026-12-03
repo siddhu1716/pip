@@ -12,7 +12,6 @@ from contextlib import contextmanager
 
 from PIL import ImageGrab
 from pywinauto import Desktop
-from pywinauto.keyboard import send_keys
 from win32com.client import GetObject
 
 
@@ -56,10 +55,10 @@ def offline(executable):
 
 
 @contextmanager
-def launch(executable, webview_profile):
+def launch(executable, webview_profile, picker_folder):
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-renderer-accessibility=complete")
-    process = subprocess.Popen([executable], env=env)
+    process = subprocess.Popen([executable], env=env, cwd=picker_folder)
     win = Desktop(backend="win32").window(process=process.pid, title="Pip Desk")
     try:
         win.wait("visible", timeout=40)
@@ -103,10 +102,47 @@ def control(desk, name, kind, *, auto_id=None, timeout=15):
 
 
 def fill(element, value):
-    # User keyboard input emits the input event consumed by a controlled React field.
-    element.set_focus()
-    send_keys("^a{BACKSPACE}")
-    send_keys(value, with_spaces=True, pause=.01)
+    # Chromium exposes accessible text replacement through ValuePattern. It works
+    # even on hosted desktops where no physical input device owns the foreground.
+    element.iface_value.SetValue(value)
+    wait_for(lambda: element.iface_value.CurrentValue == value, "the edit control to accept its value")
+
+
+def choose_fixture(pid, chosen):
+    panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title="Choose a screenshot")
+    panel.wait("visible", timeout=20)
+    dialog = Desktop(backend="uia").window(handle=panel.handle)
+    try:
+        def entry():
+            return next((e for e in dialog.descendants(control_type="ListItem")
+                         if e.element_info.name in (chosen.name, chosen.stem)), None)
+
+        item = wait_for(entry, f"{chosen.name} in the native file list", timeout=15)
+        item.select()
+        # Clicking a shell button by the global Win32 ID can hit a hidden wrapper;
+        # use the actual control exposed by the visible file dialog.
+        buttons = [b for b in dialog.descendants()
+                   if b.element_info.control_type in ("Button", "SplitButton")
+                   and b.element_info.automation_id == "1" and b.is_visible()]
+        if len(buttons) != 1:
+            raise AssertionError(f"Expected one Open button, found {len(buttons)}.")
+        buttons[0].iface_invoke.Invoke()
+        panel.wait_not("visible", timeout=12)
+    except Exception:
+        if panel.exists(timeout=.2):
+            details = []
+            for e in dialog.descendants():
+                info = e.element_info
+                if info.control_type in ("Edit", "ListItem", "ComboBox", "Button", "SplitButton"):
+                    try:
+                        value = e.iface_value.CurrentValue
+                    except Exception:
+                        value = ""
+                    details.append((info.control_type, info.name, info.automation_id, value))
+            print("File dialog controls:", details[:100], flush=True)
+        print("Window titles:", [w.window_text() for w in Desktop(backend="win32").windows()
+                                if w.window_text()][:24], flush=True)
+        raise
 
 
 def visible_text(desk, label):
@@ -148,21 +184,14 @@ def check(executable, evidence):
     # Let Windows clean up the disposable WebView data folder with the runner. Its
     # browser child can hold a data-file handle briefly after the host window closes.
     work = Path(tempfile.mkdtemp(prefix="pip-installed-ui-"))
-    chosen = work / "hinge drawing.png"
+    picker_folder = work / "screenshots"
+    picker_folder.mkdir()
+    chosen = picker_folder / "hinge drawing.png"
     shutil.copyfile(fixture, chosen)
     with offline(executable):
-        with launch(executable, work / "webview-first") as (desk, pid, _):
+        with launch(executable, work / "webview-first", picker_folder) as (desk, pid, _):
             control(desk, "Choose screenshot", "Button").invoke()
-            panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title="Choose a screenshot")
-            panel.wait("visible", timeout=20)
-            # The modern file dialog has several edit controls (including Explorer's
-            # address and search fields). Alt+N focuses its actual File name field.
-            panel.set_focus()
-            send_keys("%n")
-            send_keys("^a")
-            send_keys(str(chosen), with_spaces=True, pause=.01)
-            send_keys("{ENTER}")
-            panel.wait_not("visible", timeout=15)
+            choose_fixture(pid, chosen)
             visible_text(desk, chosen.name)
             fill(control(desk, "Project", "Edit", auto_id="project"), "Desk lamp")
             fill(control(desk, "Why I saved this", "Edit", auto_id="reason"), reason)
@@ -171,7 +200,7 @@ def check(executable, evidence):
             visible_text(desk, "Saved hinge drawing.png to Desk lamp.")
 
         chosen.rename(chosen.with_suffix(".moved"))
-        with launch(executable, work / "webview-reopened") as (desk, pid, hwnd):
+        with launch(executable, work / "webview-reopened", picker_folder) as (desk, pid, hwnd):
             search = control(desk, "Search saved screenshots", "Edit")
             fill(search, "missing search result")
             visible_text(desk, "No matching screenshots")
