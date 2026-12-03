@@ -49,7 +49,9 @@ def offline(executable):
     group = "Pip Desk offline test " + uuid.uuid4().hex
     env = dict(os.environ, PIP_TEST_RULE_GROUP=group)
     shell = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
-    with tempfile.TemporaryDirectory(prefix="pip-firewall-probe-") as folder:
+    # Windows Firewall rejects some 8.3 %TEMP% aliases as program paths.
+    # Use the same known-good installer directory and normalize all rule paths.
+    with tempfile.TemporaryDirectory(prefix="pip-firewall-probe-", dir=executable.parent) as folder:
         probe = Path(folder) / "curl.exe"
         shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/curl.exe", probe)
 
@@ -61,6 +63,8 @@ def offline(executable):
         wait_for(reaches_remote, "HTTPS connectivity before installing the temporary rules")
         try:
             for path in [executable, *sorted(runtimes), probe]:
+                path = path.resolve(strict=True)
+                print(f"Installing temporary outbound block for {path}", flush=True)
                 subprocess.run(shell + [
                     "New-NetFirewallRule -DisplayName $env:PIP_TEST_RULE_GROUP -Group $env:PIP_TEST_RULE_GROUP "
                     "-Direction Outbound -Action Block -Profile Any -Program $env:PIP_TEST_RULE_APP "
