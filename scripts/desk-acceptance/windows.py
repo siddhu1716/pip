@@ -134,9 +134,16 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
                 virtual_input = False
                 for child in children:
                     args = child.CommandLine or ""
-                    virtual_input |= "--use-fake-device-for-media-stream" in args and str(microphone) in args
+                    # The registry contains the resolved long filename. TEMP on a
+                    # hosted runner can still contain a DOS short-name component.
+                    fixture_path = str(microphone.resolve(strict=True)).casefold()
+                    fixture_attached = fixture_path in args.replace("/", "\\").casefold()
+                    fake_device = "--use-fake-device-for-media-stream" in args
+                    fake_file = "--use-file-for-fake-audio-capture" in args
+                    virtual_input |= fake_device and fake_file and fixture_attached
                     print("Installed WebView test configuration", {
-                        "virtual_microphone": "--use-file-for-fake-audio-capture" in args,
+                        "virtual_microphone": fake_device and fake_file,
+                        "expected_fixture": fixture_attached,
                         "debugger_requested": "--remote-debugging-port=" in args,
                         "temporary_profile": str(webview_profile).lower() in args.lower(),
                     }, flush=True)
