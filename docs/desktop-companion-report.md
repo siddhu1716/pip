@@ -8,7 +8,7 @@ Pip runs on the Windows laptop. Sprout gives the user a small place to type, tal
 | --- | --- |
 | Tap Ctrl+Shift+F8 | Opens the compact composer and keeps the unsent draft. |
 | Hold Ctrl+Shift+F8 | Opens the Windows input for one question. Speak when **Listening** appears and release F8 to ask. Esc cancels. An existing meeting or question keeps ownership of its recording. |
-| Press Ctrl+Shift+F9 or choose **Circle and explain…** | Circling an area sends that crop as a visual question through the selected provider. The compact reply leaves your draft intact. Esc cancels before capture is submitted. An online provider still requires its normal payload review. |
+| Press Ctrl+Shift+F9 or choose **Circle and explain…** | Circling an area sends that crop as a visual question through the selected provider. The local explanation uses the image as its only source. The compact reply leaves your draft intact. Esc cancels before submission. An online provider still requires its normal payload review. |
 | Dock Sprout at the top | The folded pet identifies an active recording, transcription, model response or spoken reply. It also shows when wake listening is armed or capture is paused. |
 | Choose **Saves → Memory controls → Dictation engine** | Select the optional 104 MB local English Whisper model for short voice questions and compatible WAVs. Windows speech remains available as the default and fallback. |
 | Choose **Check microphone… → Compare both filters** | One input feeds both wake configurations in memory. After you speak once, the panel shows which configurations detected the phrase. |

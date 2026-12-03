@@ -143,7 +143,8 @@ class DeskActions:
                     self.region_version += 1
                     self.region = image
                     panel.layout()
-                    self.app.ask_model("Explain what I circled on my screen.", notify=self.app.pocket_message.set)
+                    self.app.ask_model("Explain what I circled on my screen.", notify=self.app.pocket_message.set,
+                                       crop_only=True)
                     panel.layout()
                 else:
                     self.attach(panel, image, "Selection")

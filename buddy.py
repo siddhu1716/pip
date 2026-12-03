@@ -683,7 +683,7 @@ class App:
             return True
         return self.ask_model(words,notify=notify)
 
-    def ask_model(self,words,aloud=False,notify=None):
+    def ask_model(self,words,aloud=False,notify=None,*,crop_only=False):
         if "Thinking" in self.busy or (not aloud and (self.mic_mode=="ask" or "Transcribing question" in self.busy)):
             if notify: notify("Finish the current question first.")
             return self.tell("Finish the current question first.")
@@ -722,7 +722,13 @@ class App:
                 if route=="checkpoint" and checkpoint_text:return checkpoint_text
                 if route=="search":
                     return self.library.search(words,limit=3,semantic=semantic)
-            p=online_prompt if online_prompt is not None else companion_prompt(self.library,words,include_activity=activity,semantic=semantic)
+            if online_prompt is not None:
+                p = online_prompt
+            elif crop_only and image is not None:
+                p = ("Use the attached image as your only source. Describe the visible detail directly in one or two "
+                     "sentences. If it is unclear, say so.\n\nQuestion: " + words)
+            else:
+                p = companion_prompt(self.library,words,include_activity=activity,semantic=semantic)
             if mode=="codex": return ask_codex(p)
             last=0
             def partial(text):

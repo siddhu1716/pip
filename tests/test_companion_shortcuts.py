@@ -85,6 +85,7 @@ class CompanionShortcutTest(unittest.TestCase):
         app = self.app
         app.actions.provider.set("local")
         app.pocket_draft.set("Unsent draft")
+        app.library.message("Private project code for the screen is zebra-42.")
         captured = Image.new("RGB", (160, 120), "#80c050")
         with patch("devices.visible_exclusion", return_value=False), \
              patch("screen_region.ImageGrab.grab", return_value=captured) as grab, \
@@ -98,6 +99,8 @@ class CompanionShortcutTest(unittest.TestCase):
             self.until(lambda: app.pocket_message.get() == "A green detail.")
             model.assert_called_once()
             self.assertEqual(model.call_args.args[2].size, (52, 47))
+            self.assertIn("image as your only source", model.call_args.args[0])
+            self.assertNotIn("zebra-42", model.call_args.args[0])
             self.assertIsNone(app.actions.region)
             self.assertEqual(app.pocket_draft.get(), "Unsent draft")
             self.assertEqual(app.root.state(), "withdrawn")
