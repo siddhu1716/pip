@@ -44,6 +44,7 @@ jobs:
             git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop website/dist/assets || continue
             names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
             grep -qx Pip-Desk-x86_64-pc-windows-msvc <<< "$names" || continue
+            grep -qx Pip-Desk-aarch64-pc-windows-msvc <<< "$names" || continue
             grep -qx Pip-Desk-universal-apple-darwin <<< "$names" || continue
             echo "run=$run" >> "$GITHUB_OUTPUT"
             echo "Testing packages from run $run, application commit $sha."
@@ -58,7 +59,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc}
+          - {name: Windows x64 NSIS, os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, installer: nsis}
+          - {name: Windows x64 MSI, os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, installer: msi}
+          - {name: Windows ARM64 NSIS, os: windows-11-arm, target: aarch64-pc-windows-msvc, arch: arm64, installer: nsis}
+          - {name: Windows ARM64 MSI, os: windows-11-arm, target: aarch64-pc-windows-msvc, arch: arm64, installer: msi}
           - {name: Intel Mac, os: macos-15-intel, target: universal-apple-darwin}
     name: Installed ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -74,24 +78,17 @@ jobs:
           name: Pip-Desk-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/bundle
       - uses: actions/setup-python@v5
-        if: matrix.name == 'Windows x64'
+        if: runner.os == 'Windows'
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.arch }}
       - name: Install Windows package and drive the offline Desk
-        if: matrix.name == 'Windows x64'
+        if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          $package = @(Get-ChildItem 'target/${{ matrix.target }}/release/bundle/nsis/*.exe')
-          $msi = @(Get-ChildItem 'target/${{ matrix.target }}/release/bundle/msi/*.msi')
-          if ($package.Count -ne 1 -or $msi.Count -ne 1) { throw 'Expected one NSIS and one MSI package.' }
-          $install = Join-Path $env:RUNNER_TEMP 'pip-desk-install'
-          $setup = Start-Process -FilePath $package[0].FullName -ArgumentList @('/S', "/D=$install") -WindowStyle Hidden -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
-          $app = @(Get-ChildItem -LiteralPath $install -Filter '*.exe' | Where-Object { $_.BaseName -notmatch 'uninstall' })
-          if ($app.Count -ne 1) { throw "Expected the installed Pip Desk executable in $install" }
-          python -m pip install "Pillow>=11.2.1,<14" pywinauto==0.6.9
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/desk-acceptance/windows.py $app[0].FullName (Join-Path $env:RUNNER_TEMP 'desk-evidence')
+        env:
+          PIP_DESK_EXPECTED_ARCH: ${{ matrix.arch }}
+          PIP_DESK_INSTALLER: ${{ matrix.installer }}
+        run: ./scripts/desk-acceptance/windows-install.ps1 -Bundle "target/${{ matrix.target }}/release/bundle"
       - name: Install universal DMG and drive the Mac Desk
         if: runner.os == 'macOS'
         shell: bash
@@ -110,7 +107,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Desk-acceptance-${{ matrix.target }}
+          name: Desk-acceptance-${{ matrix.target }}${{ matrix.installer && format('-{0}', matrix.installer) || '' }}
           path: ${{ runner.temp }}/desk-evidence/
           if-no-files-found: ignore
           retention-days: 14

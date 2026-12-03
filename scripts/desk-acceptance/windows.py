@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from comtypes import COMError
 from PIL import ImageGrab
 from pywinauto import Desktop
+from pywinauto.uia_defines import NoPatternInterfaceError
 from win32com.client import GetObject
 from win32com.shell import shell, shellcon
 
@@ -63,10 +64,12 @@ def offline(executable):
 
 
 @contextmanager
-def launch(executable, webview_profile, picker_folder):
+def launch(executable, webview_profile, picker_folder, *, startup_sample=None):
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview_profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-renderer-accessibility=complete")
+    started = time.perf_counter()
     process = subprocess.Popen([executable], env=env, cwd=picker_folder)
+    dispatched = time.perf_counter()
     win = Desktop(backend="win32").window(process=process.pid, title="Pip Desk")
     try:
         win.wait("visible", timeout=40)
@@ -76,6 +79,9 @@ def launch(executable, webview_profile, picker_folder):
         desk = Desktop(backend="uia").window(handle=win.handle)
         try:
             control(desk, "Choose screenshot", "Button", timeout=40)
+            if startup_sample is not None:
+                startup_sample["cold_launch_to_usable_ms"] = round((time.perf_counter() - started) * 1000, 2)
+                startup_sample["process_dispatch_ms"] = round((dispatched - started) * 1000, 2)
             yield desk, process.pid, win.handle
         except Exception:
             print("Accessible Pip content:", [
@@ -116,8 +122,8 @@ def fill(element, value):
     wait_for(lambda: element.iface_value.CurrentValue == value, "the edit control to accept its value")
 
 
-def choose_fixture(pid, chosen):
-    panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title="Choose a screenshot")
+def choose_fixture(pid, chosen, title="Choose a screenshot"):
+    panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title=title)
     panel.wait("visible", timeout=20)
     dialog = Desktop(backend="uia").window(handle=panel.handle)
     try:
@@ -156,15 +162,46 @@ def choose_fixture(pid, chosen):
         raise
 
 
-def visible_text(desk, label):
+def visible_text(desk, label, timeout=20):
     def find():
+        exact = desk.child_window(title=label, control_type="Text", found_index=0)
+        if exact.exists(timeout=.05):
+            result = exact.wrapper_object()
+            if not result.is_visible():
+                try:
+                    result.iface_scroll_item.ScrollIntoView()
+                except NoPatternInterfaceError:
+                    pass
+            if result.is_visible():
+                return True
         # A sentence composed from JSX expressions can map to successive UIA Text
         # nodes, for example "Matched " and "reason". Read document-order text.
         names = [e.element_info.name.strip() for e in desk.descendants(control_type="Text")
                  if e.element_info.name and e.is_visible()]
         return label in " ".join(names)
 
-    wait_for(find, f"visible text {label!r}")
+    wait_for(find, f"visible text {label!r}", timeout)
+
+
+def select_project(desk, project):
+    combo = control(desk, "Saved project", "ComboBox", auto_id="resume-project")
+    combo.select(project)
+
+
+def set_minutes(desk, minutes):
+    field = desk.child_window(auto_id="focus-minutes").wrapper_object()
+    try:
+        fill(field, str(minutes))
+    except NoPatternInterfaceError:
+        field.iface_range_value.SetValue(float(minutes))
+        wait_for(lambda: field.iface_range_value.CurrentValue == minutes, "one-minute focus duration")
+
+
+def capture_window(hwnd, path):
+    image = ImageGrab.grab(window=hwnd)
+    if image.convert("RGB").getextrema() == ((0, 0), (0, 0), (0, 0)):
+        raise AssertionError("The native Pip window screenshot was blank.")
+    image.save(path)
 
 
 def assert_viewer_received(path, pip_pid):
@@ -249,7 +286,7 @@ def check_work_loop(executable, work, picker_folder, evidence):
         fill(search, legacy.reason)
         visible_text(desk, legacy.title)
         button(desk, "Open original")
-        imported = legacy.materialized()
+        imported = wait_for(legacy.materialized, "the imported media viewer copy")
         assert_viewer_received(imported, pid)
         assert imported.read_bytes() == legacy.image_bytes
         fill(search, legacy.note_query)
@@ -272,9 +309,11 @@ def check_work_loop(executable, work, picker_folder, evidence):
         capture_window(hwnd, evidence / "windows-after-rollback.png")
         measure_idle(pid, evidence)
     legacy.verify_unchanged(legacy.folder.with_name("Moved legacy profile"))
+    legacy.verify_backup()
 
 
 def check(executable, evidence):
+    from windows_measure import process_architecture, write_sample
     repo = Path(__file__).resolve().parents[2]
     fixture = repo / "crates/pip-core/tests/fixtures/screenshot.png"
     original_bytes = fixture.read_bytes()
@@ -294,7 +333,10 @@ def check(executable, evidence):
         if chosen.exists() or chosen.with_suffix(".moved").exists():
             raise RuntimeError("The disposable fixture name is in use.")
         shutil.copyfile(fixture, chosen)
-        with launch(executable, work / "webview-first", picker_folder) as (desk, pid, _):
+        startup = {}
+        with launch(executable, work / "webview-first", picker_folder, startup_sample=startup) as (desk, pid, _):
+            startup.update(process_architecture(pid, executable))
+            write_sample(evidence, "startup", startup)
             control(desk, "Choose screenshot", "Button").invoke()
             choose_fixture(pid, chosen)
             visible_text(desk, chosen.name)
@@ -312,10 +354,7 @@ def check(executable, evidence):
             fill(search, "retaining hinge")
             for label in (reason, chosen.name, "Desk lamp", "Desktop file picker", "Matched reason"):
                 visible_text(desk, label)
-            image = ImageGrab.grab(window=hwnd)
-            if image.convert("RGB").getextrema() == ((0, 0), (0, 0), (0, 0)):
-                raise AssertionError("The native Pip window screenshot was blank.")
-            image.save(evidence / "windows-recovered.png")
+            capture_window(hwnd, evidence / "windows-recovered.png")
             control(desk, "Open original", "Button").invoke()
             assert_viewer_received(recovered, pid)
             assert recovered.read_bytes() == original_bytes
