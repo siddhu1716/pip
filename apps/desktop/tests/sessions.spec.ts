@@ -45,7 +45,7 @@ test("ask which sessions need input and open the matching session", async ({
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByText("C:/work/Pip", { exact: true })).toBeVisible();
   await expect(page.getByText("C:/work/Other", { exact: true })).toHaveCount(0);
-  await capture(page, "coding-sessions");
+  await capture(page, "coding-sessions.png");
   await page.getByRole("button", { name: "Open session", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem("reopened")))

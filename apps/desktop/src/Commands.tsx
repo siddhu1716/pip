@@ -59,6 +59,7 @@ export function Commands() {
   const [recognizer, setRecognizer] = useState(
     () => localStorage.getItem("pip-command-speech") ?? "auto",
   );
+  const [installing, setInstalling] = useState(false);
   const whisper =
     recognizer === "whisper" ||
     (recognizer === "auto" && !!data?.whisper_available);
@@ -393,10 +394,35 @@ export function Commands() {
             </option>
             <option value="system">Windows speech</option>
             <option value="whisper" disabled={!data?.whisper_available}>
-              Installed English Whisper pack
+              English Whisper pack
             </option>
           </select>
         </label>
+        {data?.available && !data.whisper_available && (
+          <button
+            className="choose-button"
+            disabled={installing}
+            onClick={async () => {
+              setInstalling(true);
+              setReply("Downloading and verifying the English speech pack…");
+              try {
+                await invoke("install_command_speech");
+                setData(await invoke<Snapshot>("session_state"));
+                setReply("English speech is ready on this PC.");
+              } catch (e) {
+                setReply(
+                  errorMessage(e, "Couldn’t download the English speech pack."),
+                );
+              } finally {
+                setInstalling(false);
+              }
+            }}
+          >
+            {installing
+              ? "Installing speech…"
+              : "Download English speech · 104 MB"}
+          </button>
+        )}
         <label className="source-choice">
           <input
             type="checkbox"

@@ -24,3 +24,19 @@ ASSETS = {
         "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930",
     ),
 }
+
+
+def install_at(directory):
+    if __package__:
+        from .setup_local import download, lock_setup
+    else:
+        from setup_local import download, lock_setup
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / "install.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            lock_setup(lock)
+        except OSError as error:
+            raise RuntimeError("English speech setup is already running.") from error
+        for name in ASSETS:
+            download(directory, name, ASSETS)

@@ -24,6 +24,7 @@ fn main() {
         "reopen_session",
         "launch_app",
         "transcribe_command",
+        "install_command_speech",
         "synthesize_reply",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

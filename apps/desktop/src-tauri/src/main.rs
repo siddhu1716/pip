@@ -158,6 +158,7 @@ fn main() {
             sessions::reopen_session,
             windows::launch_app,
             windows::transcribe_command,
+            whisper::install_command_speech,
             windows::synthesize_reply,
         ])
         .run(tauri::generate_context!())

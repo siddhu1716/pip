@@ -109,6 +109,11 @@ def copilot(root, previous):
         for event in tail(events) if events.is_file() else ():
             kind = event.get("type")
             next_state = COPILOT.get(kind)
+            if state == "taskComplete" and kind in (
+                "assistant.turn_end",
+                "tool.execution_complete",
+            ):
+                next_state = None
             if kind == "session.idle" and state not in (
                 "taskComplete",
                 "interrupted",
@@ -346,7 +351,24 @@ def codex_pages(command):
             while True:
                 page = call(
                     "thread/list",
-                    {"limit": 100, "cursor": cursor, "archived": archived},
+                    {
+                        "limit": 100,
+                        "cursor": cursor,
+                        "archived": archived,
+                        "modelProviders": [],
+                        "sourceKinds": [
+                            "cli",
+                            "vscode",
+                            "exec",
+                            "appServer",
+                            "subAgent",
+                            "subAgentReview",
+                            "subAgentCompact",
+                            "subAgentThreadSpawn",
+                            "subAgentOther",
+                            "unknown",
+                        ],
+                    },
                 )
                 for item in page["data"]:
                     ident = uid(item.get("id"))

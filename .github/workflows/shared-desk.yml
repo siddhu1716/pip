@@ -6,6 +6,8 @@ on:
       - 'Cargo.*'
       - 'crates/**'
       - 'scripts/whisper_assets.py'
+      - 'scripts/setup_local.py'
+      - 'scripts/model_download.py'
       - 'apps/desktop/**'
       - 'website/dist/assets/sprout-wave.webp'
       - 'website/dist/assets/sprout-icon.png'

@@ -106,4 +106,13 @@ def serve():
 
 
 if __name__ == "__main__":
-    serve()
+    if sys.argv[1:] == ["--install"]:
+        from whisper_assets import install_at
+
+        install_at(
+            Path(os.environ["LOCALAPPDATA"])
+            / "PipInference"
+            / "whisper-tiny-en-d026532"
+        )
+    else:
+        serve()

@@ -20,6 +20,7 @@ class Discovery(unittest.TestCase):
                 ("permission.requested", "needsInput"),
                 ("assistant.turn_end", "turnFinished"),
                 ("session.task_complete", "taskComplete"),
+                ("assistant.turn_end", "taskComplete"),
                 ("abort", "interrupted"),
             ]:
                 with events.open("a") as f:

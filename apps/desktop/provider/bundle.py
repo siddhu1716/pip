@@ -46,18 +46,24 @@ def bundle(dest):
     # Copy wheel records, including their licenses and data. The Claude executable
     # bundled for starting agents is unnecessary for the SDK's local list API.
     packages = dest / "packages"
-    pending = ["claude-agent-sdk", "PyYAML", "sherpa-onnx"]
+    pending = [(name, "") for name in ("claude-agent-sdk", "PyYAML", "sherpa-onnx")]
     seen = set()
+    copied = set()
     while pending:
-        name = canonicalize_name(pending.pop())
-        if name in seen:
+        requested, extra = pending.pop()
+        name = canonicalize_name(requested)
+        if (name, extra) in seen:
             continue
         dist = md.distribution(name)
-        seen.add(name)
+        seen.add((name, extra))
         for requirement in dist.requires or []:
             dep = Requirement(requirement)
-            if dep.marker is None or dep.marker.evaluate({"extra": ""}):
-                pending.append(dep.name)
+            if dep.marker is None or dep.marker.evaluate({"extra": extra}):
+                pending.append((dep.name, ""))
+                pending.extend((dep.name, e) for e in dep.extras)
+        if name in copied:
+            continue
+        copied.add(name)
         for rel in dist.files or []:
             if rel.is_absolute() or any(
                 part in ("..", "__pycache__", "_bundled") for part in rel.parts
@@ -80,10 +86,10 @@ def bundle(dest):
         Path(__file__).with_name("session_hooks.py"), dest / "session_hooks.py"
     )
     shutil.copy2(Path(__file__).with_name("command_stt.py"), dest / "command_stt.py")
-    shutil.copy2(
-        Path(__file__).resolve().parents[3] / "scripts" / "whisper_assets.py",
-        dest / "whisper_assets.py",
-    )
+    for script in ("whisper_assets.py", "setup_local.py", "model_download.py"):
+        shutil.copy2(
+            Path(__file__).resolve().parents[3] / "scripts" / script, dest / script
+        )
 
 
 if __name__ == "__main__":

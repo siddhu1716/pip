@@ -19,6 +19,33 @@ pub fn installed() -> bool {
             .all(|name| root.join(name).is_file())
         })
 }
+#[tauri::command]
+pub async fn install_command_speech(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if !cfg!(windows) {
+        return Err("English speech setup is available on Windows.".into());
+    }
+    let dir = app
+        .path()
+        .resource_dir()
+        .map_err(|_| "Speech resources unavailable.")?
+        .join("providers");
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(dir.join("python.exe"));
+        cmd.current_dir(&dir)
+            .arg("-I")
+            .arg(dir.join("command_stt.py"))
+            .arg("--install");
+        crate::sessions::run_child(cmd, vec![], Duration::from_secs(900))
+            .map(|_| ())
+            .map_err(|_| {
+                "English speech setup did not finish. Check your connection and try again."
+                    .to_owned()
+            })
+    })
+    .await
+    .map_err(|_| "English speech setup stopped.")?
+}
 type Job = (Vec<u8>, mpsc::SyncSender<Result<String, String>>);
 struct Worker {
     child: Child,
