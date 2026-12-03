@@ -20,3 +20,20 @@ The backup includes the original SQLite journal, which can contain old settings 
 ## Windows verification
 
 The installed checks use a disposable legacy profile, the system picker and a real viewer. They exercise import, restart, moving the source, offline search, checkpoint resume, early focus completion, expiry after a restart and rollback. Windows x64 and ARM64 have separate NSIS and MSI jobs. Each job checks the installed executable and running architecture. The Windows measurements separate process launch, first usable control, visible search results, and idle CPU for Pip plus its WebView2 processes. The Rust benchmark also times 50 literal queries against 200 distinct saved images. These measurements cover exact retrieval. The semantic retrieval evaluation belongs to Sprint 1. [Installer and measurement harness](../scripts/desk-acceptance/windows.py) · [Rust benchmark](../crates/pip-core/tests/search_latency.rs)
+
+## Opening an app by name
+
+The existing Windows command interface accepts “Open VS Code” or the name of an installed app. It reads the Windows Apps folder on demand and keeps the list in memory for five minutes. A missing name or a stale launch ID prompts a refresh. Several matching names prompt a choice. The Rust Desk in this release handles the library, checkpoints and focus.
+
+On an Intel i5-1345U laptop with 137 app entries, the direct shell lookup took a median **740 ms** across five fresh Pip processes. Reading through PowerShell on the same machine took **1,502 ms**. Both methods returned the same names and launch IDs on all five comparisons. Repeated name matching took under **0.01 ms at p95** in each 100-query sample. These are lookup timings. In a separate live “Open Character Map” check with a populated catalog, Windows accepted the launch in **660 ms** and its window became visible **2.61 s** after the request. Launch times vary by application and machine.
+
+Alfred uses Jev to choose an action from supplied candidates through a remote request. Pip's app-name lookup uses the local Windows catalog and works offline. [Alfred architecture at the reviewed revision](https://github.com/zisshh/computer-use/blob/d291f322579e5f442048f3f6f0b195789f7bff8b/README.md)
+
+## Shared interface on both systems
+
+The six shared browser tests passed on both build hosts. The screenshots below use the same 1040 × 760 viewport, fixed clock and sample data. The checkpoint, focus timer, import controls and bottom navigation occupy the same positions. Text rasterization varies by host. [Build and interface checks](https://github.com/siddhu1716/pip/actions/runs/47187343198)
+
+| Screen | Windows | macOS |
+| --- | --- | --- |
+| Resume work and focus | [Windows project work](validation/windows-work/win-project-work.png) | [Mac project work](validation/windows-work/mac-project-work.png) |
+| Bring in an old profile | [Windows profile import](validation/windows-work/win-profile-import.png) | [Mac profile import](validation/windows-work/mac-profile-import.png) |
