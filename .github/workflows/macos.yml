@@ -2,8 +2,8 @@ name: Build and check Pip for Mac
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['macos/**', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
+    branches: [main, 'codex/macos-ios']
+    paths: ['macos/**', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:
@@ -35,7 +35,7 @@ jobs:
           kill "$pid"
           wait "$pid" || true
           trap - EXIT
-          swiftc -swift-version 5 -framework AppKit -lsqlite3 macos/{Library,Companion,Pet}.swift macos/Checks/main.swift -o "$out/check"
+          swiftc -swift-version 5 -framework AppKit -lsqlite3 mobile/ios/Shared/CopiedCheckpoint.swift macos/{Library,Companion,Pet}.swift macos/Checks/main.swift -o "$out/check"
           "$out/check" "$out/profile" save
           "$out/check" "$out/profile" reopen
       - uses: actions/upload-artifact@v4

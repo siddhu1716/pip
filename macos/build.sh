@@ -18,7 +18,7 @@ for size in 16 32 128 256 512; do
   sips -z "$double" "$double" "$source_icon" --out "$icon/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$icon" -o "$app/Resources/Pip.icns"
-sources=(Library.swift Companion.swift Pet.swift App/main.swift)
+sources=(../mobile/ios/Shared/CopiedCheckpoint.swift Library.swift Companion.swift Pet.swift App/main.swift)
 for arch in arm64 x86_64; do
   xcrun swiftc -swift-version 5 -O -target "$arch-apple-macos13.0" -framework AppKit -lsqlite3 "${sources[@]}" -o "$out/Pip-$arch"
 done

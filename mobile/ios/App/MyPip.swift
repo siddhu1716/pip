@@ -11,6 +11,8 @@ struct MyPip: View {
     @State private var laptop: LaptopOverview?
     @State private var status = ""
     @State private var busy = false
+    @AppStorage("macCheckpoint") private var macCheckpoint = ""
+    @State private var pasteError = ""
 
     var body: some View {
         NavigationStack {
@@ -38,6 +40,27 @@ struct MyPip: View {
                         Button(laptop.docked ? "Float desktop Pip" : "Dock desktop Pip") { control(laptop.docked ? "undock" : "dock") }
                         Button("Refresh status") { check() }
                     }.disabled(busy)
+                }
+                Section {
+                    if let checkpoint = CopiedCheckpoint.read(macCheckpoint) {
+                        LabeledContent("Project", value: checkpoint.project)
+                        LabeledContent("Next step", value: checkpoint.step)
+                        Button("Remove from this iPhone", role: .destructive) {
+                            macCheckpoint = ""
+                            pasteError = ""
+                        }
+                    }
+                    PasteButton(payloadType: String.self) { strings in
+                        if let checkpoint = strings.compactMap(CopiedCheckpoint.read).first {
+                            macCheckpoint = checkpoint.text
+                            pasteError = ""
+                        } else {
+                            pasteError = "Copy a saved checkpoint from Sprout on your Mac."
+                        }
+                    }
+                    if !pasteError.isEmpty { Text(pasteError).foregroundStyle(.secondary) }
+                } header: { Text("Mac checkpoint") } footer: {
+                    Text("Choose Copy checkpoint in Sprout on your Mac. With Universal Clipboard, paste it here to keep a copy on this iPhone.")
                 }
                 Section {
                     SecureField("Private save URL", text: $address)

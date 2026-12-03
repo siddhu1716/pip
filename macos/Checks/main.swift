@@ -15,6 +15,7 @@ let ui = pet.companion!
 _ = ui.view
 if args[2] == "save" {
     precondition(ui.items.isEmpty)
+    precondition(!ui.shortFocus.isEnabled && !ui.copyCheckpointButton.isEnabled)
     ui.input.stringValue = "https://example.org/lamp"
     ui.saveButton.performClick(nil)
     ui.input.stringValue = "Brass hinge prototype"
@@ -22,8 +23,31 @@ if args[2] == "save" {
     ui.project.stringValue = "Desk lamp"
     ui.nextStep.stringValue = "Measure the hinge"
     ui.checkpointButton.performClick(nil)
+    ui.shortFocus.performClick(nil)
+    let active = try ui.library.activeFocus()!
+    precondition(active.project == "Desk lamp" && active.step == "Measure the hinge")
+    precondition(!ui.finishButton.isHidden && ui.focusLabel.stringValue.contains("25 min"))
+    let repeated = try ui.library.startFocus(minutes: 50)
+    precondition(repeated.id == active.id && repeated.deadline == active.deadline)
     precondition(ui.items.count == 2 && ui.input.stringValue.isEmpty)
 } else {
+    precondition(!ui.finishButton.isHidden)
+    ui.finishButton.performClick(nil)
+    precondition(try! ui.library.activeFocus() == nil)
+    precondition(ui.longFocus.isEnabled && !ui.longFocus.isHidden)
+    let old = Date(timeIntervalSince1970: 1000)
+    let scheduled = try ui.library.startFocus(minutes: 50, now: old)
+    precondition(scheduled.deadline == old.addingTimeInterval(3000))
+    let reopened = try Library(directory: folder)
+    precondition(try! reopened.activeFocus(now: scheduled.deadline) == nil)
+    let new = try ui.library.startFocus(minutes: 25)
+    try reopened.finishFocus(id: scheduled.id)
+    precondition(try! reopened.activeFocus()?.id == new.id)
+    try reopened.finishFocus(id: new.id)
+    let portable = CopiedCheckpoint(project: "Desk lamp", step: "Measure the hinge\nRecord 18 mm")
+    precondition(CopiedCheckpoint.read(portable.text) == portable)
+    precondition(CopiedCheckpoint.read("An ordinary note") == nil)
+    precondition(CopiedCheckpoint.read("Pip checkpoint\nProject: Lamp\nNext step: ") == nil)
     precondition(ui.items.count == 2)
     ui.results.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
     precondition(ui.openButton.isEnabled && ui.copyButton.isEnabled)
