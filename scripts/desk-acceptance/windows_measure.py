@@ -66,7 +66,8 @@ def measure_search(desk, search, legacy, evidence):
         samples.append({"query": query, "expected": wanted, "latency_ms": round((time.perf_counter() - started) * 1000, 2)})
     timings = sorted(row["latency_ms"] for row in samples)
     write_sample(evidence, "search", {
-        "saved_items": 200, "queries": len(samples), "mode": "literal project, component and decision phrases",
+        "imported_items": 200, "separately_saved_screenshots": 1, "queries": len(samples),
+        "mode": "everyday library, literal project, component and decision phrases",
         "measurement": "UI Automation value replacement to expected accessible result; includes automation overhead",
         "median_ms": statistics.median(timings), "p95_ms": timings[math.ceil(.95 * len(timings)) - 1],
         "samples": samples,
