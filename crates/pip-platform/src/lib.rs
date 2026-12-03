@@ -43,3 +43,18 @@ fn the_default_viewer_receives_a_shell_compatible_file_path() {
         Path::new(r"C:\Users\Pip\AppData\Roaming\app.pipcompanion.desk\originals\hinge.png");
     assert_eq!(viewer_path(canonical).unwrap(), shell_path);
 }
+
+#[test]
+fn a_saved_link_can_only_open_a_web_address() {
+    assert!(web_address("https://example.org/my-reel?x=1").is_ok());
+    assert!(web_address("http://example.org").is_ok());
+    for invalid in [
+        "file:///C:/Windows/notepad.exe",
+        "shell:AppsFolder",
+        "https://person:secret@example.org/",
+        "javascript:alert(1)",
+        "not a URL",
+    ] {
+        assert!(web_address(invalid).is_err(), "{invalid}");
+    }
+}
