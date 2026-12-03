@@ -63,7 +63,7 @@ def measure_search(desk, search, legacy, evidence):
             if time.perf_counter() - started > 15:
                 raise AssertionError(f"Search {query!r} did not expose its expected result {wanted!r}")
             time.sleep(.015)
-        samples.append({"query": query, "expected": wanted, "latency_ms": round((time.perf_counter() - started) * 1000, 2)})
+        samples.append({"query": query, "expected": wanted, "latency_ms": (time.perf_counter() - started) * 1000})
     timings = sorted(row["latency_ms"] for row in samples)
     write_sample(evidence, "search", {
         "imported_items": 200, "separately_saved_screenshots": 1, "queries": len(samples),
@@ -122,7 +122,7 @@ def measure_idle(pid, evidence):
         ticks = sum(cpu_ticks(h) - initial.get(p, 0) for p, h in handles.items())
         write_sample(evidence, "idle", {"seconds": round(seconds, 3), "warmup_seconds": 10,
                      "processes_observed": list(names.values()), "sample_interval_seconds": 5,
-                     "percent_of_one_core": round(ticks / 10_000_000 / seconds * 100, 3),
+                     "percent_of_one_core": ticks / 10_000_000 / seconds * 100,
                      "measurement": "foreground Desk with focus complete; process and sampled WebView2 descendants"})
     finally:
         for handle in handles.values():

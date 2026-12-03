@@ -349,6 +349,7 @@ def check_work_loop(executable, work, picker_folder, evidence):
 
 
 def check(executable, evidence):
+    from windows_limits import check_performance
     from windows_measure import process_architecture, write_sample
     repo = Path(__file__).resolve().parents[2]
     fixture = repo / "crates/pip-core/tests/fixtures/screenshot.png"
@@ -395,6 +396,7 @@ def check(executable, evidence):
             assert_viewer_received(recovered, pid)
             assert recovered.read_bytes() == original_bytes
         check_work_loop(executable, work, picker_folder, evidence)
+    check_performance(evidence)
     print(f"Installed Desk recovered {digest} with outgoing traffic blocked, after a clean restart and source move.")
 
 

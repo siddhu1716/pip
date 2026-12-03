@@ -7,6 +7,8 @@ $architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToS
 if ($architecture -ne $env:PIP_DESK_EXPECTED_ARCH) {
     throw "Expected a native $env:PIP_DESK_EXPECTED_ARCH runner, found $architecture."
 }
+python -B "$PSScriptRoot/windows_limits_test.py"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $format = $env:PIP_DESK_INSTALLER
 if ($format -notin 'nsis','msi') { throw "Unsupported installer format: $format" }
 $suffix = if ($format -eq 'nsis') { '*.exe' } else { '*.msi' }
