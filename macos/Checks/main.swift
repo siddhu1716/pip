@@ -6,7 +6,7 @@ precondition(args.count == 3)
 let folder = URL(fileURLWithPath: args[1], isDirectory: true)
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-_ = app.finishLaunching()
+app.finishLaunching()
 let pet = Pet(directory: folder)
 pet.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
 pet.show()
@@ -40,5 +40,9 @@ if args[2] == "save" {
     precondition(ui.feedback.stringValue.contains("Enter"))
 }
 pet.toggle()
+let closeDeadline = Date().addingTimeInterval(3)
+while pet.isOpen && Date() < closeDeadline {
+    RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+}
 precondition(!pet.isOpen)
 print("Pip Mac preview UI check passed: " + args[2])
