@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from PIL import ImageGrab
 from pywinauto import Desktop
 from win32com.client import GetObject
+from win32com.shell import shell, shellcon
 
 
 def wait_for(get, description, timeout=20):
@@ -113,12 +114,15 @@ def choose_fixture(pid, chosen):
     panel.wait("visible", timeout=20)
     dialog = Desktop(backend="uia").window(handle=panel.handle)
     try:
-        def entry():
-            return next((e for e in dialog.descendants(control_type="ListItem")
-                         if e.element_info.name in (chosen.name, chosen.stem)), None)
-
-        item = wait_for(entry, f"{chosen.name} in the native file list", timeout=15)
-        item.select()
+        item = next((e for e in dialog.descendants(control_type="ListItem")
+                     if e.element_info.name in (chosen.name, chosen.stem)), None)
+        if item is not None:
+            item.select()
+        # Some fresh shell profiles open the user's Documents known folder regardless
+        # of cwd. Use the exact accessible file-name input observed in the native dialog.
+        filename = dialog.child_window(auto_id="1148", control_type="Edit").wrapper_object()
+        filename.iface_value.SetValue(str(chosen))
+        wait_for(lambda: filename.iface_value.CurrentValue == str(chosen), "the full native file name")
         # Clicking a shell button by the global Win32 ID can hit a hidden wrapper;
         # use the actual control exposed by the visible file dialog.
         buttons = [b for b in dialog.descendants()
@@ -184,11 +188,12 @@ def check(executable, evidence):
     # Let Windows clean up the disposable WebView data folder with the runner. Its
     # browser child can hold a data-file handle briefly after the host window closes.
     work = Path(tempfile.mkdtemp(prefix="pip-installed-ui-"))
-    picker_folder = work / "screenshots"
-    picker_folder.mkdir()
-    chosen = picker_folder / "hinge drawing.png"
-    shutil.copyfile(fixture, chosen)
     with offline(executable):
+        picker_folder = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_PERSONAL, 0, 0))
+        chosen = picker_folder / "hinge drawing.png"
+        if chosen.exists() or chosen.with_suffix(".moved").exists():
+            raise RuntimeError("The disposable fixture name is in use.")
+        shutil.copyfile(fixture, chosen)
         with launch(executable, work / "webview-first", picker_folder) as (desk, pid, _):
             control(desk, "Choose screenshot", "Button").invoke()
             choose_fixture(pid, chosen)
