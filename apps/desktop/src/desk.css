@@ -123,3 +123,49 @@ button:disabled { cursor: default; }
   .save-button, .file-choice, .count, .search-field, .result, .topbar, .capture-card { border: 1px solid ButtonText; }
   .hero { border: 1px solid CanvasText; }
 }
+
+#root { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.topbar { flex: none; }
+main.shell { flex: 1; overflow-y: auto; padding: 0 4px; }
+.workspace[hidden] { display: none; }
+.desk-nav {
+  flex: none; align-self: center; margin: 8px auto 12px;
+  display: flex; width: max-content; max-width: calc(100% - 16px); align-items: stretch;
+  gap: 4px; padding: 4px; border: 1px solid #b7c5b3; border-radius: 13px;
+  background: var(--card); box-shadow: 0 3px 15px #20372c24;
+}
+.desk-nav button { min-height: 38px; padding: 6px 12px; border-radius: 9px; font-size: .89rem; font-weight: 650; }
+.desk-nav button[aria-pressed="true"], .confirm-button { background: var(--green); color: white; }
+.desk-nav button:hover:not([aria-pressed="true"]) { background: #e8efdf; }
+.work-column { display: grid; gap: 18px; min-width: 0; }
+.capture-card select {
+  display: block; width: 100%; border: 1px solid #84947f; border-radius: 8px;
+  background: white; padding: 9px 11px; color: var(--ink); font: inherit;
+}
+.quiet, .focus-status small, .import-history > p { color: var(--muted); font-size: .91rem; }
+.focus-status, .confirmation { background: #eff4e9; padding: 15px; border-radius: 10px; }
+.focus-status h3, .import-history h3, .confirmation h3 { margin: 0; font-size: 1.04rem; font-weight: 700; }
+.focus-status strong { display: block; margin-top: 8px; }
+.focus-status p, .checkpoint-detail dd, .item-note, .source-text, .legacy-details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.clock { color: var(--green); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.checkpoint-detail dl { margin-top: 12px; }
+.checkpoint-detail dt { font-weight: 650; color: var(--muted); margin-top: 4px; }
+.import-history { padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--line); }
+.backup-name { margin-block: 8px 13px; overflow-wrap: anywhere; }
+.backup-name strong { display: block; color: var(--ink); }
+.confirmation { margin-top: 18px; }
+.confirmation p { font-size: .9rem; margin: 5px 0 13px; }
+.confirm-actions, .import-origins { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.confirm-button:hover:not(:disabled) { background: #17482f; }
+.import-origins { margin-top: 12px; color: var(--muted); font-size: .8rem; }
+.import-origins > span { padding-left: 8px; border-left: 1px solid var(--line); }
+.import-origins time { margin-left: 6px; }
+.legacy-details { margin-top: 10px; font-size: .85rem; }
+.legacy-details summary { cursor: pointer; color: var(--green); }
+.item-note { margin-top: 7px; }
+@media (max-width: 400px) {
+  .desk-nav button { padding-inline: 7px; font-size: .84rem; }
+}
+@media (forced-colors: active) {
+  .desk-nav button[aria-pressed="true"] { outline: 2px solid Highlight; }
+}

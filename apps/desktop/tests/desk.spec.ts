@@ -1,15 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
-
-async function capture(page: Page, name: string) {
-  const folder = process.env.PIP_DESK_EVIDENCE;
-  if (!folder) return;
-  await mkdir(folder, { recursive: true });
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.screenshot({ path: join(folder, name) });
-}
+import { capture } from "./capture";
 
 test.beforeEach(async ({ page }) => {
   // The native suites check the actual file picker, SQLite profile and original bytes.

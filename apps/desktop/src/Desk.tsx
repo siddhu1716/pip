@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { ProjectWork } from "./ProjectWork";
+import { ProfileImport } from "./ProfileImport";
 import { errorMessage, library } from "./library";
 import type { Screenshot, Selection } from "./library";
 import sprout from "../../../website/dist/assets/sprout-wave.webp";
@@ -183,7 +185,20 @@ function SavedScreenshots({ query, setQuery, revision }: {
   );
 }
 
+const views = {
+  Screenshots: ["Screenshot desk", "Keep the original and the reason you saved it."],
+  "Project work": ["Project work", "Leave a next step and pick up where you stopped."],
+  "Profile import": ["Profile import", "Bring saved work from an earlier version of Pip."],
+} as const;
+type View = keyof typeof views;
+
 export function Desk() {
+  const [view, setView] = useState<View>("Screenshots");
+  const heading = useRef<HTMLHeadingElement>(null);
+  function navigate(next: View) {
+    setView(next);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
   return (
@@ -197,16 +212,21 @@ export function Desk() {
       <main className="shell">
         <div className="hero">
           <div className="hero-copy">
-            <h1>Screenshot desk</h1>
-            <p>Keep the original and the reason you saved it.</p>
+            <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
+            <p>{views[view][1]}</p>
           </div>
           <div className="sprout" aria-hidden="true"><img src={sprout} alt="" /></div>
         </div>
-        <div className="workspace">
+        <div className="workspace" hidden={view !== "Screenshots"}>
           <CaptureForm onSaved={() => { setQuery(""); setRevision(value => value + 1); }} />
           <SavedScreenshots query={query} setQuery={setQuery} revision={revision} />
         </div>
+        {view === "Project work" && <ProjectWork />}
+        {view === "Profile import" && <ProfileImport />}
       </main>
+      <nav className="desk-nav" aria-label="Desk views">
+        {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => navigate(name)}>{name}</button>)}
+      </nav>
     </>
   );
 }
