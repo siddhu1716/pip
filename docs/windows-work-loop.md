@@ -1,6 +1,12 @@
-# Bring your Windows library into Pip Desk
+# Use Pip Desk on Windows
 
-Pip Desk 0.2 adds local profile import, project checkpoints and a focus timer to the shared desktop app. Install the Windows build for your architecture. Your earlier Desk screenshots remain available when the 0.1 profile opens in 0.2. The development installers and their verification results are linked on the [shared pull request](https://github.com/siddhu1716/pip/pull/6).
+Pip Desk 0.3 adds spoken commands and a shared view of your Windows coding sessions. It also opens your existing screenshot library, project checkpoints and focus timer. [Installers and verification](https://github.com/siddhu1716/pip/pull/6)
+
+## Talk to Pip
+
+1. Select **Commands and sessions**. Type **Open VS Code** or **Open Downloads**, or choose **Talk**, wait for **Listening**, speak and choose **Finish speaking**. Both commands run locally. To hear Pip's response, select **Read replies aloud with a local voice**.
+2. For the more accurate English recognizer, open **Command preferences** and install the English Whisper pack. With **Automatic** selected, Pip uses the pack as soon as it is ready.
+3. Enable the coding tools you use. Pip looks for their local sessions across projects. Optional provider hooks add live status where supported. Ask **Which of my coding sessions need me?** to see permission and input requests. **Turn finished** means the assistant finished a reply. **Task complete** requires an explicit completion signal. [Windows measurements and provider coverage](validation/windows-command-performance.md)
 
 ## Import and resume
 
