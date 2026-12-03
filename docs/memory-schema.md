@@ -1,5 +1,11 @@
 # Local memory records
 
+## Sprint 0 screenshot library
+
+Pip Desk stores explicitly selected images in `screenshot-library.sqlite3` under the per-user application directory for `app.pipcompanion.desk`. Schema version 1 writes two records in one transaction. `originals` holds the SHA-256 content ID, format and exact bytes. `captures` holds the filename, project, reason, picker origin, save time and searchable text. Saving the same file with a second reason creates a second capture. Retrying the same capture reuses its record.
+
+The file picker gives the interface a temporary selection token. Saving records only the filename from the selected path. **Open original** takes a content ID, verifies the stored bytes and materializes a copy under `originals/` for the system viewer. The database and these copies persist in the local user profile. This milestone reads and writes its own database. The legacy mappings and migration acceptance cases below are for the next stage. [Schema](../crates/pip-core/src/schema.sql) · [Workflow](shared-screenshot.md)
+
 ## Phase 0 inventory
 
 | Input | Records and semantics to retain |
