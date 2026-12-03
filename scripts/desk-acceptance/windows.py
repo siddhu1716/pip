@@ -155,8 +155,14 @@ def check(executable, evidence):
             control(desk, "Choose screenshot", "Button").invoke()
             panel = Desktop(backend="win32").window(process=pid, class_name="#32770", title="Choose a screenshot")
             panel.wait("visible", timeout=20)
-            panel.child_window(class_name="Edit", found_index=0).set_edit_text(str(chosen))
-            panel.child_window(control_id=1, class_name="Button").click()
+            # The modern file dialog has several edit controls (including Explorer's
+            # address and search fields). Alt+N focuses its actual File name field.
+            panel.set_focus()
+            send_keys("%n")
+            send_keys("^a")
+            send_keys(str(chosen), with_spaces=True, pause=.01)
+            send_keys("{ENTER}")
+            panel.wait_not("visible", timeout=15)
             visible_text(desk, chosen.name)
             fill(control(desk, "Project", "Edit", auto_id="project"), "Desk lamp")
             fill(control(desk, "Why I saved this", "Edit", auto_id="reason"), reason)
