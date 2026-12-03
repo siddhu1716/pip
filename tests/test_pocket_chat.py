@@ -150,7 +150,7 @@ class PocketChatTest(unittest.TestCase):
             app.pocket_draft.set(query)
             self.panel.submit()
             self.finish()
-            self.assertIn("Open found original", app.pocket_message.get())
+            self.assertIn("open this", app.pocket_message.get())
             self.panel.menu.invoke("Open found original")
             self.assertEqual(app.pocket_message.get(), expected)
         app.pocket_draft.set("Do you have the screenshot I saved about zebralight?")

@@ -70,6 +70,26 @@ class WindowsWorkspaceTest(unittest.TestCase):
         self.assertEqual(self.app.focus_deadline, deadline)
         self.assertIn("Finished", self.ask("Finish focus"))
 
+    def test_open_plain_names_and_the_item_pip_just_showed(self):
+        with patch("windows_actions.vscode_executable",return_value=self.home / "Code.exe"), \
+             patch("windows_actions.os.startfile") as launch:
+            replies = []
+            self.app.spoken_question("Open VS Code", replies.append)
+            self.assertEqual(replies[-1], "Opened VS Code.")
+            launch.assert_called_once_with(str(self.home / "Code.exe"), arguments="--new-window")
+            self.assertIn("What would you like", self.ask("Open this thing"))
+            self.assertIn("VS Code", self.ask("VS Code"))
+            self.assertEqual(launch.call_count, 2)
+        with patch("windows_actions.open_named_app", return_value=("Opened Spotify.", False)) as named:
+            self.assertEqual(self.ask("Could you open Spotify please?"), "Opened Spotify.")
+            named.assert_called_once_with("Spotify")
+        self.app.library.message("Keep the blue caliper for the latch.")
+        self.assertIn("blue caliper", self.ask("Find my blue caliper"))
+        self.assertEqual(self.ask("Open that"), "Keep the blue caliper for the latch.")
+        with patch("windows_actions.start_terminal") as start:
+            self.assertIn("Claude", self.ask("Open Claude Code"))
+            start.assert_called_once_with("Claude", str(Path.home()), [])
+
     def test_launch_resume_and_check_real_provider_event_shapes(self):
         with patch("workspace_tools.start_terminal") as create, patch("windows_actions.start_terminal") as resume:
             self.assertIn("Workshop", self.ask(f"Start a new Copilot session named Workshop in {self.folder}"))

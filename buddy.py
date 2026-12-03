@@ -296,6 +296,10 @@ class App:
 
     def load_project(self, project):
         record=self.j.resume_project(project)
+        self.actions.matches = []
+        self.actions.shown_match = None
+        self.actions.awaiting_open_name = False
+        self.actions.pending_folder = None
         self.project.delete(0,"end");self.project.insert(0,project)
         self.next_step.delete("1.0","end");self.next_step.insert("1.0",record["next_step"])
         self.redraw()

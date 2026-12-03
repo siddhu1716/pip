@@ -52,6 +52,7 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$RUNNER_TEMP/pip-mac/download/Pip.app/Contents/Resources/Desktop"
           python macos/Checks/desktop.py
+          python macos/Checks/open_requests.py
           export KEYCHAIN_PATH="$RUNNER_TEMP/pip-test.keychain-db"
           password="$(openssl rand -hex 24)"
           security create-keychain -p "$password" "$KEYCHAIN_PATH"
@@ -70,7 +71,7 @@ jobs:
           app="$RUNNER_TEMP/pip-mac/download/Pip.app"
           runtime="$HOME/Library/Application Support/Pip/DesktopRuntime"
           test ! -e "$runtime/desktop-v1.ready"
-          PIP_PYTHON="$(command -v python)" "$app/Contents/Resources/Desktop/macos/setup_desktop.command"
+          PIP_DESKTOP_PYTHON="$(command -v python)" "$app/Contents/Resources/Desktop/macos/setup_desktop.command"
           test -f "$runtime/desktop-v1.ready"
           codesign --verify --strict "$app"
           export DESKBUDDY_DATA_DIR="$RUNNER_TEMP/first-launch"
@@ -83,7 +84,16 @@ jobs:
             sleep 1
           done
           test -s "$DESKBUDDY_DATA_DIR/journal.sqlite"
-          "$runtime/venv/bin/python3" -c 'import json, urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8097/v1/models"))["data"]'
+          for i in {1..160}; do
+            if curl --noproxy '*' --silent --fail --max-time 2 http://127.0.0.1:8097/v1/models > "$RUNNER_TEMP/installed-models.json"; then
+              "$runtime/venv/bin/python3" -c 'import json,sys; assert json.load(open(sys.argv[1]))["data"]' "$RUNNER_TEMP/installed-models.json"
+              exit 0
+            fi
+            kill -0 "$pid"
+            sleep 2
+          done
+          echo "The installed local model did not become ready." >&2
+          exit 1
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'macos-15'
         with:

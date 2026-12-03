@@ -22,6 +22,7 @@ On first use the full desktop imports local preview notes, links, the checkpoint
 - Tap **Control–Shift–F8** to type. Hold to speak and release to ask. **Control–Shift–F9** circles a detail. **Control–Option–Space** captures the foreground window. **Control–Option–P** opens the desk. Depending on the keyboard settings, hold Fn for function keys.
 - The first screen or microphone action may ask for macOS access. Choose the apps and windows Pip may capture in the desk. Window control uses macOS Accessibility permission. Apple Speech uses on-device recognition and falls back to installed local Whisper. The wake listener is opt-in.
 - Use **+ → Copy checkpoint for iPhone** to paste the current checkpoint into My Pip. Use **Desk → iPhone** to pair a browser or enable the private save URL for the native iOS companion. Wired boards and paired robots use the existing desktop protocols.
+- Say or type **Open VS Code**, **Open my project folder**, or **Open this** after Pip shows a save. If Pip asks which folder, reply with its name, its parent, or the displayed number. **Cancel** drops the question.
 - Try **Open VS Code in Downloads**, **Check my sessions**, **Today's save**, or **Start focus for 25 minutes**. Claude and Copilot actions use each tool’s own sign-in. **Saves → Memory controls** offers optional semantic search and local intent routing.
 
 The shared desktop guide covers providers, capture review, saved-item archives, integrations and device setup. [Desktop guide](../COMPANION.md)

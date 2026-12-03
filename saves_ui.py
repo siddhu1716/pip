@@ -138,6 +138,7 @@ class SavesPanel:
             def done(_):
                 self.refresh()
                 self.app.actions.matches = []
+                self.app.actions.shown_match = None
                 self.app.refresh_save_hint()
                 self.app.tell("Deleted the local save.")
             self.app.task("Deleting save", lambda: delete_save(self.library, item["id"]), done)
