@@ -11,6 +11,10 @@ After setup, the Windows pet can stay on the desktop. Received items go straight
 
 The bot receives updates while Windows Pip is running. Telegram holds undelivered bot updates for up to 24 hours, so use the synced Pip Inbox folder in START_HERE.txt if the PC will be offline longer. Telegram is the transport for this option; the local Wi-Fi option below sends directly to the PC. To use something from iMessage, explicitly share its text, link, or image. [Telegram Bot API](https://core.telegram.org/bots/api#getting-updates)
 
+## Save from the paired phone browser
+
+For a capture from the paired **My Pip** browser, tap **Save** after adding a link, note or photo. If the laptop disconnects, the browser keeps one pending item for that pairing. Reopen My Pip on the same browser and address when the laptop comes back. The status changes to **Saved on your laptop** after delivery. **Discard pending save** removes an unsent item. If browser storage is disabled, keep the page open and retry online.
+
 ## Tap to focus and hand off a copied item
 
 Use a blank NTAG213 on a plastic dock. The tag identifies the dock to the iPhone. Shortcuts sends the chosen data over your private Wi-Fi. The ESP32 can be powered off.

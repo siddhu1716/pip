@@ -4,6 +4,8 @@
 
 - Two independent Windows profiles each received dock commands over a loopback HTTP connection. A repeated start produced one journal event. An accepted start survived reopening the first profile before the UI processed it. Ending its session left the other profile active. Using the first owner's credential on the second receiver returned HTTP 404.
 - The paired Telegram conversation acknowledged a link and a photo in a simulated Bot API session. After restart, `/find` returned the original link or photo with the owner's words. A failed acknowledgement retried with one durable save. Another sender, another bot and a desktop-only note produced no private result. Deleting the desktop save also removed it from chat recall.
+- A phone-sized Edge browser kept an unsent link across an offline page close and reopen. When the laptop became reachable the original link and reason appeared in the library. A photo upload lost its response after the server committed it. Retrying preserved the original bytes and left one photo. The desktop rejected an upload bound to another pairing. A pending save could also be discarded on the phone.
+- After a desktop restart, resuming one of two similarly described projects reopened its own original save with the recorded reason. The spoken request to open the current project folder passed that project's linked directory to the File Explorer launcher in the fixture.
 - These checks use synthetic profiles and Telegram responses. Physical tag recognition, actual phone shields after timer expiry, lost-dock recovery and delivery from an owner-operated Telegram chat require device trials. The desktop timer reports only the laptop's focus state.
 
 ## Earlier desktop acceptance

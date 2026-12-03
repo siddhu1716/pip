@@ -8,7 +8,10 @@ from memory import Journal
 class ProjectContinuityTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Sprout uses Windows input")
     def test_resumed_project_opens_its_own_phone_save(self):
+        import json
+        import os
         import tkinter as tk
+        from unittest.mock import patch
         from buddy import App
         from endpoint_robot import DeviceClient
 
@@ -30,7 +33,12 @@ class ProjectContinuityTest(unittest.TestCase):
                     app.next_step.insert("1.0", step)
                     app.checkpoint()
                     if note:
-                        phone.request("save", {"text": note})
+                        phone.request("save", {"text": note, "reason":"Use this for the " + project + " jig."})
+                workspace = Path(folder) / "Orchard"
+                workspace.mkdir()
+                app.j.set("cli_sessions", json.dumps({"Orchard":["Claude", str(workspace), "local-fixture"]}))
+                app.close()
+                app = App(tk.Tk(), Path(folder))
                 app.mini.populate_menu()
                 app.mini.resume_menu.invoke("Orchard")
                 app.root.update()
@@ -40,6 +48,13 @@ class ProjectContinuityTest(unittest.TestCase):
                 selected = app.saved.selected()
                 self.assertEqual(selected["project"], "Orchard")
                 self.assertEqual(selected["source"], "The orchard jig uses a brass ruler.")
+                self.assertEqual(selected["note"], "Use this for the Orchard jig.")
+                replies = []
+                with patch("windows_actions.os.startfile") as launch:
+                    app.spoken_question("Open my project folder", replies.append)
+                self.assertIn("File Explorer", replies[-1])
+                self.assertEqual(Path(launch.call_args.args[0]), Path(os.environ["SystemRoot"]) / "explorer.exe")
+                self.assertEqual(Path(launch.call_args.kwargs["arguments"].strip('"')), workspace)
                 app.mini.resume_menu.invoke("Windmill")
                 app.root.update()
                 self.assertIsNone(app.hint_id)

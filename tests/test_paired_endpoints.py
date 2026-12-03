@@ -96,6 +96,15 @@ class PairingTest(unittest.TestCase):
                     peer=client.pair(app.endpoints.invite(name,role))
                     clients.append((client,peer))
                 one,two,three,robot=[c for c,_ in clients]
+                from urllib.request import Request
+                switched = Request(addr + "/v1/save", data=b'{"text":"old phone draft"}',
+                                   headers={"Authorization":"Bearer " + two.token,
+                                            "X-Pip-Device":clients[0][1]["id"],
+                                            "Content-Type":"application/json"})
+                with self.assertRaises(HTTPError) as mismatch:
+                    two.http.open(switched, timeout=5)
+                self.assertEqual(mismatch.exception.code, 409)
+                self.assertFalse(app.library.search("old phone draft"))
                 one.request("save",{"text":"https://example.org/hinge","reason":"magnetic bracket"})
                 self.assertIn("magnetic bracket",two.request("search",{"query":"bracket"})["result"])
                 self.assertEqual(len(app.library.search("bracket",origin="Phone")),1)
