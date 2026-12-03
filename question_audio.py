@@ -64,7 +64,7 @@ def launch(fixture=None):
     if fixture is not None:
         args.append(str(fixture))
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+                            stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     ready = []
     reader = threading.Thread(target=lambda: ready.append(proc.stdout.readline(32)), daemon=True)
     reader.start()

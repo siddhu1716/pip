@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 
 def launch(args, stdin=subprocess.DEVNULL):
     return subprocess.Popen(args,stdin=stdin,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                            encoding="utf-8",creationflags=subprocess.CREATE_NO_WINDOW)
+                            encoding="utf-8",creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def messages(process):
@@ -44,14 +44,22 @@ class WakeListener:
         question = None
         try:
             if wake_keyword.installed():
-                question = launch([*native,"-QuestionOnSignal"],stdin=subprocess.PIPE)
+                if sys.platform == "darwin":
+                    args = [sys.executable, "-m", "macos.wake_question", "--owner", str(os.getpid())]
+                    if question_wave:
+                        args.extend(["--fixture", str(question_wave)])
+                else:
+                    args = [*native, "-QuestionOnSignal"]
+                question = launch(args, stdin=subprocess.PIPE)
                 command = [sys.executable,str(ROOT/"wake_keyword.py"),"--owner",str(os.getpid()),
                            "--mode",self.mode]
                 if wake_wave:
                     command += ["--wave",str(wake_wave)]
             else:
+                if sys.platform == "darwin":
+                    raise OSError(f"{wake_keyword.SETUP_ACTION} to install the English wake model.")
                 if self.mode == wake_keyword.CAREFUL:
-                    raise OSError("Run Set up Pip.cmd to use the Careful wake filter.")
+                    raise OSError(f"{wake_keyword.SETUP_ACTION} to use the Careful wake filter.")
                 command = native + (["-WakeWave",str(wake_wave)] if wake_wave else [])
             detector = launch(command)
         except OSError as error:

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+from desktop_paths import open_item
 import re
 import subprocess
 import sys
@@ -27,6 +28,7 @@ class DeskActions:
         self.matches = []
         self.shown_match = None
         self.awaiting_open_name = False
+        self.pending_folder = None
         self.provider = tk.StringVar(app.root, value=app.j.get("brain") or "local")
 
     def mode(self):
@@ -61,7 +63,7 @@ class DeskActions:
                 capture_output=True,
                 text=True,
                 errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if result.returncode:
                 raise ValueError((result.stderr or result.stdout)[-400:])
@@ -78,6 +80,12 @@ class DeskActions:
     def capture_window(self, hwnd):
         from PIL import ImageGrab
         from devices import window_context, excluded_window
+        def grab():
+            if sys.platform == "darwin":
+                from macos.desktop import snapshot
+                return snapshot("window", hwnd)
+            return ImageGrab.grab(window=hwnd)
+
         if self.app.capture_paused() or excluded_window(window_context(hwnd), self.app.excluded_apps):
             return self.app.tell("Capture is paused or this app is excluded.")
         generation = self.app.privacy_generation
@@ -102,7 +110,7 @@ class DeskActions:
             self.app.mini.quick_chat(write=True)
             self.app.pocket_message.set("Couldn’t capture this window. Use + → Point at my screen to select an area.")
 
-        self.app.task("Capturing window", lambda: None if blocked() else ImageGrab.grab(window=hwnd), preview, failed)
+        self.app.task("Capturing window", lambda: None if blocked() else grab(), preview, failed)
 
     def attach(self, panel, image, label):
         self.region_version += 1
@@ -233,16 +241,23 @@ class DeskActions:
     def open_original(self):
         if not self.matches:
             return self.app.pocket_message.set("Find a saved item first.")
-        self.open_item(self.matches[0], self.app.pocket_message.set)
+        try:
+            self.open_item(self.matches[0], self.app.pocket_message.set)
+        except (OSError, ValueError) as error:
+            self.app.pocket_message.set(str(error))
 
     def open_item(self, item, notify):
         if item["kind"] == "Link":
-            webbrowser.open(item["source"])
+            if not webbrowser.open(item["source"]):
+                raise OSError("The browser could not open this link.")
         elif item["kind"] == "Note":
             notify(item["source"])
             return
         else:
-            os.startfile(self.app.library.media / item["source"])
+            path = self.app.library.media / item["source"]
+            if not path.is_file():
+                raise ValueError("The saved original is missing from this library.")
+            open_item(path)
         notify("Opened " + item["title"] + ".")
 
     def report_search(self, items):
@@ -256,11 +271,22 @@ class DeskActions:
         shown = self.shown_match
         self.shown_match = None
         utterance = words.casefold().strip(" ?!.,")
+        if self.pending_folder is not None:
+            from macos.open_targets import answer_folder
+            if answer_folder(self.app, words, notify):
+                return True
         if re.fullmatch(r"(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?open "
                         r"(?:it|this|that)(?: (?:one|thing|item|save|link|screenshot))?(?:,? please)?", utterance):
             selected = self.app.saved.selected() if self.app.saved.frame.winfo_viewable() else None
             item = None if self.region is not None else (shown or selected)
+            ident = item["id"] if item else None
+            if sys.platform == "darwin" and not ident and self.region is None and self.app.save_hint.winfo_viewable():
+                ident = self.app.hint_id
+            if ident:
+                with self.app.library.connection() as db:
+                    item = db.execute("SELECT * FROM saves WHERE id=?", (ident,)).fetchone()
             if item:
+                self.awaiting_open_name = False
                 try:
                     self.open_item(item, notify)
                 except (OSError, ValueError) as error:
@@ -274,7 +300,20 @@ class DeskActions:
             if utterance in ("cancel", "never mind", "nevermind"):
                 notify("Okay.")
                 return True
-            if not re.match(r"^(open|launch|start|find|show|check|is|what|why|how|save|stop|finish)\b", utterance):
+            from windows_actions import open_command
+            reply = open_command(words)
+            if not words.startswith("/") and not re.match(r"^(open|launch|start|find|show|check|is|what|why|how|save|stop|finish|resume|switch)\b", reply, re.I):
+                if sys.platform == "darwin":
+                    from macos.open_targets import named_save
+                    item = named_save(self.app, reply)
+                    if item:
+                        if self.region is not None:
+                            self.drop_region()
+                        try:
+                            self.open_item(item, notify)
+                        except (OSError, ValueError) as error:
+                            notify(str(error))
+                        return True
                 words = "Open " + words
             if self.region is not None and re.match(r"^(open|launch|start)\s", words, re.I):
                 self.drop_region()

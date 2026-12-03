@@ -1,5 +1,6 @@
 """User-requested Windows workspace actions shared by the text and voice UI."""
 
+import sys
 import ctypes
 from ctypes import wintypes
 import json
@@ -15,7 +16,7 @@ from uuid import UUID
 from workspace_tools import check_sessions, linked_sessions, new_session, start_terminal
 
 
-EDITOR = r"(?:vs\s*code|visual studio code)"
+EDITOR = r"(?:v[.\s]*s\.?\s*code|visual studio code)"
 PROVIDER = r"(?:claude(?: code)?|(?:github )?copilot)"
 FOLDERS = {
     "desktop": "B4BFCC3A-DB2C-424C-B029-7FE99A87C641",
@@ -31,6 +32,8 @@ EXAMPLES = (
 
 
 def known_folder(name):
+    if sys.platform == "darwin":
+        return Path.home() / name.capitalize()
     guid = ctypes.create_string_buffer(UUID(FOLDERS[name]).bytes_le)
     pointer = ctypes.c_void_p()
     result = ctypes.windll.shell32.SHGetKnownFolderPath(guid, 0, None, ctypes.byref(pointer))
@@ -100,6 +103,10 @@ def vscode_executable():
 
 
 def open_editor(folder):
+    if sys.platform == "darwin":
+        if subprocess.run(["/usr/bin/open", "-a", "Visual Studio Code"] + ([str(folder)] if folder else [])).returncode:
+            raise ValueError("Install Visual Studio Code to open this folder in the editor.")
+        return
     # Launch the executable directly. Paths are arguments even when they contain
     # spaces or command-shell metacharacters.
     os.startfile(str(vscode_executable()), arguments=subprocess.list2cmdline(
@@ -107,6 +114,9 @@ def open_editor(folder):
 
 
 def open_named_app(name):
+    if sys.platform == "darwin":
+        from macos.open_targets import open_named_application
+        return open_named_application(name)
     # Only Windows supplies launch identifiers. The person's words are used for matching.
     command = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
                "ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)")
@@ -128,6 +138,9 @@ def open_named_app(name):
 
 
 def change_window(action, target, exclusions, cancelled=lambda: False):
+    if sys.platform == "darwin":
+        from macos.workspace import change_window as mac_change
+        return mac_change(action, target, exclusions, cancelled)
     from devices import excluded_window, window_context
     user = ctypes.windll.user32
     target = target.casefold()
@@ -270,10 +283,17 @@ def session_request(app, command, notify):
     return False
 
 
+def strip_request_prefix(words):
+    return re.sub(r"^(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?", "", words.strip(), flags=re.I)
+
+
+def open_command(words):
+    return re.sub(r",? please$", "", strip_request_prefix(words).rstrip("?! .").replace("’", "'"), flags=re.I)
+
+
 def workspace_request(app, words, notify):
-    raw = re.sub(r"^(?:(?:hey )?pip[, ]+)?(?:(?:can|could|would) you )?(?:please )?", "", words.strip(), flags=re.I)
-    command = re.sub(r",? please$", "", raw.rstrip("?! .").replace("’", "'"), flags=re.I)
-    if command.casefold() in ("/actions", "windows actions", "what can you do on windows"):
+    command = open_command(words)
+    if command.casefold() in ("/actions", "windows actions", "what can you do on windows", "mac actions", "what can you do on mac"):
         notify(EXAMPLES)
         return True
     if session_request(app, command, notify):
@@ -289,6 +309,14 @@ def workspace_request(app, words, notify):
             return app.privacy_generation != generation or app.capture_paused()
         app.task("Changing window", lambda: change_window(window[1].lower(), window[2], excluded, cancelled), notify, notify)
         return True
+    if sys.platform == "darwin":
+        utility = re.fullmatch(r"(?:open|launch|start) (notepad|textedit|calculator|file explorer|finder)", command, re.I)
+        if utility:
+            name = {"notepad": "TextEdit", "file explorer": "Finder"}.get(utility[1].lower(), utility[1])
+            if subprocess.run(["/usr/bin/open", "-a", name]).returncode:
+                raise ValueError("Could not open " + name)
+            notify("Opened " + name + ".")
+            return True
     utility = re.fullmatch(r"(?:open|launch|start) (notepad|calculator|file explorer)", command, re.I)
     if utility:
         executable = {"notepad": "System32/notepad.exe", "calculator": "System32/calc.exe",
@@ -304,6 +332,10 @@ def workspace_request(app, words, notify):
         folder = None
         if target is not None:
             target = re.sub(r"^(?:the |a )?folder(?:\s+|$)", "", target, flags=re.I)
+            if sys.platform == "darwin":
+                from macos.open_targets import request_folder
+                request_folder(app, target, True, notify)
+                return True
             folder = choose_folder(app, target)
             if folder is None:
                 notify("Folder selection cancelled.")
@@ -316,6 +348,10 @@ def workspace_request(app, words, notify):
                                 command, re.I)
     if folder_match:
         target = next((s for s in folder_match.groups() if s), None)
+        if sys.platform == "darwin":
+            from macos.open_targets import request_folder
+            request_folder(app, target, False, notify)
+            return True
         folder = choose_folder(app, target)
         if folder is None:
             notify("Folder selection cancelled.")
@@ -342,7 +378,7 @@ def workspace_request(app, words, notify):
         else:
             notify("There is no active focus session.")
         return True
-    note = re.fullmatch(r"(?:save|take|make) (?:a |this )?note(?:\s*:\s*|\s+)(.+)", raw, re.S | re.I)
+    note = re.fullmatch(r"(?:save|take|make) (?:a |this )?note(?:\s*:\s*|\s+)(.+)", strip_request_prefix(words), re.S | re.I)
     if note:
         ident = app.library.message(note[1], app.j.get("project"))
         app.saved.captured(ident, "")
@@ -353,6 +389,10 @@ def workspace_request(app, words, notify):
         name = named[1].strip()
         folders = matching_folders(app, name)
         if folders and all(folder.is_dir() for folder in folders):
+            if sys.platform == "darwin":
+                from macos.open_targets import request_folder
+                request_folder(app, name, False, notify)
+                return True
             folder = choose_folder(app, name) if len(folders) > 1 else folders[0]
             if folder is None:
                 notify("Folder selection cancelled.")
@@ -364,6 +404,9 @@ def workspace_request(app, words, notify):
         def found(result):
             message, app.actions.awaiting_open_name = result
             notify(message)
-        app.task("Finding the app", lambda: open_named_app(name), found, notify)
+        if sys.platform == "darwin":
+            found(open_named_app(name))
+        else:
+            app.task("Finding the app", lambda: open_named_app(name), found, notify)
         return True
     return False

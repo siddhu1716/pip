@@ -1,6 +1,7 @@
 from contextlib import ExitStack
 from io import BytesIO
 from pathlib import Path
+import sys
 import tempfile
 import time
 import tkinter as tk
@@ -122,7 +123,7 @@ class PairedVoiceTest(unittest.TestCase):
                     time.sleep(.02)
                 self.assertTrue(ready(), robot.status.get())
 
-            with patch("question_audio.launch", side_effect=lambda: launch(question)), patch("winsound.PlaySound") as speaker:
+            with patch("question_audio.launch", side_effect=lambda: launch(question)), patch("macos.audio.play" if sys.platform == "darwin" else "winsound.PlaySound") as speaker:
                 robot.mute_button.invoke()
                 until(lambda: not robot.muted and not robot.busy)
                 robot.ptt.invoke()

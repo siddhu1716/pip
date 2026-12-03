@@ -150,6 +150,23 @@ async def request_tools(home, provider, tool="", args=None):
 
 
 def executable(provider):
+    if sys.platform == "darwin":
+        name = "claude" if provider == "Claude" else "copilot"
+        from desktop_paths import data_root
+        candidates = [shutil.which(name), Path.home() / ".local/bin" / name]
+        modules = data_root() / "DesktopRuntime/tools/node_modules"
+        if name == "copilot":
+            import platform
+            architecture = {"arm64": "arm64", "x86_64": "x64"}.get(platform.machine())
+            if architecture:
+                candidates.append(modules / f"@github/copilot-darwin-{architecture}/copilot")
+        candidates.append(modules / ".bin" / name)
+        if name == "claude" and (sdk := find_spec("claude_agent_sdk")) and sdk.origin:
+            candidates.append(Path(sdk.origin).parent / "_bundled/claude")
+        for path in candidates:
+            if path and os.access(path, os.X_OK) and Path(path).is_file():
+                return str(path)
+        raise ValueError(f"Install and sign in to the {provider} CLI on this Mac.")
     if provider == "Claude":
         standalone = (
             Path(os.environ["LOCALAPPDATA"]) / "PipTools" / "bin" / "claude.exe"
@@ -196,7 +213,7 @@ def read_claude_choices(folder):
     result = subprocess.run(
         [sys.executable, __file__, "--list-claude", folder],
         capture_output=True, encoding="utf-8", timeout=30,
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if result.returncode:
         raise ValueError("Could not read local Claude sessions. You can still link one by ID.")
@@ -210,6 +227,9 @@ def linked_sessions(app):
 def start_terminal(provider, folder, args):
     if not Path(folder).is_dir():
         raise ValueError("The linked project folder is missing: " + str(folder))
+    if sys.platform == "darwin":
+        from macos.workspace import terminal
+        return terminal(executable(provider), folder, args)
     child = subprocess.Popen([executable(provider), *args], cwd=folder,
                              creationflags=subprocess.CREATE_NEW_CONSOLE)
     threading.Thread(target=child.wait, daemon=True).start()

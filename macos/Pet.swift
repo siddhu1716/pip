@@ -75,6 +75,9 @@ final class Pet: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         let open = menu.addItem(withTitle: "Open Pip", action: #selector(show), keyEquivalent: "")
         open.target = self
+        if let setup = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command"), FileManager.default.isExecutableFile(atPath: setup.path) {
+            menu.addItem(withTitle: "Set up full desktop…", action: #selector(installDesktop), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Pip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
@@ -95,6 +98,12 @@ final class Pet: NSObject, NSApplicationDelegate {
         }
         editItem.submenu = edit
         NSApp.mainMenu = main
+    }
+
+    @objc private func installDesktop() {
+        if let script = Bundle.main.resourceURL?.appendingPathComponent("Desktop/macos/setup_desktop.command") {
+            NSWorkspace.shared.open(script)
+        }
     }
 
     @objc func toggle() { if popover.isShown { popover.performClose(nil) } else { show() } }

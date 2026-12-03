@@ -1,4 +1,5 @@
 """Desktop wiring for personal phone capture. Tokens stay under the Windows user's DPAPI key."""
+import sys
 import base64
 import ctypes
 from ctypes import wintypes
@@ -11,6 +12,9 @@ from messaging import TelegramClient, TelegramError, TelegramInbox
 
 
 def protect(value, decrypt=False):
+    if sys.platform == "darwin":
+        from macos.credentials import protect as mac_protect
+        return mac_protect(value, decrypt)
     class Blob(ctypes.Structure):
         _fields_=[("size",wintypes.DWORD),("data",ctypes.c_void_p)]
 

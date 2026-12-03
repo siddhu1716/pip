@@ -72,7 +72,7 @@ def start(role, install=False):
         command += ["--threads-batch",str(min(6,os.cpu_count() or 1)),"--no-repack","--flash-attn","off","--reasoning","off"]
     with (root/(role+"-startup.log")).open("wb") as log:
         proc=subprocess.Popen(command,cwd=root,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
-                              creationflags=subprocess.CREATE_NO_WINDOW)
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     for _ in range(140):
         if ready():return
         if proc.poll() is not None:break

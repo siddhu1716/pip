@@ -1,0 +1,13 @@
+Pair your iPhone
+
+Connect your Mac and iPhone to the same private Wi-Fi. In the Mac desk’s iPhone tab, choose Enable Wi-Fi link, then Copy save URL. In the iPhone app, open My Pip, paste the address into Private save URL and tap Connect to Pip. This address grants access to your library. Each person pairs with their own laptop profile.
+
+Use the shared dock
+
+On the iPhone, open Phone focus. Choose Allow Screen Time access and select the apps, categories or websites you want to block. Choose Scan dock to start focus and hold the top of the phone near your passive NFC tag. You can do this while the Mac sleeps.
+
+The selected apps stay blocked when the Mac timer ends. Choose Scan same dock to finish and scan the original tag. If the dock is lost, use Lost dock recovery and confirm with Face ID, Touch ID or your device passcode. A second person using the same dock controls their own session.
+
+Send a save
+
+Select a link or screenshot in another app, choose Share → Save to Pip and add your reason. If your Mac is asleep, the capture waits on your iPhone. Once you reconnect on private Wi-Fi, open Pip and check its delivery in Capture & chat.

@@ -2,6 +2,7 @@
 from io import BytesIO
 import os
 from pathlib import Path
+from desktop_paths import data_root
 import subprocess
 import sys
 import wave
@@ -15,7 +16,7 @@ TOKENS = "tiny.en-tokens.txt"
 
 
 def model_dir():
-    return Path(os.environ["LOCALAPPDATA"]) / "PipInference" / "whisper-tiny-en-d026532"
+    return data_root() / "PipInference" / "whisper-tiny-en-d026532"
 
 
 def installed():
@@ -55,22 +56,26 @@ def recognize(pcm, cancellation):
     return response.decode("utf-8").strip()
 
 
+def recognizer():
+    import sherpa_onnx
+
+    folder = model_dir()
+    return sherpa_onnx.OfflineRecognizer.from_whisper(
+        encoder=str(folder / ENCODER), decoder=str(folder / DECODER), tokens=str(folder / TOKENS),
+        language="en", task="transcribe", num_threads=min(3, os.cpu_count() or 1), provider="cpu",
+    )
+
+
 def decode(pcm):
     import numpy as np
 
     samples = np.frombuffer(pcm, dtype="<i2")
     if not len(samples) or samples.max() == samples.min():
         return ""  # Autoregressive models can produce text for digital silence.
-    import sherpa_onnx
-
-    folder = model_dir()
-    recognizer = sherpa_onnx.OfflineRecognizer.from_whisper(
-        encoder=str(folder / ENCODER), decoder=str(folder / DECODER), tokens=str(folder / TOKENS),
-        language="en", task="transcribe", num_threads=min(3, os.cpu_count() or 1), provider="cpu",
-    )
-    stream = recognizer.create_stream()
+    model = recognizer()
+    stream = model.create_stream()
     stream.accept_waveform(RATE, samples.astype("float32") / 32768.0)
-    recognizer.decode_stream(stream)
+    model.decode_stream(stream)
     return stream.result.text.strip()
 
 

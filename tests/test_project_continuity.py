@@ -1,12 +1,13 @@
 import tempfile
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from memory import Journal
 
 
 class ProjectContinuityTest(unittest.TestCase):
-    @unittest.skipUnless(sys.platform == "win32", "Sprout uses Windows input")
+    @unittest.skipUnless(sys.platform in ("darwin", "win32"), "Sprout uses desktop input")
     def test_resumed_project_opens_its_own_phone_save(self):
         import json
         import os
@@ -18,7 +19,13 @@ class ProjectContinuityTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             app = App(tk.Tk(), Path(folder))
             try:
-                server, cert = app.start_endpoint("127.0.0.1", 0)
+                hostname = "pip-runner." + "long-host-label-" * 3 + "ci.example.invalid"
+                with patch("endpoint_tls.socket.gethostname", return_value=hostname):
+                    server, cert = app.start_endpoint("127.0.0.1", 0)
+                from cryptography import x509
+                identity = x509.load_pem_x509_certificate(cert.read_bytes())
+                names = identity.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+                self.assertIn(hostname, names.get_values_for_type(x509.DNSName))
                 phone = DeviceClient(f"https://127.0.0.1:{server.server_port}", cert)
                 phone.pair(app.endpoints.invite("Workbench phone", "phone"))
                 step = "Measure the copper mounting sleeve against the six calibration marks."

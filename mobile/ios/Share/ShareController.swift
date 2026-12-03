@@ -15,8 +15,16 @@ final class ShareController: SLComposeServiceViewController {
             do {
                 let (data,mime) = try await payload(provider)
                 let content = mime=="text/plain" ? data + Data(("\n"+note).utf8) : data
-                _ = try await Bridge.send("capture",data:content,type:mime,note:mime=="text/plain" ? "" : note)
-                extensionContext?.completeRequest(returningItems:nil)
+                let queue = try CaptureQueue.shared()
+                let pairing = Bridge.defaults.string(forKey: "pair") ?? ""
+                let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
+                try? await queue.sendPending(pairing: pairing)
+                let pending = queue.contains(id)
+                let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Delivered to your laptop",
+                    message: pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
+                notice.addAction(UIAlertAction(title: "Done", style: .default) { _ in self.extensionContext?.completeRequest(returningItems: nil) })
+                view.isUserInteractionEnabled = true
+                present(notice, animated: true)
             } catch { fail(error.localizedDescription) }
         }
     }

@@ -1,0 +1,11 @@
+import XCTest
+@testable import Pip
+
+final class PhoneTests: XCTestCase {
+    @MainActor func testDockAndCaptureOnDeviceStorage() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await checkPhoneOwners(at: root)
+        try await checkCaptureRetry(at: root)
+    }
+}

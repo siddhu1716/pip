@@ -1,4 +1,5 @@
 """The personal collection of links, screenshots and video files explicitly sent to Pip."""
+import sys
 from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime
 import hashlib
@@ -31,6 +32,9 @@ def split_link(shared):
 
 
 def windows_capture(mode, path):
+    if sys.platform == "darwin":
+        from macos.desktop import capture
+        return capture(mode, path)
     args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
             "-File", str(Path(__file__).with_name("capture.ps1")), mode, str(path)]
     return subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=35,
@@ -248,9 +252,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin=""):
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False):
         from retrieval import search
-        return search(self, query, limit, project, kind, since, semantic, origin)
+        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only)
 
     def related(self, query):
         rows = self.search(query, limit=3)

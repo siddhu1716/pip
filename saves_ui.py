@@ -1,5 +1,7 @@
 """Capture, search and revisit things explicitly shared with the desktop buddy."""
 import os
+import sys
+from desktop_paths import open_item
 from pathlib import Path
 from queue import Empty, SimpleQueue
 import threading
@@ -73,7 +75,7 @@ class SavesPanel:
                               highlightbackground="#f8f6ef")
         self.detail.accessibility_label = "Selected save details"
         self.detail.accessibility_read_only = True
-        from accessible_windows import tab_moves_focus
+        from keyboard_navigation import tab_moves_focus
         tab_moves_focus(self.detail)
         self.detail.pack(fill="x",pady=(5,0))
         bar = row(frame)
@@ -92,10 +94,10 @@ class SavesPanel:
         self.memory_menu.add_command(label="Set up local intent router…", command=lambda:self.setup_model("router"))
         self.memory_menu.add_command(label="Turn off intent routing", command=lambda:self.app.j.set("router_enabled","off"))
         self.memory_menu.add_command(label="Pause local semantic search", command=self.pause_search)
-        self.dictation_choice = tk.StringVar(frame, value=self.app.j.get("dictation_engine") or "windows")
+        self.dictation_choice = tk.StringVar(frame, value=self.app.j.get("dictation_engine") or ("whisper" if sys.platform == "darwin" else "windows"))
         self.dictation_menu = tk.Menu(self.memory_menu, tearoff=False)
         self.memory_menu.add_cascade(label="Dictation engine", menu=self.dictation_menu)
-        for value, title in (("windows", "Windows speech"), ("whisper", "Whisper tiny.en · English")):
+        for value, title in (("apple", "Apple speech · on device") if sys.platform == "darwin" else ("windows", "Windows speech"), ("whisper", "Whisper tiny.en · English")):
             self.dictation_menu.add_radiobutton(label=title, variable=self.dictation_choice,
                                                 value=value, command=self.choose_dictation)
         self.link_previews=tk.BooleanVar(self.frame,value=self.app.j.get("public_link_previews")!="off")
@@ -221,7 +223,7 @@ class SavesPanel:
             args=[sys.executable,str(Path(__file__).parent/"scripts"/"setup_continuity.py"),role]
             if install:args.append("--install")
             subprocess.run(args,
-                           check=True,creationflags=subprocess.CREATE_NO_WINDOW)
+                           check=True,creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         def ready(_):
             if install:self.app.j.set("semantic_enabled" if role=="embedding" else "router_enabled","on")
             self.app.next_embedding=0;self.refresh()
@@ -232,14 +234,14 @@ class SavesPanel:
         from local_dictation import installed
         from scripts.setup_dictation import install
 
-        if self.dictation_choice.get() == "windows":
-            self.app.j.set("dictation_engine", "windows")
-            self.app.tell("Windows speech handles dictation.")
+        if self.dictation_choice.get() in ("apple", "windows"):
+            self.app.j.set("dictation_engine", self.dictation_choice.get())
+            self.app.tell("System speech handles dictation.")
             return
         if not installed() and not messagebox.askyesno(
                 "Set up English dictation?", "Download the 104 MB Whisper model for short voice questions?",
                 parent=self.frame):
-            self.dictation_choice.set(self.app.j.get("dictation_engine") or "windows")
+            self.dictation_choice.set(self.app.j.get("dictation_engine") or ("whisper" if sys.platform == "darwin" else "windows"))
             return
 
         def ready(_):
@@ -248,7 +250,7 @@ class SavesPanel:
                 self.app.tell("Whisper is ready for English push-to-talk questions up to 30 seconds.")
 
         def failed(error):
-            self.dictation_choice.set(self.app.j.get("dictation_engine") or "windows")
+            self.dictation_choice.set(self.app.j.get("dictation_engine") or ("whisper" if sys.platform == "darwin" else "windows"))
             self.app.tell("Whisper setup failed. Choose Whisper to retry. " + error)
 
         if "Preparing local dictation" not in self.app.busy:
@@ -392,7 +394,7 @@ class SavesPanel:
             elif item["kind"] == "Note":
                 self.app.read_window(item["title"],item["source"])
             else:
-                os.startfile(self.library.media / item["source"])
+                open_item(self.library.media / item["source"])
         except (OSError, ValueError) as exc:
             self.app.tell(exc)
 
