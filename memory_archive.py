@@ -1,5 +1,6 @@
 """Portable saved artefacts. Credentials and unrelated journal records stay in the profile."""
 
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -45,6 +46,31 @@ def validate(lib, row):
         raise ValueError("Saved item does not match its ID.")
 
 
+def copy_original(source, target, ident):
+    digest = hashlib.sha256()
+    while chunk := source.read(1024 * 1024):
+        digest.update(chunk)
+        target.write(chunk)
+    if digest.hexdigest() != ident:
+        raise ValueError("Original media differs from its saved ID.")
+
+
+def install_original(staged, destination, ident, rollback):
+    """Publish verified bytes under the SQLite write lock, keeping repairs reversible."""
+    if destination.exists():
+        with destination.open("rb") as original:
+            if hashlib.file_digest(original, "sha256").hexdigest() == ident:
+                return False
+        previous = staged.with_name(staged.name + ".previous")
+        shutil.copyfile(destination, previous)
+        os.replace(staged, destination)
+        rollback.callback(os.replace, previous, destination)
+    else:
+        os.replace(staged, destination)
+        rollback.callback(destination.unlink, missing_ok=True)
+    return True
+
+
 def export_library(lib, destination):
     destination = Path(destination)
     if destination.resolve().is_relative_to(lib.dbpath.parent.resolve()):
@@ -58,7 +84,10 @@ def export_library(lib, destination):
             for row in rows:
                 name = media_name(row)
                 if name:
-                    bundle.write(lib.media / name, "media/" + name)
+                    with (lib.media / name).open("rb") as original, bundle.open(
+                        "media/" + name, "w", force_zip64=True
+                    ) as archived:
+                        copy_original(original, archived, row["id"])
             sources = [dict(r) for r in db.execute("SELECT artefact,origin,recorded_at FROM source_event")]
             bundle.writestr("library.json", json.dumps({"format": 1, "saves": rows, "sources": sources}, ensure_ascii=False))
         os.replace(tmp, destination)
@@ -68,6 +97,11 @@ def export_library(lib, destination):
 
 
 def import_library(lib, source):
+    imported, _ = restore_library(lib, source)
+    return imported
+
+
+def restore_library(lib, source):
     try:
         with zipfile.ZipFile(source) as bundle, tempfile.TemporaryDirectory(dir=lib.media) as directory:
             stage = Path(directory)
@@ -90,23 +124,23 @@ def import_library(lib, source):
                 name = media_name(row)
                 if name:
                     with bundle.open("media/" + name) as src, (stage / name).open("wb") as out:
-                        shutil.copyfileobj(src, out)
-                    with (stage / name).open("rb") as original:
-                        if hashlib.file_digest(original, "sha256").hexdigest() != row["id"]:
-                            raise ValueError("Original media differs from its saved ID.")
+                        copy_original(src, out, row["id"])
             count = 0
+            repaired = 0
             with lib.connection() as db:
                 db.execute("BEGIN IMMEDIATE")
-                added = []
-                try:
+                with ExitStack() as rollback:
                     for row in rows:
                         name = media_name(row)
-                        existing = db.execute("SELECT source FROM saves WHERE id=?", (row["id"],)).fetchone()
+                        existing = db.execute("SELECT id,kind,source FROM saves WHERE id=?", (row["id"],)).fetchone()
+                        existing_name = media_name(existing) if existing else None
+                        if existing and bool(name) != bool(existing_name):
+                            raise ValueError("A saved ID belongs to a different kind of item in this profile.")
                         if name:
-                            dest = lib.media / (existing["source"] if existing else name)
-                            if not dest.exists():
-                                os.replace(stage / name, dest)
-                                added.append(dest)
+                            dest = lib.media / (existing_name or name)
+                            installed = install_original(stage / name, dest, row["id"], rollback)
+                            if existing and installed:
+                                repaired += 1
                         if existing:
                             continue
                         db.execute("INSERT INTO saves(" + ",".join(FIELDS) + ") VALUES(" + ",".join("?" for _ in FIELDS) + ")",
@@ -122,11 +156,8 @@ def import_library(lib, source):
                                    (entry["artefact"], entry["origin"], entry["recorded_at"]))
                     lib.fill_missing_origins(db)
                     db.commit()
-                except BaseException:
-                    for path in added:
-                        path.unlink(missing_ok=True)
-                    raise
-            return count
+                    rollback.pop_all()
+            return count, repaired
     except (zipfile.BadZipFile, KeyError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError("This file is not a complete Pip saved-library export.") from error
 

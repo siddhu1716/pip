@@ -835,7 +835,7 @@ class App:
     def phone_ui(self):
         label(self.phone,"Send to Pip",17,bold=True).pack(anchor="w")
         from endpoint_panel import EndpointPanel
-        button(self.phone,"Pair and manage devices…",lambda:EndpointPanel(self),True).pack(anchor="w")
+        button(self.phone,"Pair and manage devices…",lambda:EndpointPanel.open_for(self),True).pack(anchor="w")
         label(self.phone,"Forward a screenshot, message or reel to your private Telegram bot. Pip receives it while the pet is running.",
               10,MUTED,wrap=690).pack(anchor="w")
         b=row(self.phone)

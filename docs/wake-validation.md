@@ -57,6 +57,10 @@ A later two-clip replay on the array compared standard and Windows raw capture a
 
 The earlier synthetic results still describe file input. The live samples leave sensitivity, false activations per hour and p95 trigger latency unqualified. The 600-clip physical run is pending a repeatable acoustic path.
 
+A later 45-second spoken check on the reconnected wired microphone reached −11.3 dBFS and registered zero wakes on v0.4.9. Both inputs were closed after testing. No room audio was saved.
+
+The next desktop revision fixes cancellation when stereo inputs carry opposite polarity. Both known-positive clips were recognized through the corrected stereo input path. Replaying all 600 published WAVs preserved every previous decision and detection time. The channel relationship during the earlier human check is unknown. A new spoken check on the updated desktop is still needed to establish whether it helps this microphone. [Windows speech implementation review](voice-stack-review.md)
+
 ## Checking the input beside Sprout
 
 Right-click Sprout and choose **Check microphone…**. Opening the window leaves the check off. **Start 15-second check** opens the Windows default input and displays its name. The meter shows the level of the same mono audio blocks the local detector receives. A moving meter shows that sound reached Pip. The separate phrase result shows whether the model recognized a wake command. The check stores neither audio nor a transcript.

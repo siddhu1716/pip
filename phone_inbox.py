@@ -159,6 +159,9 @@ class PhoneInbox:
                     with wave.open(BytesIO(body),"rb") as audio:
                         if audio.getnchannels()!=1 or audio.getframerate()!=16000 or audio.getsampwidth()!=2:
                             raise ValueError("Expected 16 kHz mono PCM")
+                        frames = audio.getnframes()
+                        if not frames or frames > len(body) // 2 or len(audio.readframes(frames + 1)) != frames * 2:
+                            raise ValueError("The voice recording is empty or incomplete.")
                 except (wave.Error, EOFError) as error:
                     raise ValueError("Invalid WAV") from error
                 words=transcribe(body)

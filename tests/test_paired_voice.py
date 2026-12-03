@@ -6,6 +6,7 @@ import time
 import tkinter as tk
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 import wave
 
 from buddy import App
@@ -15,6 +16,35 @@ from question_audio import launch
 
 
 class PairedVoiceTest(unittest.TestCase):
+    def test_incomplete_phone_recordings_do_not_start_transcription(self):
+        from types import SimpleNamespace
+        from endpoint_store import Endpoints
+        from memory import Journal
+        from phone_inbox import PhoneInbox
+
+        question = (Path(__file__).parent / "fixtures" / "wake" / "question.wav").read_bytes()
+        with ExitStack() as cleanup:
+            profile = Path(cleanup.enter_context(tempfile.TemporaryDirectory()))
+            journal = Journal(profile)
+            cleanup.callback(journal.db.close)
+            store = Endpoints(profile)
+            server, cert = serve(profile, "127.0.0.1", 0, store, PhoneInbox(SimpleNamespace(j=journal)), lambda: None)
+            cleanup.callback(server.server_close)
+            cleanup.callback(server.shutdown)
+            client = DeviceClient(f"https://127.0.0.1:{server.server_port}", cert)
+            client.pair(store.invite("Voice test", "phone"))
+            empty = BytesIO()
+            with wave.open(empty, "wb") as wav:
+                wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                wav.writeframes(b"")
+            with patch("voice.transcribe", side_effect=RuntimeError("Unexpected transcription")) as transcribe:
+                for label, body in (("empty", empty.getvalue()), ("interrupted", question[:-100])):
+                    with self.subTest(recording=label):
+                        with self.assertRaises(HTTPError) as rejected:
+                            client.request("voice", raw=body)
+                        self.assertEqual(rejected.exception.code, 400)
+                self.assertEqual(transcribe.call_count, 0)
+
     def test_robot_mutes_locally_offline_and_updates_the_restarted_laptop(self):
         from threading import Event
 

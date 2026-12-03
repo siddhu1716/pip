@@ -8,7 +8,7 @@ import sys
 import threading
 import wave
 
-from wake_keyword import BLOCK, RATE, follow_owner
+from wake_keyword import BLOCK, RATE, follow_owner, mono_input
 
 
 @contextmanager
@@ -22,7 +22,7 @@ def input_blocks(fixture):
             raise OSError("Choose an input in Windows Sound settings.")
         with mic.recorder(samplerate=RATE, blocksize=2 * BLOCK) as stream:
             def read():
-                mono = stream.record(BLOCK).mean(axis=1)
+                mono = mono_input(stream.record(BLOCK))
                 return (np.clip(mono, -1, 1) * 32767).astype("<i2").tobytes()
             yield read
     else:

@@ -40,16 +40,40 @@ def detected(model, stream, samples, rate=RATE):
     return False
 
 
-def check_file(model, path):
+def mono_input(frames):
+    """Mix a float32 frames-by-channels block from WASAPI or a WAV."""
     import numpy as np
+    # One non-finite sample is enough to invalidate the detector's mel features.
+    if not np.isfinite(frames).all():
+        frames = np.nan_to_num(frames, nan=0.0, posinf=0.0, neginf=0.0)
+    if frames.shape[1] == 1:
+        return frames[:, 0]
+    mid = frames.mean(axis=1)
+    if frames.shape[1] == 2:
+        # Opposite-polarity copies of a mono microphone cancel in the average.
+        # Use the difference only when it exceeds the average by 12 dB.
+        side = (frames[:, 0] - frames[:, 1]) * 0.5
+        if np.dot(side, side) > 16 * np.dot(mid, mid):
+            return side
+    return mid
+
+
+def pcm_blocks(wav):
+    import numpy as np
+    if wav.getsampwidth() != 2:
+        raise ValueError("File input requires a PCM16 WAV.")
+    rate, channels = wav.getframerate(), wav.getnchannels()
+    while pcm := wav.readframes(max(1, round(rate * BLOCK / RATE))):
+        frames = np.frombuffer(pcm, dtype="<i2").astype("float32").reshape(-1, channels)
+        yield mono_input(frames) / 32768.0
+
+
+def check_file(model, path):
     stream = model.create_stream()
     with wave.open(str(path),"rb") as wav:
-        if wav.getsampwidth()!=2:
-            raise ValueError("File input requires a PCM16 WAV.")
-        rate,channels=wav.getframerate(),wav.getnchannels()
-        while pcm := wav.readframes(max(1,round(rate*BLOCK/RATE))):
-            samples=np.frombuffer(pcm,dtype="<i2").astype("float32").reshape(-1,channels)
-            if detected(model,stream,samples.mean(axis=1)/32768.0,rate):
+        rate = wav.getframerate()
+        for samples in pcm_blocks(wav):
+            if detected(model,stream,samples,rate):
                 return wav.tell()/rate
     return None
 
@@ -74,11 +98,13 @@ def follow_owner(pid):
 def listen(model):
     import soundcard
     mic=soundcard.default_microphone()
+    if mic is None:
+        raise RuntimeError("Choose an input in Windows Sound settings.")
     stream=model.create_stream()
     with mic.recorder(samplerate=RATE,blocksize=BLOCK*2) as recorder:
         emit("ready",mic.id)
         while True:
-            samples=recorder.record(numframes=BLOCK).mean(axis=1)
+            samples=mono_input(recorder.record(numframes=BLOCK))
             if detected(model,stream,samples):
                 break
     emit("wake")

@@ -1,9 +1,8 @@
 """The personal collection of links, screenshots and video files explicitly sent to Pip."""
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sqlite3
@@ -179,10 +178,9 @@ class SavedItems:
         before = path.stat()
         if not before.st_size:
             raise ValueError(f"{path.name} is empty.")
-        temp = None
-        try:
-            with tempfile.NamedTemporaryFile(dir=self.media, delete=False, suffix=".part") as out:
-                temp = Path(out.name)
+        with tempfile.TemporaryDirectory(dir=self.media) as directory:
+            temp = Path(directory) / "original.part"
+            with temp.open("wb") as out:
                 with path.open("rb") as source:
                     for chunk in iter(lambda: source.read(1024 * 1024), b""):
                         digest.update(chunk)
@@ -200,17 +198,19 @@ class SavedItems:
                     ocr = windows_capture("OCR", temp)
                 except (subprocess.SubprocessError, OSError):
                     pass  # The original and its note remain available without an OCR language or compatible codec.
-            with self.connection() as db:
+            from memory_archive import install_original, media_name
+            with self.connection() as db, ExitStack() as rollback:
                 db.execute("BEGIN IMMEDIATE")
-                row = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
-                dest = self.media / (row["source"] if row else ident + ext)
-                if not dest.exists():
-                    os.replace(temp, dest)
+                row = db.execute("SELECT id,kind,source FROM saves WHERE id=?", (ident,)).fetchone()
+                name = media_name(row) if row else ident + ext
+                if not name:
+                    raise ValueError("This media ID already belongs to a different kind of save.")
+                dest = self.media / name
                 self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr, origin=origin)
+                install_original(temp, dest, ident, rollback)
+                db.commit()
+                rollback.pop_all()
             return ident
-        finally:
-            if temp:
-                temp.unlink(missing_ok=True)
 
     def clipboard_image(self, note, project):
         with tempfile.TemporaryDirectory() as tmp:

@@ -51,18 +51,14 @@ def run_check(path=None):
         with mic.recorder(samplerate=keyword.RATE, blocksize=2 * keyword.BLOCK) as recorder:
             def live_blocks():
                 while True:
-                    yield recorder.record(keyword.BLOCK).mean(axis=1), keyword.RATE
+                    yield keyword.mono_input(recorder.record(keyword.BLOCK)), keyword.RATE
             result = measure(model, mic.name, live_blocks())
     else:
-        import numpy as np
         with wave.open(str(path), "rb") as wav:
-            if wav.getsampwidth() != 2:
-                raise ValueError("A PCM16 WAV is required.")
-            rate, channels = wav.getframerate(), wav.getnchannels()
+            rate = wav.getframerate()
             def blocks():
-                while pcm := wav.readframes(max(1, round(rate * keyword.BLOCK / keyword.RATE))):
-                    samples = np.frombuffer(pcm, dtype="<i2").astype("float32").reshape(-1, channels)
-                    yield samples.mean(axis=1) / 32768, rate
+                for samples in keyword.pcm_blocks(wav):
+                    yield samples, rate
                     time.sleep(len(samples) / rate)
             result = measure(model, path.name, blocks())
     # Release the capture endpoint before reporting the terminal result.

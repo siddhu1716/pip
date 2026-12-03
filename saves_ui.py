@@ -107,14 +107,18 @@ class SavesPanel:
                           lambda n: self.app.tell(f"Exported {n} saves with their original media."))
 
     def import_library(self):
-        from memory_archive import import_library
+        from memory_archive import restore_library
         path = filedialog.askopenfilename(parent=self.frame, title="Import saved library", filetypes=[("Pip saved library","*.zip")])
         if path:
-            def done(count):
+            def done(result):
+                count, repaired = result
                 self.refresh()
                 self.app.refresh_save_hint()
-                self.app.tell(f"Imported {count} new saves.")
-            self.app.task("Importing saved library", lambda: import_library(self.library, path), done)
+                message = f"Imported {count} new saves."
+                if repaired:
+                    message += f" Repaired {repaired} original {'file' if repaired == 1 else 'files'}."
+                self.app.tell(message)
+            self.app.task("Importing saved library", lambda: restore_library(self.library, path), done)
 
     def delete_selected(self):
         from memory_archive import delete_save

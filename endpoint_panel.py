@@ -1,4 +1,5 @@
 """Desktop controls for pairing, inspecting and revoking thin devices."""
+from ipaddress import ip_address
 import tkinter as tk
 from tkinter import ttk, messagebox
 from urllib.parse import urlencode
@@ -8,13 +9,24 @@ from endpoint_tls import fingerprint
 
 
 class EndpointPanel(tk.Toplevel):
+    @classmethod
+    def open_for(cls, app):
+        for window in app.root.winfo_children():
+            if isinstance(window, cls):
+                window.deiconify()
+                window.lift()
+                window.refresh()
+                return window
+        return cls(app)
+
     def __init__(self,app):
         super().__init__(app.root)
         self.app=app;self.store=app.endpoints
         self.title("Paired devices");self.geometry("585x580")
         content=ttk.Frame(self,padding=14);content.pack(fill="both",expand=True)
         self.lan=tk.BooleanVar(value=False)
-        ttk.Checkbutton(content,text="Allow phones on my private Wi-Fi",variable=self.lan).pack(anchor="w")
+        self.scope = ttk.Checkbutton(content,text="Allow phones on my private Wi-Fi",variable=self.lan)
+        self.scope.pack(anchor="w")
         row=ttk.Frame(content);row.pack(fill="x")
         ttk.Button(row,text="Start secure link",command=self.start).pack(side="left")
         ttk.Button(row,text="Stop link",command=self.stop).pack(side="left",padx=4)
@@ -44,8 +56,8 @@ class EndpointPanel(tk.Toplevel):
 
     def start(self):
         if self.app.endpoint_service:return
-        host=lan_ip() if self.lan.get() else "127.0.0.1"
         try:
+            host=lan_ip() if self.lan.get() else "127.0.0.1"
             self.app.start_endpoint(host, 47633)
         except (ValueError,OSError,RuntimeError,ImportError) as err:
             self.status.set(str(err));return
@@ -59,8 +71,13 @@ class EndpointPanel(tk.Toplevel):
         pair=self.app.endpoint_service
         if pair:
             server,cert=pair
-            self.address.set(f"https://{server.server_address[0]}:{server.server_port}/\nCertificate SHA-256: {fingerprint(cert)}")
-        else:self.address.set("Secure link is off.")
+            host=server.server_address[0]
+            self.lan.set(not ip_address(host).is_loopback)
+            self.scope.state(["disabled"])
+            self.address.set(f"https://{host}:{server.server_port}/\nCertificate SHA-256: {fingerprint(cert)}\nStop the link to change Wi-Fi access.")
+        else:
+            self.scope.state(["!disabled"])
+            self.address.set("Secure link is off.")
         for child in self.devices.get_children():self.devices.delete(child)
         for row in self.store.devices():
             robot=row["role"]=="robot"

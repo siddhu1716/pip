@@ -6,8 +6,10 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import wave
 from contextlib import contextmanager
 from datetime import datetime
+from io import BytesIO
 
 
 class SpeechCancellation:
@@ -74,7 +76,11 @@ def spoken_wave(text, directory):
                    "try {$s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female); $s.Rate=-1;"
                    "$s.SetOutputToWaveFile($env:PIP_REPLY_WAV);$s.Speak([Console]::In.ReadToEnd())} finally {$s.Dispose()}",
                    text, {"PIP_REPLY_WAV":str(path)}, timeout=180)
-    return path.read_bytes()
+    audio = path.read_bytes()
+    with wave.open(BytesIO(audio), "rb") as reply:
+        if reply.getnframes() == 0:
+            raise ValueError("The reply contains no speakable text.")
+    return audio
 
 
 def transcribe(source, cancellation=None):

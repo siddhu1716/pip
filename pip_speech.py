@@ -57,25 +57,28 @@ def load_voice():
     path = voice_dir() / NAME
     if not path.is_file() or not (path.parent / (NAME + ".json")).is_file():
         return False
-    try:
-        from piper import PiperVoice
-        from piper.config import PiperConfig
-        from onnxruntime import InferenceSession, SessionOptions
-    except ImportError:
-        return False
     with _lock:
         if _voice is None:
-            options = SessionOptions()
-            options.intra_op_num_threads = min(3, os.cpu_count() or 1)
-            options.inter_op_num_threads = 1
-            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-            config = json.loads(
-                path.with_suffix(".onnx.json").read_text(encoding="utf-8")
-            )
-            session = InferenceSession(
-                str(path), sess_options=options, providers=["CPUExecutionProvider"]
-            )
-            _voice = PiperVoice(session=session, config=PiperConfig.from_dict(config))
+            try:
+                from piper import PiperVoice
+                from piper.config import PiperConfig
+                from onnxruntime import InferenceSession, SessionOptions
+
+                options = SessionOptions()
+                options.intra_op_num_threads = min(3, os.cpu_count() or 1)
+                options.inter_op_num_threads = 1
+                options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                config = json.loads(
+                    path.with_suffix(".onnx.json").read_text(encoding="utf-8")
+                )
+                session = InferenceSession(
+                    str(path), sess_options=options, providers=["CPUExecutionProvider"]
+                )
+                _voice = PiperVoice(session=session, config=PiperConfig.from_dict(config))
+            except Exception:
+                # Native ONNX errors have no common public exception type. Windows
+                # can still speak, and a repaired model can load on the next call.
+                return False
         return _voice
 
 
@@ -83,13 +86,18 @@ def render(text, destination):
     voice = load_voice()
     if not voice:
         return False
-    from piper import SynthesisConfig
+    with _lock, open(destination, "wb") as output:
+        try:
+            from piper import SynthesisConfig
 
-    with _lock, wave.open(str(destination), "wb") as wav:
-        voice.synthesize_wav(
-            text, wav, syn_config=SynthesisConfig(length_scale=1.04, volume=0.93)
-        )
-    return True
+            with wave.open(output, "wb") as wav:
+                voice.synthesize_wav(
+                    text, wav, syn_config=SynthesisConfig(length_scale=1.04, volume=0.93)
+                )
+                return wav.getnframes() > 0
+        except Exception:
+            # The caller replaces any partial WAV using the system synthesizer.
+            return False
 
 
 if __name__ == "__main__":
