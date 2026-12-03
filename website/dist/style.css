@@ -183,8 +183,8 @@ h1 em {
   border-radius: 1.6rem;
   border: 1px solid #c9d7bd;
   background-color: #dfebd2;
-  background-image: radial-gradient(#bbcbb0 1px, transparent 1px);
-  background-size: 15px 15px;
+  background-image: radial-gradient(#afc2a4 1px, transparent 1px), radial-gradient(ellipse at 52% 60%, #f0f6dc 0%, #e1edcf 58%, #d4e4c4 100%);
+  background-size: 15px 15px, cover;
 }
 .stagebar {
   display: flex;
@@ -323,21 +323,32 @@ h2 {
 .platforms {
   padding-block: 5rem;
 }
-.cards {
+.platform-list {
+  border-top: 2px solid #aec1a4;
+}
+.platform-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.4rem;
+  grid-template-columns: minmax(12rem, .85fr) minmax(0, 1.45fr) minmax(8rem, .5fr);
+  gap: clamp(1rem, 4vw, 3.5rem);
+  align-items: center;
+  padding: 1.65rem .2rem;
+  border-bottom: 1px solid #ccd7c5;
+  scroll-margin-top: 1rem;
 }
-.cards article {
-  border-top: 2px solid #b6c9ac;
-  padding: 1.4rem 0.2rem;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.platform-row h3 { margin: .4rem 0 0; }
+.platform-row > a { justify-self: end; }
+.status {
+  display: inline-flex;
+  font-size: .875rem;
+  font-weight: 650;
+  border: 1px solid #bccbb4;
+  border-radius: 2rem;
+  padding: .13rem .66rem;
 }
-.cards img {
-  object-fit: contain;
-}
+.ready { color: #215035; background: #dae9ce; }
+.preview { color: #395368; background: #e7eef1; border-color: #c5d4da; }
+.planned { color: #5f5441; background: #f1ebdf; border-color: #d8ceba; }
+
 h3 {
   font:
     500 1.8rem/1.2 "DM Serif Text",
@@ -346,11 +357,17 @@ h3 {
   letter-spacing: -0.035em;
   margin: 0.75rem 0;
 }
-.cards p {
-  color: #43574a;
-  flex: 1;
-  margin-bottom: 1rem;
+.platform-row p, .roadmap-items p { color: #43574a; }
+.roadmap { padding-block: clamp(3.5rem, 7vw, 6rem); }
+.roadmap-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 3.2vw, 2.75rem);
 }
+.roadmap-items article { padding-top: .35rem; border-top: 1px solid #abc09f; }
+.roadmap-items h3 { margin: .65rem 0; }
+.report { display: inline-flex; align-items: center; min-height: 44px; margin-top: 1.35rem; }
+footer { border-top: 1px solid #d1ddcb; }
 .privacy {
   background: #203e2e;
   color: #f2f7e6;
@@ -380,7 +397,7 @@ footer .wordmark {
     transform: translateY(-4px) rotate(1deg);
   }
 }
-nav a, footer a, .actions a, .cards a {
+nav a, footer a, .actions a, .platform-row a {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -389,7 +406,7 @@ nav a, footer a, .actions a, .cards a {
   min-height: 44px;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
-.hero > *, .sandbox > *, .cards > *, .privacy > * {
+.hero > *, .sandbox > *, .platform-row > *, .privacy > * {
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -428,13 +445,13 @@ nav a, footer a, .actions a, .cards a {
   .dialog {
     min-height: 200px;
   }
-  .cards {
-    grid-template-columns: 1fr;
-    gap: 0.3rem;
+  .platform-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .7rem;
+    padding-block: 1.35rem;
   }
-  .cards article {
-    display: block;
-  }
+  .platform-row > a { justify-self: start; }
+  .roadmap-items { grid-template-columns: 1fr; gap: 1.3rem; }
   .platforms,
   .inside {
     padding-block: 3rem;

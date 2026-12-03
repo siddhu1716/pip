@@ -8,6 +8,8 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 [Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
 
+**Looking for Pip on Mac?** The native developer preview has a floating Sprout, a menu-bar entry, searchable local notes and links, and one project checkpoint. Its library lives on the Mac. Voice and screen explanations are currently Windows features. The iPhone and Android browser controller remains in device testing. [Mac preview](https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0) · [Mac setup and source](macos/README.md) · [Product summary and roadmap (Word)](https://siddhu1716.github.io/pip/Pip-product-summary.docx)
+
 ## How Pip works
 
 The optional local wake detector listens for **Hey Pip** and **Hello Pip**. It recognized 183/200 synthetic wake phrases and had zero false wakes in 10.75 hours of recorded human speech. The live check missed both phrases on the wired and built-in microphones. You can click Sprout to ask a question or use **Check microphone…** to see what the selected input hears. [Wake setup and measurements](docs/wake-validation.md)

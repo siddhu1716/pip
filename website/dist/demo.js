@@ -1,23 +1,23 @@
 const examples = {
   window: [
-    "Why is this calendar event grey?",
-    "The event is marked tentative. Open the invitation to accept it.",
-    "In Pip’s + menu, choose Circle something and draw around a detail. Ask about it by voice or text. To share a whole window, press Ctrl + Alt + Space.",
+    "What does this circled part of the sketch show?",
+    "A hinge joins the lamp arm to its base. That joint lets the arm tilt.",
+    "Press Ctrl+Shift+F9 and circle a detail. The local model sees only the crop. Cloud requests open a review first.",
   ],
   memory: [
-    "Find the little desk lamp I saved.",
-    "You saved a clip about a folding lamp for your workbench, with a note about the brass hinge.",
-    "Share a link or screenshot to Pip from your phone, or paste it on the desktop. Add why you kept it so you can find the original later.",
+    "Find the folding lamp I saved.",
+    "Your workbench note mentions the brass hinge. The saved link opens the original design.",
+    "Paste a link into Pip or save a screenshot with a note about why you kept it. Search the library by its contents or your note.",
   ],
-  inbox: [
-    "Any application updates?",
-    "Your example inbox has an interview invitation from Fern Studio. Open the original to choose a time.",
-    "Connect Gmail in the desktop Inbox. Pip summarizes recent email locally and groups application updates by email thread. Pick a local time for your morning briefing.",
+  voice: [
+    "Where did I leave off?",
+    "Desk lamp · Measure the hinge before printing the stand.",
+    "Hold Ctrl+Shift+F8 until Listening appears, speak, then release F8. Tap the same shortcut to type. Windows speech is the default, with local English Whisper available in Memory controls.",
   ],
   focus: [
-    "Where did I leave off?",
-    "Workbench lamp · Measure the hinge before printing the stand.",
-    "Save a project and a next step on the Desk tab. Ask where you left off at any time, even with the model offline.",
+    "Bring back my desk lamp project.",
+    "Your checkpoint says the arm is assembled. Next up is measuring the hinge.",
+    "Save a project and its next step on the Desk tab. Choose Resume project from Sprout’s menu to return to it after a break.",
   ],
 };
 for (const button of document.querySelectorAll("[data-example]")) {

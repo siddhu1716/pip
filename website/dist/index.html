@@ -1,210 +1,116 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f8faf3" />
-    <meta
-      name="description"
-      content="Meet Pip, a little Windows desktop pet that remembers your saves, explains a window, and brings your day back into focus."
-    />
-    <title>Pip — Your desktop companion</title>
-    <link rel="icon" type="image/png" href="assets/eyes-icon.png" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="demo.js"></script>
-  </head>
-  <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <header class="nav wrap" id="top">
-      <a class="wordmark" href="#top" aria-label="Pip home"
-        ><span class="eyes" aria-hidden="true">••</span>pip</a
-      >
-      <nav aria-label="Site">
-        <a href="#inside">How it works</a><a href="#devices">Devices</a
-        ><a class="git" href="https://github.com/siddhu1716/pip">GitHub</a>
-      </nav>
-    </header>
-    <main id="main">
-      <section class="hero wrap">
-        <div class="intro">
-          <h1>A little friend<br />for your <em>desktop.</em></h1>
-          <p>
-            Meet Pip. Save a screenshot, ask about the window in front of you,
-            or pick up where you left off. Sprout keeps you company along the
-            way.
-          </p>
-          <div class="actions">
-            <a
-              class="button"
-              href="https://github.com/siddhu1716/pip/releases/latest/download/Pip-Windows.zip"
-              >Get Pip for Windows</a
-            ><a class="under" href="#inside">Try the demo</a>
-          </div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f8faf3" />
+  <meta name="description" content="Meet Sprout, Pip’s desktop companion. Explore the Windows release, the first Mac preview, and what comes next for phones." />
+  <title>Pip — Your desktop companion</title>
+  <link rel="icon" type="image/png" href="assets/eyes-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav wrap" id="top">
+    <a class="wordmark" href="#top" aria-label="Pip home"><span class="eyes" aria-hidden="true">••</span>pip</a>
+    <nav aria-label="Site">
+      <a href="#inside">Features</a><a href="#devices">Platforms</a><a href="#next">What’s next</a>
+      <a class="git" href="https://github.com/siddhu1716/pip">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap">
+      <div class="intro">
+        <h1>A little friend<br />for your <em>desktop.</em></h1>
+        <p>Meet Sprout. Circle something you want to understand, save an idea before you lose it, or ask Pip where you left off.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/siddhu1716/pip/releases/download/v0.5.0/Pip-Windows.zip">Get Pip for Windows</a>
+          <a class="under" href="#mac-preview">Explore the Mac preview</a>
         </div>
-        <figure class="stage">
-          <div class="stagebar">
-            <span>Sprout</span><span>Desktop pet</span>
-          </div>
-          <div class="pet-area">
-            <div class="ground"></div>
-            <button
-              class="pet"
-              type="button"
-              aria-label="Wave at Sprout"
-              title="Wave at Sprout"
-            >
-              <span class="poses">
-              <img
-                id="character"
-                fetchpriority="high"
-                width="350"
-                height="350"
-                src="assets/sprout-hero.webp"
-                alt="Sprout, a green seedling with two large eyes and tiny feet"
-              />
-              <img class="wave-pose" width="350" height="350"
-                src="assets/sprout-wave.webp" alt="" />
-              </span>
-            </button>
-          </div>
-          <figcaption id="stage-caption" aria-live="polite">
-            Tap Sprout to say hello.
-          </figcaption>
-        </figure>
-      </section>
-      <section class="inside" id="inside">
-        <div class="wrap">
-          <div class="section-title">
-            <h2 id="demo">What can Pip do?</h2>
-            <p>
-              Try a few moments from a day with Pip. The demo uses sample
-              conversations.
-            </p>
-          </div>
-          <div class="sandbox">
-            <div class="choices" role="group" aria-label="Demo scenario">
-              <button data-example="window" aria-pressed="true">
-                Explain my window</button
-              ><button data-example="memory" aria-pressed="false">
-                Remember a save</button
-              ><button data-example="inbox" aria-pressed="false">
-                Read my briefing</button
-              ><button data-example="focus" aria-pressed="false">
-                Resume my project
-              </button>
-            </div>
-            <div class="demo" aria-live="polite">
-              <div class="dialog">
-                <div class="who">You</div>
-                <p id="question">Why is this calendar event grey?</p>
-                <div class="who pip-label">
-                  <img
-                    src="assets/sprout-icon.png"
-                    width="25"
-                    height="25"
-                    alt=""
-                  />Pip
-                </div>
-                <p id="answer">
-                  The event is marked tentative. Open the invitation to accept
-                  it.
-                </p>
-              </div>
-              <p id="how" class="how">
-                In Pip’s + menu, choose Circle something and draw around a detail.
-                Ask about it by voice or text. To share a whole window, press Ctrl + Alt + Space.
-              </p>
-            </div>
-          </div>
+      </div>
+      <figure class="stage">
+        <div class="stagebar"><span>Sprout</span><span>Desktop pet</span></div>
+        <div class="pet-area"><div class="ground"></div>
+          <button class="pet" type="button" aria-label="Wave at Sprout" title="Wave at Sprout">
+            <span class="poses">
+              <img id="character" fetchpriority="high" width="350" height="350" src="assets/sprout-hero.webp" alt="Sprout, a green seedling with two large eyes and tiny feet" />
+              <img class="wave-pose" width="350" height="350" src="assets/sprout-wave.webp" alt="" />
+            </span>
+          </button>
         </div>
-      </section>
-      <section id="devices" class="wrap platforms">
-        <div class="section-title">
-          <h2>Pip, here and there.</h2>
-          <p>
-            The laptop runs the AI and holds your memory. Your phone and
-            optional device connect to it.
-          </p>
+        <figcaption id="stage-caption" aria-live="polite">Tap Sprout to say hello.</figcaption>
+      </figure>
+    </section>
+
+    <section class="inside" id="inside"><div class="wrap">
+      <div class="section-title">
+        <h2 id="demo">A day with Pip.</h2>
+        <p>Explore the Windows release through four sample conversations. Try the shortcuts in the desktop app.</p>
+      </div>
+      <div class="sandbox">
+        <div class="choices" role="group" aria-label="Demo scenario">
+          <button data-example="window" aria-pressed="true">Explain what I circled</button>
+          <button data-example="memory" aria-pressed="false">Find a saved idea</button>
+          <button data-example="voice" aria-pressed="false">Ask out loud</button>
+          <button data-example="focus" aria-pressed="false">Resume my project</button>
         </div>
-        <div class="cards">
-          <article>
-            <img
-              width="66"
-              height="66"
-              loading="lazy"
-              src="assets/sprout-wave.webp"
-              alt=""
-            />
-            <h3>At your desk</h3>
-            <p>
-              Say “Hey Pip” or “Hello Pip” after enabling wake listening. Ask
-              about a circled detail or a window. Sprout has a top-edge
-              dock and a searchable local library. Connect Gmail for morning
-              briefings and application updates.
-            </p>
-            <a
-              class="under"
-              href="https://github.com/siddhu1716/pip/blob/main/COMPANION.md"
-              >Desktop guide</a
-            >
-          </article>
-          <article>
-            <img
-              width="66"
-              height="66"
-              loading="lazy"
-              src="assets/sprout-think.webp"
-              alt=""
-            />
-            <h3>On your phone</h3>
-            <p>
-              Pair your phone browser with your laptop on private Wi-Fi. Save
-              a screenshot and its context, search your library, start focus,
-              or approve a request from the virtual robot.
-            </p>
-            <a
-              class="under"
-              href="https://github.com/siddhu1716/pip/blob/main/COMPANION.md"
-              >Phone setup</a
-            >
-          </article>
-          <article>
-            <img
-              width="66"
-              height="66"
-              loading="lazy"
-              src="assets/sprout-focus.webp"
-              alt=""
-            />
-            <h3>On the workbench</h3>
-            <p>
-              Try the eye display and gestures in the virtual board. The StickS3
-              prototype connects over USB. The CoreS3 voice and camera firmware
-              awaits physical testing.
-            </p>
-            <a
-              class="under"
-              href="https://github.com/siddhu1716/pip/tree/main/wearable"
-              >Explore the hardware</a
-            >
-          </article>
+        <div class="demo" aria-live="polite">
+          <div class="dialog">
+            <div class="who">You</div><p id="question">What does this circled part of the sketch show?</p>
+            <div class="who pip-label"><img src="assets/sprout-icon.png" width="25" height="25" alt="" />Pip</div>
+            <p id="answer">A hinge joins the lamp arm to its base. That joint lets the arm tilt.</p>
+          </div>
+          <p id="how" class="how">Press Ctrl+Shift+F9 and circle a detail. The local model sees only the crop. Cloud requests open a review first.</p>
         </div>
-      </section>
-      <section class="privacy wrap">
-        <h2>Where does it all go?</h2>
-        <p>
-          Your laptop stores your journal, saved media and email briefing. After
-          setup, llama.cpp handles local questions and Piper supplies the voice.
-          You choose when to capture a window or connect Gmail. Before using
-          a cloud reply provider, Pip shows the question and the saves you select.
-        </p>
-      </section>
-    </main>
-    <footer class="wrap">
-      <a class="wordmark" href="#top" aria-label="Pip home"
-        ><span class="eyes" aria-hidden="true">••</span>pip</a
-      ><a href="https://github.com/siddhu1716/pip/releases">Downloads</a
-      ><a href="https://github.com/siddhu1716/pip">Source code</a>
-    </footer>
-  </body>
+      </div>
+    </div></section>
+
+    <section id="devices" class="wrap platforms">
+      <div class="section-title">
+        <h2>Where Pip runs.</h2>
+        <p>Choose the build that fits your device. Each platform is at a different stage.</p>
+      </div>
+      <div class="platform-list">
+        <article class="platform-row">
+          <div><span class="status ready">Released · v0.5.0</span><h3>Windows desktop</h3></div>
+          <p>Talk to Sprout, explain a screen selection, search saved items, and resume a project. The top-edge pet shows when Pip is listening or thinking. Push-to-talk is the tested voice entry point.</p>
+          <a class="under" href="https://github.com/siddhu1716/pip/releases/tag/v0.5.0">Windows release</a>
+        </article>
+        <article class="platform-row" id="mac-preview">
+          <div><span class="status preview">Developer preview</span><h3>Mac desktop</h3></div>
+          <p>Click the floating Sprout or open Pip from the menu bar. Save notes and links, search them, and reopen your last project checkpoint. Data stays on this Mac. Voice and screen explanations are planned.</p>
+          <a class="under" href="https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0">Mac preview &amp; setup</a>
+        </article>
+        <article class="platform-row">
+          <div><span class="status preview">Browser prototype</span><h3>iPhone &amp; Android</h3></div>
+          <p>A Windows laptop hosts a private phone controller for capture, search and focus. Browser-engine tests passed. Testing on real phones comes next. The native downloads are an Android debug APK and an iOS Simulator build.</p>
+          <a class="under" href="https://github.com/siddhu1716/pip/blob/main/COMPANION.md">Pairing guide</a>
+        </article>
+        <article class="platform-row">
+          <div><span class="status planned">Simulator</span><h3>Physical Pip</h3></div>
+          <p>The virtual robot can share a focus state with the laptop and respond to a push-to-talk turn. Its eyes, microphone, speaker and connection still need tests on an ESP32 board.</p>
+          <a class="under" href="https://github.com/siddhu1716/pip/tree/main/wearable">Hardware notes</a>
+        </article>
+      </div>
+    </section>
+    <section class="privacy wrap">
+      <h2>At home on<br />your laptop.</h2>
+      <p>Pip keeps your library locally. On Windows, optional model packs handle explanations, dictation and spoken replies. Pause capture from Sprout’s menu. When you choose a cloud provider, you can review the question and context before sending.</p>
+    </section>
+    <section class="roadmap wrap" id="next">
+      <div class="section-title"><h2>What’s next.</h2><p>These are planned checks and additions. Their release dates are open.</p></div>
+      <div class="roadmap-items">
+        <article><h3>Hands-free voice</h3><p>Check “Hey Pip” and “Hello Pip” on real microphones. The last live test missed both phrases. Keep push-to-talk available as the dependable option.</p></article>
+        <article><h3>A fuller Mac app</h3><p>Try the preview on a personal Mac, then port push-to-talk and one-shot screen selection. Signing and notarization are also ahead.</p></article>
+        <article><h3>Phones in phase two</h3><p>Check private Wi-Fi pairing, saving a screenshot and reconnecting on an iPhone and an Android phone. Native distribution and focus controls follow device testing.</p></article>
+      </div>
+      <a class="under report" href="Pip-product-summary.docx" download>Download the product summary (.docx)</a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="wordmark" href="#top" aria-label="Pip home"><span class="eyes" aria-hidden="true">••</span>pip</a>
+    <a href="https://github.com/siddhu1716/pip/releases">Downloads</a><a href="https://github.com/siddhu1716/pip">Source code</a>
+  </footer>
+</body>
 </html>
