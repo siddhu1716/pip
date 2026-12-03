@@ -182,6 +182,10 @@ def exercise(executable, work, picker_folder, evidence):
                     check=True,
                     timeout=180,
                 )
+                if os.environ.get("PIP_QA_EDITOR"):
+                    from windows_spoken_launch import exercise as spoken_launch
+
+                    spoken_launch(port, work, evidence)
 
     check(False)
     check(True)

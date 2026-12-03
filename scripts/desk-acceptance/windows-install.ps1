@@ -31,6 +31,28 @@ $app = Get-Item -LiteralPath (Join-Path $install 'pip-desktop.exe')
 Write-Output "Installed $format on native $architecture at $($app.FullName)"
 python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($architecture -eq 'x64' -and $format -eq 'msi') {
+    # Stage the optional speech pack before the acceptance driver's offline boundary.
+    $helpers = Join-Path $install 'providers'
+    & "$helpers/python.exe" -I "$helpers/command_stt.py" --install
+    if ($LASTEXITCODE) {exit $LASTEXITCODE}
+    $codeDir = Join-Path $env:LOCALAPPDATA 'Programs/Microsoft VS Code'
+    $editor = @("$codeDir/Code.exe", "$env:ProgramFiles/Microsoft VS Code/Code.exe") |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (!$editor) {
+        if (Test-Path -LiteralPath $codeDir) { throw 'The disposable editor destination is already occupied.' }
+        $zip = Join-Path $env:RUNNER_TEMP 'pip-qa-vscode.zip'
+        curl.exe -fsSL --retry 3 -o $zip https://update.code.visualstudio.com/latest/win32-x64-archive/stable
+        if ($LASTEXITCODE) {exit $LASTEXITCODE}
+        Expand-Archive -LiteralPath $zip -DestinationPath $codeDir
+        $editor = Join-Path $codeDir 'Code.exe'
+    }
+    $signature = Get-AuthenticodeSignature -LiteralPath $editor
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        throw 'Expected a signed Microsoft VS Code executable.'
+    }
+    $env:PIP_QA_EDITOR = (Resolve-Path -LiteralPath $editor).Path
+}
 python -B "$PSScriptRoot/windows_frames_test.py"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -B "$PSScriptRoot/windows_viewer_test.py"
