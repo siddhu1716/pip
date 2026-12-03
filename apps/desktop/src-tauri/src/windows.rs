@@ -232,7 +232,7 @@ pub fn reopen(row: &Observation) -> Result<String, String> {
     } else if row.source == Source::VsCode {
         let project = local_project(&row.project)
             .ok_or("This editor session has no local workspace link.")?;
-        pip_platform::open_editor_session(project, &id)?;
+        pip_platform::open_editor_session(project, &id, row.editor_scheme.as_deref())?;
     } else {
         let project = local_project(&row.project)
             .ok_or("The session’s original project folder is unavailable.")?;

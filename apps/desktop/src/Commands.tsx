@@ -225,6 +225,7 @@ export function Commands() {
     let words = input
       .trim()
       .toLowerCase()
+      .replace(/\bco[ -]pilot\b/g, "copilot")
       .replace(/^(?:hey )?pip[, ]+/, "")
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/, "")
       .replace(/[?.!]+$/, "");

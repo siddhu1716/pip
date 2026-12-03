@@ -60,6 +60,8 @@ pub struct Observation {
     pub title: String,
     pub status: Status,
     pub at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor_scheme: Option<String>,
 }
 pub struct Index {
     path: PathBuf,
@@ -69,11 +71,17 @@ impl Index {
         let index = Self {
             path: profile.join("coding-sessions.sqlite3"),
         };
-        index.connect()?.execute_batch("CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY);
+        let mut db = index.connect()?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS sources(name TEXT PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS hook_sources(name TEXT PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS live_events(source TEXT NOT NULL,id TEXT NOT NULL,status TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(source,id));
           CREATE TABLE IF NOT EXISTS observations(source TEXT NOT NULL, id TEXT NOT NULL, project TEXT NOT NULL,
-          title TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(source,id));")?;
+          title TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, editor_scheme TEXT, PRIMARY KEY(source,id));")?;
+        if !tx.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('observations') WHERE name='editor_scheme')", [], |r| r.get::<_,bool>(0))? {
+            tx.execute_batch("ALTER TABLE observations ADD COLUMN editor_scheme TEXT")?;
+        }
+        tx.commit()?;
         Ok(index)
     }
     fn connect(&self) -> rusqlite::Result<Connection> {
@@ -137,13 +145,13 @@ impl Index {
         tx.execute_batch("CREATE TEMP TABLE seen(id TEXT PRIMARY KEY) WITHOUT ROWID")?;
         {
             let mut seen = tx.prepare("INSERT OR IGNORE INTO seen VALUES(?)")?;
-            let mut insert=tx.prepare("INSERT INTO observations VALUES(?,?,?,?,?,?)
+            let mut insert=tx.prepare("INSERT INTO observations(source,id,project,title,status,at,editor_scheme) VALUES(?,?,?,?,?,?,?)
                 ON CONFLICT(source,id) DO UPDATE SET
                   project=CASE WHEN excluded.project='' THEN observations.project ELSE excluded.project END,
-                  title=excluded.title,
+                  title=excluded.title,editor_scheme=excluded.editor_scheme,
                   status=CASE WHEN excluded.status=0 OR excluded.at<observations.at THEN observations.status ELSE excluded.status END,
                   at=CASE WHEN excluded.status=0 AND observations.status!=0 THEN observations.at ELSE MAX(excluded.at,observations.at) END
-                WHERE excluded.project!=observations.project OR excluded.title!=observations.title OR
+                WHERE excluded.editor_scheme IS NOT observations.editor_scheme OR excluded.project!=observations.project OR excluded.title!=observations.title OR
                   (excluded.status=0 AND observations.status=0 AND excluded.at>observations.at) OR
                   (excluded.status!=0 AND excluded.at>=observations.at AND
                    (excluded.status!=observations.status OR excluded.at!=observations.at))")?;
@@ -153,6 +161,9 @@ impl Index {
                     || row.id.len() > 256
                     || row.project.len() > 32768
                     || row.title.len() > 2048
+                    || row.editor_scheme.as_deref().is_some_and(|s| {
+                        source != Source::VsCode || !matches!(s, "copilotcli" | "copilot-cli")
+                    })
                 {
                     return Err(rusqlite::Error::InvalidQuery);
                 }
@@ -163,7 +174,8 @@ impl Index {
                     row.project,
                     row.title,
                     row.status as u8,
-                    row.at
+                    row.at,
+                    row.editor_scheme
                 ])?;
             }
         }
@@ -176,7 +188,7 @@ impl Index {
     pub fn rows(&self) -> rusqlite::Result<Vec<Observation>> {
         let db = self.connect()?;
         let mut q=db.prepare("WITH activity AS (
-           SELECT o.source,o.id,o.title,o.project,
+           SELECT o.source,o.id,o.title,o.project,o.editor_scheme,
              CASE WHEN l.at>=o.at THEN CASE l.status WHEN 'needsInput' THEN 2 WHEN 'working' THEN 1
              WHEN 'turnFinished' THEN 3 WHEN 'interrupted' THEN 5 WHEN 'failed' THEN 6 WHEN 'idle' THEN 7 ELSE 0 END
              ELSE o.status END AS status,MAX(o.at,COALESCE(l.at,0)) AS at
@@ -184,7 +196,7 @@ impl Index {
            ranked AS (SELECT *, row_number() OVER (
            PARTITION BY CASE WHEN source='vsCode' THEN 'copilot' ELSE source END,id
            ORDER BY (status!=0) DESC,at DESC,source ASC) AS rank FROM activity)
-           SELECT source,id,project,title,status,at FROM ranked WHERE rank=1 ORDER BY (status=2) DESC,at DESC,title,id")?;
+           SELECT source,id,project,title,status,at,editor_scheme FROM ranked WHERE rank=1 ORDER BY (status=2) DESC,at DESC,title,id")?;
         let rows = q
             .query_map([], |r| {
                 Ok(Observation {
@@ -197,6 +209,7 @@ impl Index {
                         .get(usize::from(r.get::<_, u8>(4)?))
                         .ok_or(rusqlite::Error::InvalidQuery)?,
                     at: r.get(5)?,
+                    editor_scheme: r.get(6)?,
                 })
             })?
             .collect();

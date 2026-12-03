@@ -128,6 +128,7 @@ impl Sessions {
                         project,
                         status: pip_core::sessions::Status::Unknown,
                         at: 0,
+                        editor_scheme: None,
                     });
                 }
             }

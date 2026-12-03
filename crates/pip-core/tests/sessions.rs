@@ -9,6 +9,7 @@ fn observation(source: Source, id: &str, status: Status, at: i64) -> Observation
         title: "Pip".into(),
         status,
         at,
+        editor_scheme: None,
     }
 }
 
@@ -70,6 +71,29 @@ fn newer_unknown_activity_updates_its_age_and_preserves_a_verified_peer() {
         (latest.source, latest.status, latest.at),
         (cli, Status::NeedsInput, 24)
     );
+}
+
+#[test]
+fn existing_index_upgrades_and_remembers_an_external_editor_address() {
+    let home = tempdir().unwrap();
+    let db = rusqlite::Connection::open(home.path().join("coding-sessions.sqlite3")).unwrap();
+    db.execute_batch("CREATE TABLE observations(source TEXT NOT NULL, id TEXT NOT NULL, project TEXT NOT NULL, title TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(source,id));").unwrap();
+    drop(db);
+    let index = Index::open(home.path()).unwrap();
+    index.enable(Source::VsCode, true).unwrap();
+    let mut row = observation(Source::VsCode, "id", Status::TurnFinished, 10);
+    row.editor_scheme = Some("copilotcli".into());
+    index
+        .replace(Source::VsCode, std::slice::from_ref(&row))
+        .unwrap();
+    assert_eq!(
+        Index::open(home.path()).unwrap().rows().unwrap()[0]
+            .editor_scheme
+            .as_deref(),
+        Some("copilotcli")
+    );
+    row.editor_scheme = Some("file".into());
+    assert!(index.replace(Source::VsCode, &[row]).is_err());
 }
 
 #[test]

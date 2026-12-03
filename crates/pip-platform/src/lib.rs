@@ -9,15 +9,17 @@ pub fn open_codex_thread(id: &str) -> Result<(), String> {
         .map_err(|_| "Windows could not open this thread in Codex.".into())
 }
 
-pub fn open_editor_session(project: &Path, id: &str) -> Result<(), String> {
+pub fn open_editor_session(project: &Path, id: &str, scheme: Option<&str>) -> Result<(), String> {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     let file = tauri::Url::from_directory_path(project).map_err(|_| "Invalid workspace.")?;
     let mut uri = tauri::Url::parse(&format!("vscode://file{}", file.path()))
         .map_err(|_| "Invalid workspace.")?;
-    uri.query_pairs_mut().append_pair(
-        "session",
-        &format!("vscode-chat-session://local/{}", URL_SAFE_NO_PAD.encode(id)),
-    );
+    let resource = match scheme {
+        None => format!("vscode-chat-session://local/{}", URL_SAFE_NO_PAD.encode(id)),
+        Some(s @ ("copilotcli" | "copilot-cli")) => format!("{s}:/{id}"),
+        _ => return Err("This session has no supported editor address.".into()),
+    };
+    uri.query_pairs_mut().append_pair("session", &resource);
     tauri_plugin_opener::open_url(uri.as_str(), None::<&str>)
         .map_err(|_| "Windows could not open this chat in VS Code.".into())
 }

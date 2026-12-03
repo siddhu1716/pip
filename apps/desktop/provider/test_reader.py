@@ -10,6 +10,21 @@ ID = "aba214c1-f9c2-4c8f-bdea-f48a4316f601"
 
 
 class Discovery(unittest.TestCase):
+    def test_whisper_repetitions_preserve_the_app_name_and_distinct_instructions(self):
+        from command_stt import clean_command
+
+        for name in ("Calculator", "Notepad++", "Paint.NET", "My Workbench"):
+            phrase = "Open the " + name
+            self.assertEqual(clean_command(f"{phrase}. {phrase}. Open the"), phrase)
+        for text in (
+            "Do not open Calculator. Do not open Calculator.",
+            "Open Notepad++. Open Notepad.",
+            "Open Calculator then open Downloads.",
+            "Open Calculator. Open Cal",
+            "How do I open Calculator?",
+        ):
+            self.assertEqual(clean_command(text), text)
+
     def test_copilot_event_evidence_and_private_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / ID
@@ -58,13 +73,27 @@ class Discovery(unittest.TestCase):
                                         "title": "Editor session",
                                         "timing": {"lastRequestEnded": 2000},
                                         "lastMessageDate": 2000,
-                                    }
+                                    },
+                                    "copilotcli:/" + ID: {
+                                        "sessionId": ID,
+                                        "title": "External session",
+                                        "isExternal": True,
+                                    },
+                                    "copilotcli://other/" + ID: {
+                                        "sessionId": ID,
+                                        "title": "Remote address",
+                                        "isExternal": True,
+                                    },
                                 },
                             }
                         ),
                     ),
                 )
             rows, _ = reader.editor(Path(tmp))
+            self.assertEqual(
+                [(r["title"], r.get("editor_scheme")) for r in rows],
+                [("Editor session", None), ("External session", "copilotcli")],
+            )
             self.assertEqual(
                 (rows[0]["source"], rows[0]["id"], rows[0]["status"]),
                 ("vsCode", ID, "turnFinished"),

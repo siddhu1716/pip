@@ -54,7 +54,8 @@ PHRASES = (
 def clean_command(text):
     import re
 
-    words = re.findall(r"[\w']+", text.casefold())
+    tokens = list(re.finditer(r"[\w'+#&-]+(?:\.[\w'+#&-]+)*", text))
+    words = [token.group().casefold() for token in tokens]
     # Tiny Whisper sometimes repeats a short phrase through its token limit. Only
     # collapse exact repetitions (including a clipped final repeat) of one supported command.
     for phrase in PHRASES:
@@ -63,6 +64,18 @@ def clean_command(text):
             w == target[i % len(target)] for i, w in enumerate(words)
         ):
             return phrase
+    # Preserve punctuation in unfamiliar names (Notepad++ and Notepad are
+    # different apps). Require two complete copies before removing a repeat.
+    if words and words[0] in {"open", "start", "launch"}:
+        repeat = next(
+            (i for i in range(2, min(15, len(words))) if words[i] == words[0]), 0
+        )
+        if (
+            repeat
+            and len(words) >= 2 * repeat
+            and all(word == words[i % repeat] for i, word in enumerate(words))
+        ):
+            return text[: tokens[repeat].start()].strip().rstrip(".,!?").rstrip()
     return text.strip()
 
 

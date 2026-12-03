@@ -266,20 +266,31 @@ def editor(user):
                 ident = uid(m.get("sessionId")) or uid(urlsplit(key).path.strip("/"))
                 if not ident:
                     continue
+                external = scheme in ("copilotcli", "copilot-cli")
+                if external:
+                    link = urlsplit(key)
+                    if (
+                        link.netloc
+                        or link.query
+                        or link.fragment
+                        or uid(link.path.removeprefix("/")) != ident
+                    ):
+                        continue
                 timing = m.get("timing") or {}
                 end = timing.get("lastRequestEnded") or 0
                 start = timing.get("lastRequestStarted") or 0
                 state = "turnFinished" if end and end >= start else "unknown"
-                rows.append(
-                    row(
-                        "vsCode",
-                        ident,
-                        m.get("title"),
-                        folder_path(m.get("workingDirectory")) or fallback,
-                        state,
-                        max(start, end, m.get("lastMessageDate") or 0),
-                    )
+                result = row(
+                    "vsCode",
+                    ident,
+                    m.get("title"),
+                    folder_path(m.get("workingDirectory")) or fallback,
+                    state,
+                    max(start, end, m.get("lastMessageDate") or 0),
                 )
+                if external:
+                    result["editor_scheme"] = scheme
+                rows.append(result)
     return (
         rows,
         "Coverage includes locally indexed editor chats. VS Code can omit older or extension-owned sessions.",
