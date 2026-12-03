@@ -310,3 +310,119 @@ fn reject_a_symlinked_managed_media_file_even_with_the_right_hash() {
     assert_eq!(fs::read(outside).unwrap(), PNG);
     assert!(desk.latest_legacy_import().unwrap().is_none());
 }
+#[test]
+fn late_write_failure_rolls_back_staging_then_backup_can_restore_the_entire_profile() {
+    let root = tempdir().unwrap();
+    let source = root.path().join("old");
+    let from_db = legacy(&source);
+    from_db.execute_batch("CREATE VIRTUAL TABLE saves_fts USING fts5(title,note,content='saves',content_rowid='rowid');
+        INSERT INTO saves_fts(saves_fts) VALUES('rebuild');").unwrap();
+    let target = root.path().join("desk");
+    let desk = Library::open(&target).unwrap();
+    let dest_db = Connection::open(target.join("screenshot-library.sqlite3")).unwrap();
+    dest_db
+        .execute_batch(
+            "CREATE TRIGGER fail_after_copy BEFORE UPDATE OF saves ON legacy_imports
+        BEGIN SELECT RAISE(ABORT,'interrupted migration write'); END;",
+        )
+        .unwrap();
+    let pip_core::LibraryError::Database(cause) = desk.import_legacy_profile(&source).unwrap_err()
+    else {
+        panic!("expected an interrupted SQLite write")
+    };
+    assert!(
+        cause.to_string().contains("interrupted migration write"),
+        "{cause}"
+    );
+    assert!(desk.latest_legacy_import().unwrap().is_none());
+    assert!(desk.search_legacy_items("").unwrap().is_empty());
+    for parent in ["legacy-backups", "legacy-media"] {
+        assert_eq!(fs::read_dir(target.join(parent)).unwrap().count(), 0);
+    }
+    assert_eq!(
+        dest_db
+            .query_row("SELECT count(*) FROM work_checkpoints", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    dest_db
+        .execute_batch("DROP TRIGGER fail_after_copy")
+        .unwrap();
+    let imported = desk.import_legacy_profile(&source).unwrap();
+    desk.rollback_legacy_import(imported.id).unwrap();
+    let moved_backup = root.path().join("safety-copy");
+    fs::rename(
+        target.join("legacy-backups").join(&imported.backup_name),
+        &moved_backup,
+    )
+    .unwrap();
+    let restored = desk.import_legacy_profile(&moved_backup).unwrap();
+    assert_eq!((restored.saves, restored.checkpoints), (3, 2));
+    assert_eq!(
+        desk.search_legacy_items("Phone").unwrap()[0].origins.len(),
+        2
+    );
+    assert_eq!(
+        fs::read(desk.legacy_original(restored.id, &digest(PNG)).unwrap()).unwrap(),
+        PNG
+    );
+}
+#[test]
+fn malformed_legacy_data_fails_integrity_checks_before_import() {
+    let root = tempdir().unwrap();
+    let source = root.path().join("old");
+    let db = legacy(&source);
+    db.execute_batch("PRAGMA foreign_keys=OFF;CREATE TABLE checkpoint_resource(id TEXT REFERENCES project_checkpoint(id));
+        INSERT INTO checkpoint_resource VALUES('missing-version');").unwrap();
+    let target = root.path().join("desk");
+    let desk = Library::open(&target).unwrap();
+    let err = desk.import_legacy_profile(&source).unwrap_err().to_string();
+    assert!(err.contains("foreign key"), "{err}");
+    assert!(desk.latest_legacy_import().unwrap().is_none());
+}
+#[test]
+fn an_imported_url_must_be_an_explicit_web_address() {
+    let root = tempdir().unwrap();
+    let source = root.path().join("old");
+    let db = legacy(&source);
+    let desk = Library::open(&root.path().join("desk")).unwrap();
+    for raw in [
+        " http://example.com",
+        "https:example.com",
+        "file:///sample.png",
+    ] {
+        db.execute("UPDATE saves SET source=?1 WHERE kind='Link'", [raw])
+            .unwrap();
+        assert!(desk.import_legacy_profile(&source).is_err(), "{raw}");
+        assert!(desk.latest_legacy_import().unwrap().is_none());
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_windows_media_junction_cannot_escape_the_selected_profile() {
+    let root = tempdir().unwrap();
+    let source = root.path().join("old");
+    let _db = legacy(&source);
+    let outside = root.path().join("outside");
+    fs::rename(source.join("saved-media"), &outside).unwrap();
+    let junction = std::process::Command::new("cmd.exe")
+        .args(["/d", "/c", "mklink", "/J", "saved-media", "..\\outside"])
+        .current_dir(&source)
+        .output()
+        .unwrap();
+    assert!(
+        junction.status.success(),
+        "{}",
+        String::from_utf8_lossy(&junction.stderr)
+    );
+    let desk = Library::open(&root.path().join("desk")).unwrap();
+    let err = desk.import_legacy_profile(&source).unwrap_err().to_string();
+    assert!(err.contains("Original hinge.png"), "{err}");
+    assert!(desk.latest_legacy_import().unwrap().is_none());
+    assert_eq!(
+        fs::read(outside.join(format!("{}.png", digest(PNG)))).unwrap(),
+        PNG
+    );
+}
