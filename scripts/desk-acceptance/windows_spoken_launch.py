@@ -45,11 +45,11 @@ def measure_recognition(helpers, evidence):
     print("Installed speech recognition", result, flush=True)
 
 
-def microphone_file(work):
+def microphone_file(work, utterance=FIXTURE):
     # Leave time for the packaged WebView to attach its AudioWorklet to the
     # newly opened virtual device before the first word starts.
     path = work / "command-microphone.wav"
-    with wave.open(str(FIXTURE)) as source, wave.open(str(path), "wb") as fixture:
+    with wave.open(str(utterance)) as source, wave.open(str(path), "wb") as fixture:
         fixture.setparams(source.getparams())
         fixture.writeframes(b"\0" * source.getframerate() * source.getsampwidth())
         fixture.writeframes(source.readframes(source.getnframes()))
@@ -59,11 +59,13 @@ def microphone_file(work):
 def microphone_args(path):
     # WebView2 forwards these switches as Windows arguments. Embedded quotes
     # in the filename make Chromium open a different path and deliver silence.
-    return subprocess.list2cmdline([
-        "--use-fake-device-for-media-stream",
-        "--use-fake-ui-for-media-stream",
-        f"--use-file-for-fake-audio-capture={path.resolve(strict=True)}%noloop",
-    ])
+    return subprocess.list2cmdline(
+        [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            f"--use-file-for-fake-audio-capture={path.resolve(strict=True)}%noloop",
+        ]
+    )
 
 
 @contextmanager
@@ -105,7 +107,7 @@ def hosted_microphone(executable, path):
             winreg.DeleteValue(key, executable.name)
 
 
-def native_launch(desk, evidence):
+def native_launch(desk, evidence, microphone):
     from windows import control, press_button
     from pywinauto.uia_defines import IUIA
     import win32api
@@ -141,7 +143,6 @@ def native_launch(desk, evidence):
 
     if editor_window():
         raise AssertionError("The spoken-launch test needs a fresh editor window")
-    out = evidence / "windows-spoken-launch.json"
 
     def visible_time():
         deadline = time.monotonic() + 20
@@ -155,31 +156,111 @@ def native_launch(desk, evidence):
 
     uia = IUIA().iuia
     root = desk.element_info.element
-    ack = uia.CreatePropertyCondition(30005, "Opening VS Code.")
     field = control(desk, "Ask Pip", "Edit")
-    press_button(desk, "Talk")
-    finish = control(desk, "Finish speaking", "Button")
-    with wave.open(str(FIXTURE)) as source:
-        time.sleep(1 + source.getnframes() / source.getframerate())
-    with ThreadPoolExecutor(1) as observer:
-        window = observer.submit(visible_time)
-        released = time.perf_counter()
-        finish.iface_invoke.Invoke()
-        while not root.FindFirst(4, ack):
-            if time.perf_counter() - released > 15:
-                raise AssertionError(
-                    f"No launch acknowledgement. Transcript: {field.iface_value.CurrentValue!r}"
+
+    def speak(expect_editor):
+        label = "Opening VS Code." if expect_editor else "Shared fix · Needs your input"
+        ack = uia.CreatePropertyCondition(30005, label)
+        if root.FindFirst(4, ack) or editor_window():
+            raise AssertionError(
+                "The test needs a changed result and a closed or minimized editor"
+            )
+        press_button(desk, "Talk")
+        finish = control(desk, "Finish speaking", "Button")
+        with wave.open(str(microphone)) as source:
+            time.sleep(source.getnframes() / source.getframerate())
+        with ThreadPoolExecutor(1) as observer:
+            window = observer.submit(visible_time) if expect_editor else None
+            released = time.perf_counter()
+            finish.iface_invoke.Invoke()
+            while not root.FindFirst(4, ack):
+                if time.perf_counter() - released > 15:
+                    raise AssertionError(
+                        f"No changed result. Transcript: {field.iface_value.CurrentValue!r}"
+                    )
+                time.sleep(0.01)
+            accepted = time.perf_counter()
+            result = {
+                "heard": field.iface_value.CurrentValue,
+                "release_to_dispatch_ack_ms": round((accepted - released) * 1000, 1),
+            }
+            if window:
+                result["release_to_visible_ms"] = round(
+                    (window.result(timeout=20) - released) * 1000, 1
                 )
-            time.sleep(0.01)
-        accepted = time.perf_counter()
-        visible = window.result(timeout=20)
+            elif editor_window():
+                raise AssertionError(
+                    "A session question unexpectedly surfaced the editor"
+                )
+            return result
+
     trace = {
-        "heard": field.iface_value.CurrentValue,
-        "release_to_dispatch_ack_ms": round((accepted - released) * 1000, 1),
-        "release_to_visible_ms": round((visible - released) * 1000, 1),
+        **speak(True),
         "voice": "Microsoft David Desktop, synthetic fixture",
         "target": "Microsoft VS Code",
         "method": "File-backed WebView microphone, native Talk and Finish controls, visible window matched by signed executable",
     }
-    out.write_text(json.dumps(trace, indent=2), encoding="utf-8")
+    (evidence / "windows-spoken-launch.json").write_text(
+        json.dumps(trace, indent=2), encoding="utf-8"
+    )
     print("Installed spoken launch", trace, flush=True)
+    if os.environ.get("PIP_QA_VOICE_TRIALS") != "100":
+        return
+
+    import win32com.client
+    import win32con
+    from benchmark_speech import describe, synthesize_fixture
+
+    speaker = win32com.client.Dispatch("SAPI.SpVoice")
+    voices = [
+        v
+        for v in speaker.GetVoices()
+        if any(
+            int(language, 16) & 0x3FF == 9
+            for language in v.GetAttribute("Language").split(";")
+            if language
+        )
+    ]
+    if not voices:
+        raise AssertionError(
+            "The installed speech benchmark needs an English Windows voice"
+        )
+    rows = [dict(trace, trial=1, request="open VS Code", rate=0)]
+    fixture = microphone.with_name("next-utterance.wav")
+    for i in range(1, 100):
+        launch = i % 2 == 0
+        if launch and editor_window():
+            raise AssertionError("The previous session query opened the editor")
+        for hwnd in editor_window():
+            win32gui.ShowWindow(hwnd, win32con.SW_MINIMIZE)
+        speaker.Voice = voices[(i // 10) % len(voices)]
+        speaker.Rate = (i // 2) % 5 - 2
+        request = (
+            ("open Visual Studio Code" if i // 20 % 2 else "open VS Code")
+            if launch
+            else "which of my coding sessions need me"
+        )
+        synthesize_fixture(speaker, fixture, request)
+        microphone_file(microphone.parent, fixture)
+        row = dict(
+            speak(launch),
+            trial=i + 1,
+            request=request,
+            voice=speaker.Voice.GetDescription(),
+            rate=speaker.Rate,
+        )
+        rows.append(row)
+        (evidence / "windows-spoken-trials.json").write_text(
+            json.dumps(rows, indent=2), encoding="utf-8"
+        )
+        if len(rows) % 10 == 0:
+            print("Verified installed spoken requests", len(rows), flush=True)
+    warm = [r for r in rows[1:] if "release_to_visible_ms" in r]
+    print(
+        "Installed warm spoken editor requests",
+        {
+            "dispatch": describe([r["release_to_dispatch_ack_ms"] for r in warm]),
+            "visible": describe([r["release_to_visible_ms"] for r in warm]),
+        },
+        flush=True,
+    )

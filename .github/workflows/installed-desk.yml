@@ -11,6 +11,10 @@ on:
         description: Optional package run with identical application source
         required: false
         type: string
+      qualify_speech:
+        description: Run 100 synthetic spoken commands in the installed Windows x64 MSI
+        type: boolean
+        default: false
   push:
     branches: [main, codex/s0-unify]
     paths: ['scripts/desk-acceptance/**', '.github/workflows/installed-desk.yml']
@@ -66,7 +70,7 @@ jobs:
           - {name: Intel Mac, os: macos-15-intel, target: universal-apple-darwin}
     name: Installed ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.qualify_speech && matrix.name == 'Windows x64 MSI' && 45 || 20 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +92,7 @@ jobs:
         env:
           PIP_DESK_EXPECTED_ARCH: ${{ matrix.arch }}
           PIP_DESK_INSTALLER: ${{ matrix.installer }}
+          PIP_QA_VOICE_TRIALS: ${{ inputs.qualify_speech && '100' || '1' }}
         run: ./scripts/desk-acceptance/windows-install.ps1 -Bundle "target/${{ matrix.target }}/release/bundle"
       - name: Install universal DMG and drive the Mac Desk
         if: runner.os == 'macOS'
