@@ -106,6 +106,13 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
           return "Open VS Code";
         }
         if (command === "launch_app" && "name" in args) {
+          const launches = JSON.parse(
+            sessionStorage.getItem("launches") ?? "[]",
+          );
+          sessionStorage.setItem(
+            "launches",
+            JSON.stringify([...launches, args.name]),
+          );
           sessionStorage.setItem("launched", args.name ?? "");
           return "Opening VS Code.";
         }
@@ -116,9 +123,12 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
   await page.goto("/");
   await page.getByRole("button", { name: "Commands and sessions" }).click();
   const talk = page.getByRole("button", { name: "Talk", exact: true });
+  await page.getByRole("textbox", { name: "Ask Pip" }).fill("open calculator");
   await talk.click();
   await expect(page.getByText("Listening…", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Cancel", exact: true })
+    .evaluate((el) => (el as HTMLButtonElement).click());
   await expect
     .poll(() =>
       page.evaluate(
@@ -129,6 +139,9 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     )
     .toBe("ended");
   expect(await page.evaluate(() => sessionStorage.getItem("pcm"))).toBeNull();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("launches")),
+  ).toBeNull();
   expect(await page.evaluate(() => sessionStorage.getItem("prepared"))).toBe(
     "true",
   );
@@ -136,7 +149,11 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
   await expect(page.getByText("Listening…", { exact: true })).toBeVisible();
   // Let the fake input device deliver multiple worklet blocks before stopping.
   await page.waitForTimeout(250);
-  await page.getByRole("button", { name: "Finish speaking" }).click();
+  // Accessibility and WebView clients can activate the control directly.
+  // Finishing speech must never submit the unrelated text in the same form.
+  await page
+    .getByRole("button", { name: "Finish speaking" })
+    .evaluate((el) => (el as HTMLButtonElement).click());
   await expect(
     page.getByText("Opening VS Code.", { exact: true }),
   ).toBeVisible();
@@ -148,4 +165,7 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
   expect(result.frames).toBeGreaterThan(0);
   expect(result.frames).toBeLessThanOrEqual(480000);
   expect(result.bytes).toBe(result.frames * 2 + 44);
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem("launches")!)),
+  ).toEqual(["vs code"]);
 });

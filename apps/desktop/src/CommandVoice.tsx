@@ -164,7 +164,9 @@ export function CommandVoice({
       active.timer = window.setTimeout(() => {
         if (token !== serial.current) return;
         cancel();
-        message("Microphone audio didn’t start. Try again or type your command.");
+        message(
+          "Microphone audio didn’t start. Try again or type your command.",
+        );
       }, 6000);
       node.port.onmessage = ({ data }) => {
         if (data === "finished") active.finish?.(true);
@@ -210,11 +212,15 @@ export function CommandVoice({
                 : "Recognizing locally…"}
           </span>
           {phase === "listening" && (
-            <button className="choose-button" onClick={() => void finish()}>
+            <button
+              type="button"
+              className="choose-button"
+              onClick={() => void finish()}
+            >
               Finish speaking
             </button>
           )}
-          <button className="choose-button" onClick={cancel}>
+          <button type="button" className="choose-button" onClick={cancel}>
             Cancel
           </button>
         </>

@@ -20,8 +20,12 @@ async function speak(encoded, expected) {
   const mic = context.createMediaStreamDestination();
   source.connect(mic);
   const originalMedia = navigator.mediaDevices.getUserMedia;
+  const form = document.getElementById("pip-command").form;
+  let typedSubmissions = 0;
+  const onSubmit = () => { typedSubmissions++; };
   const trace = {};
   try {
+    form.addEventListener("submit", onSubmit);
     navigator.mediaDevices.getUserMedia = async () => mic.stream;
     await context.resume();
     (await button("Talk")).click();
@@ -45,6 +49,7 @@ async function speak(encoded, expected) {
       finish.click();
     });
     trace.heard = document.getElementById("pip-command").value;
+    if (typedSubmissions) throw Error("Voice controls submitted the text field during a spoken request");
     trace.end_to_dispatch_ack_ms = trace.ack_ms - trace.end_ms;
     // SAPI fixtures include variable trailing silence. Track both the end
     // of the file and the last audible sample so slower voices compare fairly.
@@ -56,6 +61,7 @@ async function speak(encoded, expected) {
     trace.estimated_speech_end_to_ack_ms = trace.end_to_dispatch_ack_ms + trace.fixture_tail_ms;
     return trace;
   } finally {
+    form.removeEventListener("submit", onSubmit);
     navigator.mediaDevices.getUserMedia = originalMedia;
     mic.stream.getTracks().forEach(t=>t.stop());
     await context.close();
