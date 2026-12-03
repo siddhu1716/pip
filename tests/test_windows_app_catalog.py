@@ -1,5 +1,5 @@
-import json
 import importlib.util
+import json
 import sys
 import unittest
 from types import SimpleNamespace
@@ -32,6 +32,7 @@ class NativeAppDiscoveryTests(unittest.TestCase):
 class AppDiscoveryTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(actions, "_app_catalog", actions.WindowsAppCatalog()))
+        self.enterContext(patch.object(actions, "_native_windows_apps", return_value=None))
         self.discover = self.enterContext(patch.object(actions.subprocess, "run"))
         self.launch = self.enterContext(patch.object(actions.os, "startfile"))
 

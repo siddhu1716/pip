@@ -114,8 +114,33 @@ def open_editor(folder):
         ["--new-window"] + ([str(folder)] if folder else [])))
 
 
+def _native_windows_apps():
+    try:
+        import pythoncom
+        from win32com.client.dynamic import Dispatch
+    except ImportError:
+        return None
+
+    # Get-StartApps reads this same virtual folder. Initialize COM on the
+    # calling thread because voice requests can run on a worker.
+    try:
+        pythoncom.CoInitializeEx(pythoncom.COINIT_APARTMENTTHREADED)
+        try:
+            rows = [(item.Name, item.Path) for item in Dispatch("Shell.Application").NameSpace("shell:AppsFolder").Items()]
+        finally:
+            pythoncom.CoUninitialize()
+    except (pythoncom.com_error, AttributeError, OSError):
+        return None
+    apps = [{"Name": name, "AppID": app_id} for name, app_id in rows
+            if isinstance(name, str) and isinstance(app_id, str) and app_id]
+    return sorted(apps, key=lambda app: app["Name"].casefold())
+
+
 def _read_windows_apps():
     # Only Windows supplies launch identifiers. The person's words are used for matching.
+    apps = _native_windows_apps()
+    if apps is not None:
+        return apps
     command = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
                "ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)")
     try:
