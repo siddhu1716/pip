@@ -48,19 +48,33 @@ def offline(executable):
     group = "Pip Desk offline test " + uuid.uuid4().hex
     env = dict(os.environ, PIP_TEST_RULE_GROUP=group)
     shell = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
-    try:
-        for path in [executable, *sorted(runtimes)]:
+    with tempfile.TemporaryDirectory(prefix="pip-firewall-probe-") as folder:
+        probe = Path(folder) / "curl.exe"
+        shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/curl.exe", probe)
+
+        def reaches_remote():
+            result = subprocess.run([probe, "--disable", "--silent", "--head", "--output", "NUL",
+                                     "--connect-timeout", "3", "--max-time", "6", "https://github.com/"])
+            return result.returncode == 0
+
+        wait_for(reaches_remote, "HTTPS connectivity before installing the temporary rules")
+        try:
+            for path in [executable, *sorted(runtimes), probe]:
+                subprocess.run(shell + [
+                    "New-NetFirewallRule -DisplayName $env:PIP_TEST_RULE_GROUP -Group $env:PIP_TEST_RULE_GROUP "
+                    "-Direction Outbound -Action Block -Profile Any -Program $env:PIP_TEST_RULE_APP "
+                    "-ErrorAction Stop | Out-Null"
+                ], env=dict(env, PIP_TEST_RULE_APP=str(path)), check=True)
+            wait_for(lambda: not reaches_remote(), "the outbound program rule to block a real HTTPS connection")
+            yield
+            if reaches_remote():
+                raise AssertionError("The offline probe regained network access during the installed test.")
+        finally:
             subprocess.run(shell + [
-                "New-NetFirewallRule -DisplayName $env:PIP_TEST_RULE_GROUP -Group $env:PIP_TEST_RULE_GROUP "
-                "-Direction Outbound -Action Block -Profile Any -Program $env:PIP_TEST_RULE_APP "
-                "-ErrorAction Stop | Out-Null"
-            ], env=dict(env, PIP_TEST_RULE_APP=str(path)), check=True)
-        yield
-    finally:
-        subprocess.run(shell + [
-            "Get-NetFirewallRule -Group $env:PIP_TEST_RULE_GROUP -ErrorAction SilentlyContinue "
-            "| Remove-NetFirewallRule -ErrorAction Stop"
-        ], env=env, check=True)
+                "Get-NetFirewallRule -Group $env:PIP_TEST_RULE_GROUP -ErrorAction SilentlyContinue "
+                "| Remove-NetFirewallRule -ErrorAction Stop"
+            ], env=env, check=True)
+            wait_for(reaches_remote, "HTTPS connectivity after removing the temporary rules")
 
 
 @contextmanager
