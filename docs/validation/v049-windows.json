@@ -1,0 +1,130 @@
+{
+  "collection": {
+    "Note": 67,
+    "Link": 66,
+    "Image": 67
+  },
+  "images_with_ocr": 67,
+  "metrics": {
+    "n": 50,
+    "top5": 46,
+    "recall_at_5": 0.92,
+    "mrr": 0.7083,
+    "p95_ms": 364.1
+  },
+  "by_kind": {
+    "Note": {
+      "n": 18,
+      "top5": 17,
+      "recall_at_5": 0.9444444444444444,
+      "mrr": 0.6701,
+      "p95_ms": 2264.2
+    },
+    "Link": {
+      "n": 16,
+      "top5": 14,
+      "recall_at_5": 0.875,
+      "mrr": 0.5776,
+      "p95_ms": 364.1
+    },
+    "Image": {
+      "n": 16,
+      "top5": 15,
+      "recall_at_5": 0.9375,
+      "mrr": 0.8819,
+      "p95_ms": 397.5
+    }
+  },
+  "query_file_sha256": "612d0fc1cd8577dd1e4b83fe282aba5d9dff0c1a0f8e119b54f34d6d01f90a86",
+  "windows_archive_sha256": "27ccbb5a805569713aa1939d37b3457d8325962a54db9cc54fda1945fea177b9",
+  "external_socket_attempts": 0,
+  "by_intent": {
+    "decision": {
+      "n": 13,
+      "top5": 11,
+      "recall_at_5": 0.8461538461538461,
+      "mrr": 0.5944,
+      "p95_ms": 2264.2
+    },
+    "backup": {
+      "n": 13,
+      "top5": 12,
+      "recall_at_5": 0.9230769230769231,
+      "mrr": 0.6496,
+      "p95_ms": 397.5
+    },
+    "unresolved question": {
+      "n": 12,
+      "top5": 11,
+      "recall_at_5": 0.9166666666666666,
+      "mrr": 0.7562,
+      "p95_ms": 364.1
+    },
+    "planned test": {
+      "n": 12,
+      "top5": 12,
+      "recall_at_5": 1.0,
+      "mrr": 0.8472,
+      "p95_ms": 329.3
+    }
+  },
+  "p95_keyword_ms": 24.9,
+  "first_ranked_ms": 2264.2,
+  "archive_journey": {
+    "windows_zip_sha256": "27ccbb5a805569713aa1939d37b3457d8325962a54db9cc54fda1945fea177b9",
+    "captured_by_kind": {
+      "Note": 17,
+      "Link": 17,
+      "Image": 16
+    },
+    "screenshots_with_ocr": 16,
+    "export_records": 50,
+    "media_hashes_verified": 16,
+    "restored": {
+      "saves": 50,
+      "saves_fts": 50,
+      "source_event": 50,
+      "media_queue": 17,
+      "save_vector": 50
+    },
+    "after_delete": {
+      "saves": 0,
+      "saves_fts": 0,
+      "source_event": 0,
+      "media_queue": 0,
+      "save_vector": 0
+    },
+    "external_socket_attempts": 0,
+    "original_profile_preserved": true,
+    "restored_profile_integrity": "ok",
+    "remains_empty_after_reopen": true
+  },
+  "local_visuals": {
+    "model_calls": [
+      {
+        "stage": "selected Image",
+        "width": 600,
+        "height": 300,
+        "seconds": 2.98,
+        "caption": "A solid red circle is positioned to the left of the text \"RED CIRCLE\" in black uppercase letters on a white background."
+      },
+      {
+        "stage": "selected Video",
+        "width": 800,
+        "height": 300,
+        "seconds": 1.97,
+        "caption": "A frame of a sampled video shows a solid green color within a black border."
+      }
+    ],
+    "stages": [
+      {
+        "stage": "before selection",
+        "calls": 0
+      }
+    ],
+    "ocr": "RED CIRCLE",
+    "external_socket_attempts": 0
+  },
+  "windows_suite_tests": 62,
+  "setup": "50 newly worded questions about the existing 200-item English collection. Target IDs and text were frozen before any results. A paired HTTPS client sent 200 items to a disposable desktop library, and the test entered each question into the packaged desktop Saves search field."
+}

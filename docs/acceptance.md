@@ -179,3 +179,20 @@ The updated simulator also paired with a published v0.4.7 receiver. When that re
 The v0.4.8 CoreS3 build with its optional local Wi-Fi header contained all four synthetic test values in the flash image, including the Wi-Fi password and the laptop Shortcut key. The updated firmware produced the same 1,457,024-byte image with or without that header. Neither image contained any of the four test values. Both used the pinned PlatformIO target and the project's eye artwork. [Firmware hashes, sizes and scan results](validation/cores3-credential-builds.json)
 
 On Windows, the USB setup command sent a synthetic configuration to the firmware's C++ decoder running in a native process. A different handshake received only the initial probe. The simulated radio accepted a valid frame, retained its active session after a malformed frame and started unconfigured in a new process. The console displayed a confirmation without printing the password or laptop key. The test used pipes for USB and an in-memory stand-in for Wi-Fi. Physical reset and radio behavior need a board. [Setup procedure](../COMPANION.md) · [Windows checks](https://github.com/siddhu1716/pip/actions/runs/47003270167)
+
+### v0.4.9 Windows download
+
+A fresh download matched the tested 10,807,344-byte archive. All 62 desktop tests passed. The Windows runner also built the USB setup simulator and passed its desktop suite. A separate Windows runner used NVDA to navigate checkpoints, Saves and capture controls. [Windows tests](https://github.com/siddhu1716/pip/actions/runs/47004712918) · [NVDA walkthrough](https://github.com/siddhu1716/pip/actions/runs/47004717422)
+
+A paired phone saved 17 notes, 17 links and 16 screenshots. From the Windows desktop, we exported them, imported the archive twice into a fresh profile and deleted all 50. All 16 screenshots had recognized text and matching original-file hashes. The second import created zero duplicates. Deletion removed all 50 search entries, source records, embeddings and the pending link previews. Reopening the restored profile showed an empty library. The original profile remained intact. Saving a different screenshot and short video made zero calls to the local vision model before selection. After selecting **Analyze content**, the model described the red circle and the green video frames. [Packaged results and SHA-256](validation/v049-windows.json)
+
+We wrote 50 new English questions about the existing 200-item synthetic collection, fixing each intended source before running the published download. All captures went through the paired HTTPS phone endpoint. All questions went into the desktop Saves field. The intended item appeared among the first five for **46/50 questions (92%)**, with **MRR 0.708**. Keyword results appeared in **25 ms at p95** and the final ranking in **364 ms at p95**. The first search took 2.26 seconds. The benchmark process attempted zero external socket connections.
+
+| Newly worded question | In first five | Missed sources |
+| --- | ---: | --- |
+| What did I choose? | 11/13 | P017 (spacer), P033 (camera battery) |
+| What was the backup? | 12/13 | P006 (lamp cord covering) |
+| What was unresolved? | 11/12 | P091 (milk frother) |
+| What did I plan to test? | 12/12 | None |
+
+These questions exercise different wording for the same saved material used in development. The collection has synthetic text and legible English screenshots. Personal libraries, multilingual speech and the contents of private reels still need separate evaluation. [All questions, source ranks and timings](validation/v049-reworded-retrieval.csv)

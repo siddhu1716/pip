@@ -1,0 +1,51 @@
+category,query,target,kind,rank,top5,keyword_ms,ranked_ms
+decision,Where's the joint we settled on for the foldaway lamp?,P001,Note,2,P003 P001 P019 P002 P007,16.6,2264.2
+backup,"If the lamp cord covering doesn't work out, which other material did I set aside?",P006,Note,9,P010 P005 P009 P007 P017,14.4,196.8
+unresolved question,Still waiting for the vendor on the folding lamp's outer skin. What measurement was missing?,P011,Note,1,P011 P007 P019 P003 P015,11.3,272.1
+planned test,Find my trial plan for the lamp's USB brightness knob.,P016,Note,3,P015 P013 P016 P014 P105,9.7,226.5
+decision,Which spacer did we actually go with for the folding light?,P017,Image,9,P013 P015 P019 P009 P001,16.9,229.1
+backup,I had another way to carry the travel camera if the first strap didn't work. Pull up that save.,P022,Image,1,P022 P021 P034 P033 P038,6.4,276.1
+unresolved question,What's the supplier supposed to tell me about the warm-coloured camera filter?,P027,Image,1,P027 P039 P035 P031 P023,16.2,292.9
+planned test,Show me my test for taking pictures quietly when travelling.,P032,Image,1,P032 P036 P028 P024 P029,20.3,304.1
+decision,Need the note about the backup battery I chose for the camera.,P033,Link,6,P034 P022 P038 P026 P030,45.6,286.9
+backup,What was plan B for keeping the camera gear separate in my bag?,P038,Link,3,P022 P034 P038 P026 P030,20.9,254.2
+unresolved question,Did the seller ever give me the sizes for the clay pots on the balcony?,P043,Link,4,P051 P059 P055 P043 P047,19.6,338.4
+planned test,Bring back the check I wanted to do on the irrigation tip before installing it.,P048,Link,1,P048 P008 P128 P176 P044,15.8,269.7
+decision,Which liner did I decide to put under the balcony plants?,P049,Note,4,P057 P041 P053 P049 P045,13.5,351.7
+backup,Find the spare seedling tray option for the herbs.,P054,Note,1,P054 P053 P055 P056 P082,11.1,309.8
+unresolved question,"For the balcony sun cover, what information are we still missing?",P059,Note,1,P059 P043 P047 P055 P051,20.7,341.1
+planned test,"Before installing the cycle carrier, how was I going to check the long bolt?",P064,Note,2,P063 P064 P061 P062 P075,12.9,326.5
+decision,Find the decision about the part that fixes the bike rack to the wall.,P065,Image,1,P065 P073 P061 P077 P067,23.2,348.8
+backup,What other padded support did I save for holding the bicycle?,P070,Image,2,P074 P070 P066 P078 P062,14.0,397.5
+unresolved question,What size do I still need from the supplier for the bike rack's security pin?,P075,Image,1,P075 P063 P067 P079 P071,26.7,327.2
+planned test,I remember a test for making the cycle carrier visible at night. Where's the note?,P080,Image,1,P080 P108 P076 P068 P016,16.1,298.8
+decision,Find the wooden base I chose for the coffee setup.,P081,Link,1,P081 P085 P093 P089 P097,7.0,250.2
+backup,Was there a fallback part for the adjustment ring on my espresso grinder?,P086,Link,3,P091 P087 P086 P096 P094,9.2,252.0
+unresolved question,What was the unanswered question about the bit that froths the milk?,P091,Link,8,P115 P107 P103 P003 P087,9.9,232.1
+planned test,Show me how I planned to test the espresso pressure dial.,P096,Link,1,P096 P093 P095 P092 P088,11.3,237.3
+decision,Which place for used coffee grounds did we decide to build?,P097,Note,2,P081 P097 P085 P053 P082,8.6,212.1
+backup,Find the other seat pad I kept in mind for my reading corner.,P102,Note,3,P110 P114 P102 P112 P109,13.7,278.0
+unresolved question,What did the reading light vendor still owe me?,P107,Note,1,P107 P115 P159 P105 P015,9.0,243.0
+planned test,Looking for the test note about the little bookshelf in my reading spot.,P112,Note,1,P112 P120 P108 P107 P115,19.4,256.5
+decision,Which sound-absorbing material did I end up choosing for the book nook?,P113,Image,1,P113 P115 P114 P101 P109,12.9,261.3
+backup,There was a second option for the fabric over the reading nook window. Find it.,P118,Image,1,P118 P102 P117 P101 P105,16.6,280.4
+unresolved question,Need the outstanding supplier question about wind protection for my outdoor mic.,P123,Image,1,P123 P115 P127 P139 P031,19.2,270.4
+planned test,What test did I write down for the stand under the portable recorder?,P128,Image,1,P128 P140 P132 P136 P124,14.1,275.8
+decision,Which clip-on microphone did I settle on for recording outside?,P129,Link,5,P137 P125 P130 P134 P129,7.7,290.7
+backup,What was my spare lead for connecting the two audio channels?,P134,Link,2,P033 P134 P135 P133 P136,13.3,276.6
+unresolved question,Did we know the dimensions of the little carrying bag for the field recorder?,P139,Link,1,P139 P127 P131 P123 P135,24.9,282.4
+planned test,How did I want to test whether the robot would stay attached to its magnet?,P144,Link,1,P144 P141 P143 P142 P148,18.9,329.3
+decision,Which screen did I decide to use for the desk pet's eyes?,P145,Note,1,P145 P157 P105 P147 P141,13.0,298.5
+backup,Find the alternative I saved for cutting off the desktop robot's microphone.,P150,Note,3,P154 P142 P150 P158 P146,13.6,241.4
+unresolved question,What information did I need before buying the pads under the desk robot?,P155,Note,5,P156 P159 P144 P148 P155,18.2,293.0
+planned test,Bring up the check for the light that shows when the desk pet is recording.,P160,Note,1,P160 P159 P158 P157 P108,14.6,302.0
+decision,Which needle-size reference did I settle on for the sewing table?,P161,Image,2,P163 P161 P167 P179 P175,11.6,257.6
+backup,Show my alternate way of storing spools at the sewing bench.,P166,Image,1,P166 P170 P162 P178 P174,14.3,288.7
+unresolved question,What measurements was I waiting for on the little metal thread reel?,P171,Image,1,P171 P167 P163 P175 P169,11.1,255.1
+planned test,Find the safety-cover test I meant to do before assembling the cutting setup.,P176,Image,1,P176 P180 P164 P168 P116,19.5,286.4
+decision,What did I choose to help me stitch a straight line?,P177,Link,2,P161 P177 P173 P165 P169,8.3,222.4
+backup,Find the fallback for the metal plate that holds the keyboard switches.,P182,Link,1,P182 P183 P184 P181 P187,12.5,279.0
+unresolved question,What did I ask the supplier about the seal around the keyboard case?,P187,Link,2,P183 P187 P195 P191 P199,15.1,364.1
+planned test,How did I want to test the keyboard's volume dial before assembly?,P192,Link,3,P184 P188 P192 P200 P196,14.2,278.4
+decision,Which lining did I choose to quieten the keyboard?,P193,Note,1,P193 P194 P185 P195 P197,13.3,283.4
+backup,Show me the spare woven lead I saved for the keyboard enclosure.,P198,Note,1,P198 P200 P194 P199 P197,16.1,269.3
