@@ -1,5 +1,5 @@
 # Pip product plan
-Frozen scope for the Windows, macOS, phone and desk companion releases · 3 December 2026
+Legacy prototype scope and acceptance · 3 December 2026. Use the [current engineering handover](pip-handover.md) for the shared-core migration, phase gates and phone-blocking deferral.
 
 Pip helps a software engineer return to a project and protect the time to work on it. Sprout is the same green, two-leaf character on the laptop, phone and desk. The laptop holds the project memory. A tap on the shared dock starts a personal focus session on the phone.
 
