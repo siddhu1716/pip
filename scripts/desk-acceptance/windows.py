@@ -151,7 +151,11 @@ def choose_fixture(pid, chosen):
 
 def visible_text(desk, label):
     def find():
-        return any(label in (e.element_info.name or "") and e.is_visible() for e in desk.descendants())
+        # A sentence composed from JSX expressions can map to successive UIA Text
+        # nodes, for example "Matched " and "reason". Read document-order text.
+        names = [e.element_info.name.strip() for e in desk.descendants(control_type="Text")
+                 if e.element_info.name and e.is_visible()]
+        return label in " ".join(names)
 
     wait_for(find, f"visible text {label!r}")
 
