@@ -1,5 +1,6 @@
 """Native-process measurements for the disposable, installed Windows Desk."""
 import ctypes
+from concurrent.futures import Future, ThreadPoolExecutor
 from ctypes import wintypes
 import json
 import math
@@ -11,6 +12,8 @@ import time
 
 from pywinauto.uia_defines import IUIA
 import win32api
+import win32gui
+import win32process
 from win32com.client import GetObject
 
 
@@ -47,29 +50,92 @@ def process_architecture(pid, executable):
             "measurement": "cold first process launch to accessible Choose screenshot on a fresh runner and profile"}
 
 
+def submit_native_input(hwnd, field_name, query, dispatched):
+    # Each thread owns its own COM apartment and UIA interfaces. Chromium can
+    # keep SetValue busy while another native client is able to observe the UI.
+    import comtypes
+    import comtypes.client
+    from comtypes.gen import UIAutomationClient as api
+    comtypes.CoInitialize()
+    try:
+        uia = comtypes.client.CreateObject(api.CUIAutomation, interface=api.IUIAutomation)
+        root = uia.ElementFromHandle(hwnd)
+        field = root.FindFirst(4, uia.CreateAndCondition(uia.CreatePropertyCondition(30005, field_name),
+                                                        uia.CreatePropertyCondition(30003, 50004)))  # Edit
+        setter = field.GetCurrentPattern(10002).QueryInterface(api.IUIAutomationValuePattern)
+        dispatched.set_result(time.perf_counter())
+        setter.SetValue(query)
+        return time.perf_counter()
+    except Exception as error:
+        if not dispatched.done():
+            dispatched.set_exception(error)
+        raise
+    finally:
+        comtypes.CoUninitialize()
+
+
 def measure_search(desk, search, legacy, evidence):
     uia = IUIA().iuia
     root = desk.element_info.element
+    visible = uia.CreatePropertyCondition(30022, False)  # UIA_IsOffscreenPropertyId
+    field_name = search.element_info.name
+    previous = "deliberately unmatched initial timing query"
+    search.iface_value.SetValue(previous)
+    deadline = time.perf_counter() + 15
+    empty = uia.CreatePropertyCondition(30005, "No matching screenshots")
+    while search.iface_value.CurrentValue != previous or not root.FindFirst(4, empty):
+        if time.perf_counter() >= deadline:
+            raise AssertionError("Could not establish an empty search before the timing sample")
+        time.sleep(.015)
+
     samples = []
-    for query, wanted in legacy.queries:
-        # Trim presentation whitespace in the truncated legacy title. The
-        # stored title includes its unique source ID, absent from the query.
-        condition = uia.CreatePropertyConditionEx(30005, wanted.strip(), 2)  # Name, MatchSubstring
-        started = time.perf_counter()
-        search.iface_value.SetValue(query)
-        while True:
-            if root.FindFirst(4, condition):  # TreeScope_Descendants
-                break
-            if time.perf_counter() - started > 15:
-                raise AssertionError(f"Search {query!r} did not expose its expected result {wanted!r}")
-            time.sleep(.015)
-        samples.append({"query": query, "expected": wanted, "latency_ms": (time.perf_counter() - started) * 1000})
+    with ThreadPoolExecutor(max_workers=1) as writer:
+        for query, wanted in legacy.queries:
+            named = uia.CreatePropertyConditionEx(30005, wanted.strip(), 2)  # Name, MatchSubstring
+            shown = uia.CreateAndCondition(named, visible)
+            if search.iface_value.CurrentValue != previous or root.FindFirst(4, named):
+                raise AssertionError(f"Unexpected prior input or pre-existing search result for {query!r}")
+            dispatch = Future()
+            sent = writer.submit(submit_native_input, desk.handle, field_name, query, dispatch)
+            started = dispatch.result(timeout=15)
+            last_prior = started
+            accepted = None
+            while time.perf_counter() - started < 15:
+                if sent.done():
+                    sent.result()  # Surface a native input failure immediately.
+                if accepted is None:
+                    before_read = time.perf_counter()
+                    value = search.iface_value.CurrentValue
+                    if value == previous:
+                        last_prior = before_read
+                    elif value == query:
+                        accepted = time.perf_counter()
+                    else:
+                        raise AssertionError(f"Unexpected value while entering {query!r}: {value!r}")
+                if accepted is not None and root.FindFirst(4, shown):
+                    result_at = time.perf_counter()
+                    break
+                time.sleep(.012)
+            else:
+                raise AssertionError(f"Search {query!r} did not show its expected result {wanted!r}")
+            returned = sent.result(timeout=15)
+            samples.append({"query": query, "expected": wanted,
+                            "latency_ms": (result_at - last_prior) * 1000,
+                            "dispatch_to_result_ms": (result_at - started) * 1000,
+                            "last_prior_input_ms": (last_prior - started) * 1000,
+                            "first_new_input_ms": (accepted - started) * 1000,
+                            "setter_return_ms": (returned - started) * 1000})
+            previous = query
     timings = sorted(row["latency_ms"] for row in samples)
+    raw = sorted(row["dispatch_to_result_ms"] for row in samples)
+    percentile = math.ceil(.95 * len(timings)) - 1
     write_sample(evidence, "search", {
         "imported_items": 200, "separately_saved_screenshots": 1, "queries": len(samples),
         "mode": "everyday library, literal project, component and decision phrases",
-        "measurement": "UI Automation value replacement to expected accessible result; includes automation overhead",
-        "median_ms": statistics.median(timings), "p95_ms": timings[math.ceil(.95 * len(timings)) - 1],
+        "measurement": "Last confirmed prior input (timestamp before UIA read) to first visible expected result, "
+                       "with actual new input observed. Raw series starts before native SetValue dispatch.",
+        "median_ms": statistics.median(timings), "p95_ms": timings[percentile],
+        "dispatch_to_result_median_ms": statistics.median(raw), "dispatch_to_result_p95_ms": raw[percentile],
         "samples": samples,
     })
 
@@ -87,6 +153,10 @@ def measure_idle(pid, evidence):
     wmi = GetObject("winmgmts:")
     handles = {}
     names = {}
+
+    def foreground():
+        window = win32gui.GetForegroundWindow()
+        return bool(window) and win32process.GetWindowThreadProcessId(window)[1] == pid
 
     def discover():
         rows = [(int(p.ProcessId), int(p.ParentProcessId), p.Name.lower()) for p in wmi.ExecQuery(
@@ -113,17 +183,20 @@ def measure_idle(pid, evidence):
         discover()
         if pid not in handles or "msedgewebview2.exe" not in names.values():
             raise AssertionError("Both Pip and its own WebView2 runtime are required for the idle sample")
+        foreground_observed = foreground()
         initial = {p: cpu_ticks(h) for p, h in handles.items()}
         started = time.perf_counter()
         for _ in range(12):
             time.sleep(5)
             discover()
+            foreground_observed = foreground() and foreground_observed
         seconds = time.perf_counter() - started
         ticks = sum(cpu_ticks(h) - initial.get(p, 0) for p, h in handles.items())
         write_sample(evidence, "idle", {"seconds": round(seconds, 3), "warmup_seconds": 10,
                      "processes_observed": list(names.values()), "sample_interval_seconds": 5,
+                     "foreground_at_each_sample": foreground_observed,
                      "percent_of_one_core": ticks / 10_000_000 / seconds * 100,
-                     "measurement": "foreground Desk with focus complete; process and sampled WebView2 descendants"})
+                     "measurement": "Desk with focus complete; process and sampled WebView2 descendants"})
     finally:
         for handle in handles.values():
             handle.Close()
