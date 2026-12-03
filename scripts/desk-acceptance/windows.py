@@ -53,7 +53,7 @@ def offline(executable):
         shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/curl.exe", probe)
 
         def reaches_remote():
-            result = subprocess.run([probe, "--disable", "--silent", "--head", "--output", "NUL",
+            result = subprocess.run([probe, "--disable", "--silent", "--head", "--noproxy", "*", "--output", "NUL",
                                      "--connect-timeout", "3", "--max-time", "6", "https://github.com/"])
             return result.returncode == 0
 
