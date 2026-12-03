@@ -191,7 +191,7 @@ def exercise(executable, work, picker_folder, evidence):
                     from windows_spoken_launch import exercise as spoken_launch
 
                     measure_tracking_idle(accounting_job, pid, evidence)
-                    spoken_launch(port, work, evidence)
+                    spoken_launch(port, evidence)
 
     check(False)
     import win32job

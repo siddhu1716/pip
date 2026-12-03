@@ -34,11 +34,14 @@ $expectedPython = if ($architecture -eq 'arm64') { 'win-arm64' } else { 'win-amd
 if ($LASTEXITCODE -ne 0 -or $platform -ne $expectedPython) { throw "Speech runtime architecture $platform, expected $expectedPython." }
 python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if ($architecture -eq 'x64' -and $format -eq 'msi') {
+if ($format -eq 'msi') {
     # Stage the optional speech pack before the acceptance driver's offline boundary.
     $helpers = Join-Path $install 'providers'
     & "$helpers/python.exe" -I "$helpers/command_stt.py" --install
     if ($LASTEXITCODE) {exit $LASTEXITCODE}
+    $env:PIP_QA_SPEECH_SAMPLE = '1'
+}
+if ($architecture -eq 'x64' -and $format -eq 'msi') {
     $codeDir = Join-Path $env:LOCALAPPDATA 'Programs/Microsoft VS Code'
     $editor = @("$codeDir/Code.exe", "$env:ProgramFiles/Microsoft VS Code/Code.exe") |
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1

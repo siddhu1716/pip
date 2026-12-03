@@ -10,7 +10,7 @@ async function measure() {
   if (!field || !field.form || document.hidden) throw Error("Command form is unavailable");
   const panel = field.closest(".commands-panel");
   const status = panel.querySelector("p[role=status]");
-  const invoke = window.__TAURI_INTERNALS__.invoke;
+  const invoke = (command) => window.__TAURI_INTERNALS__.invoke(command);
   const commitValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   const cached = [], attention = [], all = [];
   async function submit(query, feedback, count) {

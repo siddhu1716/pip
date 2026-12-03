@@ -451,6 +451,9 @@ def check(executable, evidence):
     work = Path(tempfile.mkdtemp(prefix="pip-installed-ui-"))
     frame_errors = []
     with offline(executable):
+        if os.environ.get("PIP_QA_SPEECH_SAMPLE"):
+            from windows_spoken_launch import measure_recognition
+            measure_recognition(executable.parent / "providers", evidence)
         picker_folder = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_PERSONAL, 0, 0))
         chosen = picker_folder / "hinge drawing.png"
         if chosen.exists() or chosen.with_suffix(".moved").exists():
