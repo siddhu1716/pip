@@ -656,7 +656,7 @@ class App:
         elif not self.actions.handle(words, spoken):
             self.ask_model(words, aloud=True, notify=notify)
 
-    def record_question(self, aloud, notify=None):
+    def record_question(self, aloud, notify=None, on_transcript=None):
         if self.setup_window is not None and self.setup_window.process is not None:
             return (notify or self.tell)("Finish the setup microphone check first.")
         if self.capture_paused():
@@ -683,6 +683,8 @@ class App:
                 def got(text):
                     if generation != self.privacy_generation or self.capture_paused():
                         return
+                    if on_transcript:
+                        return on_transcript(text)
                     if aloud:
                         return self.spoken_question(text, notify)
                     if self.question.get().strip(): self.question.insert("end"," ")

@@ -39,6 +39,7 @@ class DesktopSetup(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Escape>", lambda _: self.close())
         self.process = self.timer = None
+        self.trial_process = None
         self.generation = 0
         self.message = tk.StringVar(self)
         self.page = self.saved_number("setup_step", len(STEPS)-1) if not app.j.get("setup_complete") else 0
@@ -128,8 +129,16 @@ class DesktopSetup(tk.Toplevel):
     def screen(self):
         self.button(self.body, "Enable screen help", lambda: self.set_screen(True), primary=True)
         self.button(self.body, "Keep screen help off", lambda: self.set_screen(False))
+        if sys.platform == "darwin":
+            self.button(self.body, "Allow window controls…", self.window_permission)
         if self.app.j.get("screen_help"):
             self.message.set("Screen help is " + self.app.j.get("screen_help") + ".")
+
+    def window_permission(self):
+        import ApplicationServices as ax
+        granted = ax.AXIsProcessTrustedWithOptions({ax.kAXTrustedCheckOptionPrompt: True})
+        self.message.set("Window controls are ready." if granted else
+                         "Allow Pip in Accessibility in System Settings to move or resize windows.")
 
     def set_screen(self, enabled):
         if enabled and sys.platform == "darwin":
@@ -287,11 +296,15 @@ class DesktopSetup(tk.Toplevel):
         self.choices = voices.CLOUD if cloud else self.local
         saved = self.app.j.get("desktop_voice")
         self.voice_name.set(old if old in self.choices else next((n for n,v in self.choices.items() if v == saved), next(iter(self.choices))))
-        ttk.Combobox(self.options, textvariable=self.voice_name, values=list(self.choices), state="readonly").pack(fill="x", pady=5)
+        picker = ttk.Combobox(self.options, textvariable=self.voice_name, values=list(self.choices), state="readonly")
+        picker.accessibility_label = "Pip’s voice"
+        picker.pack(fill="x", pady=5)
         if cloud:
             self.text(self.options, "OpenAI makes these AI voices. Previewing or using one sends the text Pip reads to OpenAI and uses your API balance.", 10, MUTED)
             self.text(self.options, "OpenAI API key · leave blank to use your connected key", 10)
-            tk.Entry(self.options, textvariable=self.key, show="•", font=(FONT, 11)).pack(fill="x", pady=(0, 5))
+            key_entry = tk.Entry(self.options, textvariable=self.key, show="•", font=(FONT, 11))
+            key_entry.accessibility_label = "OpenAI API key"
+            key_entry.pack(fill="x", pady=(0, 5))
         else:
             self.text(self.options, "These voices read aloud on your computer, including when you’re offline.", 10, MUTED)
         self.button(self.options, "Hear a preview", self.preview)
@@ -317,18 +330,50 @@ class DesktopSetup(tk.Toplevel):
     def trial(self):
         self.words = tk.StringVar(self, "Open VS Code")
         entry = tk.Entry(self.body, textvariable=self.words, font=(FONT, 14), relief="solid", bd=1)
+        entry.accessibility_label = "Your first request"
         entry.pack(fill="x", ipady=7, pady=(0, 8))
         entry.bind("<Return>", lambda _: self.try_request())
-        self.button(self.body, "Try this request", self.try_request, primary=True)
+        bar = tk.Frame(self.body, bg=WHITE)
+        bar.pack(fill="x")
+        self.button(bar, "Try this request", self.try_request, primary=True, side="left")
+        self.talk = self.button(bar, "Ask by voice", self.speak_request, side="left")
         self.text(self.body, "After setup, click Sprout to type. Hold Ctrl + Shift + F8 to speak." if self.app.window_shortcut.quick_enabled
                   else "After setup, click Sprout to type or use the microphone in chat.", 10, MUTED)
 
-    def try_request(self):
+    def speak_request(self):
+        if self.app.rec.active and (self.trial_process is None or self.trial_process is not self.app.rec.question):
+            self.message.set("Finish your other recording before asking Pip.")
+            return
+        generation = self.generation
+        def current():
+            return self.app.setup_window is self and self.generation == generation
+        def notice(message):
+            if current():
+                self.message.set(str(message))
+        def received(words):
+            if current():
+                self.words.set(words)
+                self.try_request(aloud=True)
+        self.app.record_question(True, notice, on_transcript=received)
+        self.trial_process = self.app.rec.question
+        self.talk.configure(text="Stop and ask" if self.trial_process else "Ask by voice")
+
+    def end_trial(self):
+        if self.trial_process is not None and self.app.rec.question is self.trial_process:
+            self.app.rec.cancel()
+            self.app.mic_mode = ""
+            self.app.record_flag.configure(text="")
+            self.app.aloud_button.configure(text="Ask aloud")
+        self.trial_process = None
+
+    def try_request(self, aloud=False):
         words = self.words.get().strip()
         generation = self.generation
         def report(message, *args):
             if self.app.setup_window is self and generation == self.generation:
                 self.message.set(str(message))
+                if aloud:
+                    self.app.answer(str(message), aloud=True, kind=None)
         self.message.set("Checking…")
         try:
             if words and self.app.actions.handle(words, report):
@@ -338,6 +383,7 @@ class DesktopSetup(tk.Toplevel):
             report(exc)
 
     def move(self, delta):
+        self.end_trial()
         if self.page == 2 and delta == 1 and not self.app.j.get("screen_help"):
             self.app.j.set("screen_help", "off")
         if self.page == 4 and delta == 1:
@@ -360,6 +406,7 @@ class DesktopSetup(tk.Toplevel):
 
     def close(self):
         self.stop_check()
+        self.end_trial()
         self.app.setup_window = None
         self.destroy()
         if not self.app.closed:

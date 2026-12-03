@@ -94,6 +94,22 @@ class DesktopSetupTest(unittest.TestCase):
         self.app.setup_window.reset_practice()
         self.assertEqual(self.app.j.get("setup_heard"), "0")
 
+    def test_spoken_trial_opens_the_app_only_while_trial_is_visible(self):
+        self.app.j.set("setup_step", "5")
+        self.app.open_setup()
+        guide = self.app.setup_window
+        with patch.object(self.app, "record_question") as record, patch("windows_actions.open_editor") as launch, \
+             patch.object(self.app, "speak_reply") as speak:
+            guide.speak_request()
+            received = record.call_args.kwargs["on_transcript"]
+            received("Open VS Code")
+            launch.assert_called_once_with(None)
+            speak.assert_called_once()
+            self.assertEqual(guide.words.get(), "Open VS Code")
+            guide.close()
+            received("Open VS Code")
+            self.assertEqual(launch.call_count, 1)
+
 
 class VoiceChoiceTest(unittest.TestCase):
     def test_cloud_contract_and_failed_key(self):

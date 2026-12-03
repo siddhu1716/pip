@@ -14,7 +14,9 @@ open "$out/Pip.app"
 
 On a fresh Mac the native Sprout preview opens immediately. Choose **Pip → Set up full desktop…** from the menu bar. Setup uses Python 3.12 or later with Tk, installs the desktop packages, then downloads the pinned llama.cpp, Qwen vision, Piper, Whisper and wake models. Allow several gigabytes of disk space. Reopen Pip when setup finishes. From a source checkout, the same installer is `macos/setup_desktop.command`.
 
-On first use the full desktop imports local preview notes, links, the checkpoint, and focus history. It keeps the preview database in `~/Library/Application Support/Pip/MacPreview`. The full desktop stores its journal and media in `~/Library/Application Support/Pip/DeskBuddyPersonal`. The profile encryption key lives in the login Keychain.
+On first use the full desktop introduces Sprout and offers microphone, screen and window-control permissions. Practice “Hey Pip” three times, preview an on-device or cloud voice, then type or speak “open VS Code” to try it. Reopen the guide from the desk or Sprout’s menu.
+
+The full desktop imports local preview notes, links, the checkpoint, and focus history. It keeps the preview database in `~/Library/Application Support/Pip/MacPreview`. The full desktop stores its journal and media in `~/Library/Application Support/Pip/DeskBuddyPersonal`. The profile encryption key lives in the login Keychain.
 
 ## Use Sprout
 
