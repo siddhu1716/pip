@@ -21,6 +21,19 @@ class NativeAppDiscoveryTests(unittest.TestCase):
             shell.return_value.NameSpace.return_value.Items.return_value = apps
             self.assertEqual(actions._read_windows_apps(), [{"Name": "Sketch Blue", "AppID": "Contoso.Sketch!blue"}])
 
+    def test_reuses_an_apartment_owned_by_the_caller(self):
+        import pythoncom
+        import winerror
+
+        changed = pythoncom.com_error(winerror.RPC_E_CHANGED_MODE, "Already initialized", None, None)
+        with patch.object(pythoncom, "CoInitializeEx", side_effect=changed), \
+             patch.object(pythoncom, "CoUninitialize") as release, \
+             patch("win32com.client.dynamic.Dispatch") as shell, \
+             patch.object(actions.subprocess, "run", side_effect=AssertionError("unexpected PowerShell discovery")):
+            shell.return_value.NameSpace.return_value.Items.return_value = [SimpleNamespace(Name="Sketch", Path="blue")]
+            self.assertEqual(actions._read_windows_apps(), [{"Name": "Sketch", "AppID": "blue"}])
+            release.assert_not_called()
+
     def test_unavailable_shell_folder_uses_windows_fallback(self):
         with patch("win32com.client.dynamic.Dispatch") as shell, \
              patch.object(actions.subprocess, "run", return_value=catalog(("Sketch", "blue"))):
