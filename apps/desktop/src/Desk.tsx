@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ProjectWork } from "./ProjectWork";
-import { ProfileImport } from "./ProfileImport";
+import { ImportedSave, ProfileImport } from "./ProfileImport";
+import { profile } from "./work";
+import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
 import type { Screenshot, Selection } from "./library";
 import sprout from "../../../website/dist/assets/sprout-wave.webp";
@@ -90,8 +92,13 @@ function CaptureForm({ onSaved }: { onSaved: () => void }) {
 
 type SearchState =
   | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; items: Screenshot[] };
+  | { kind: "ready"; items: (Screenshot | LegacyItem)[]; errors: string[] };
+
+function savedTime(item: Screenshot | LegacyItem) {
+  if ("captureId" in item) return item.createdAt * 1000;
+  const time = Date.parse(item.added);
+  return Number.isFinite(time) ? time : -Infinity;
+}
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -135,7 +142,7 @@ function Result({ item, query }: { item: Screenshot; query: string }) {
   );
 }
 
-function SavedScreenshots({ query, setQuery, revision }: {
+function SavedLibrary({ query, setQuery, revision }: {
   query: string; setQuery: (value: string) => void; revision: number;
 }) {
   const [state, setState] = useState<SearchState>({ kind: "loading" });
@@ -145,12 +152,17 @@ function SavedScreenshots({ query, setQuery, revision }: {
     let active = true;
     const timer = window.setTimeout(async () => {
       setState({ kind: "loading" });
-      try {
-        const items = await library.search(query.trim());
-        if (active) setState({ kind: "ready", items });
-      } catch (cause) {
-        if (active) setState({ kind: "error", message: errorMessage(cause, "Couldn’t read your saved screenshots.") });
-      }
+      const term = query.trim();
+      const [captures, imported] = await Promise.allSettled([library.search(term), profile.search(term)]);
+      if (!active) return;
+      const items: (Screenshot | LegacyItem)[] = [];
+      const errors = [];
+      if (captures.status === "fulfilled") items.push(...captures.value);
+      else errors.push(errorMessage(captures.reason, "Couldn’t read your saved screenshots."));
+      if (imported.status === "fulfilled") items.push(...imported.value);
+      else errors.push(errorMessage(imported.reason, "Couldn’t read your imported saves."));
+      items.sort((left, right) => savedTime(right) - savedTime(left));
+      setState({ kind: "ready", items, errors: [...new Set(errors)] });
     }, query.trim() ? 140 : 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [query, revision, retry]);
@@ -158,27 +170,30 @@ function SavedScreenshots({ query, setQuery, revision }: {
   return (
     <section className="library" aria-labelledby="library-heading">
       <div className="section-heading">
-        <h2 id="library-heading">Saved screenshots</h2>
+        <h2 id="library-heading">Saved items</h2>
         {state.kind === "ready" && <span className="count" aria-label={`${state.items.length} results`}>{state.items.length}</span>}
       </div>
       <label className="search-field">
         <span aria-hidden="true" className="search-icon" />
         <span className="sr-only">Search saved screenshots</span>
-        <input type="search" value={query} placeholder="Search by reason, project or filename"
+        <input type="search" value={query} aria-describedby="library-contents" placeholder="Search by reason, project or filename"
                onChange={event => setQuery(event.target.value)} />
       </label>
-      {state.kind === "loading" && <p className="working" role="status">Looking for screenshots…</p>}
-      {state.kind === "error" && <div className="search-error">
-        <p role="alert">{state.message}</p>
+      <span className="sr-only" id="library-contents">Includes screenshots, imported notes, links and media.</span>
+      {state.kind === "loading" && <p className="working" role="status">Looking for saved items…</p>}
+      {state.kind === "ready" && state.errors.length > 0 && <div className="search-error">
+        {state.errors.map(message => <p key={message} role="alert">{message}</p>)}
         <button type="button" className="choose-button" onClick={() => setRetry(retry + 1)}>Try again</button>
       </div>}
       {state.kind === "ready" && (
         state.items.length > 0
-          ? <div className="results">{state.items.map(item => <Result key={item.captureId} item={item} query={query} />)}</div>
-          : <div className="empty-state" role="status">
+          ? <div className="results">{state.items.map(item => "captureId" in item
+              ? <Result key={"capture:" + item.captureId} item={item} query={query} />
+              : <ImportedSave key={item.importId + ":" + item.id} item={item} query={query} />)}</div>
+          : state.errors.length === 0 && <div className="empty-state" role="status">
               <span aria-hidden="true" className="empty-picture"><span /></span>
               <h3>{query.trim() ? "No matching screenshots" : "No screenshots saved yet"}</h3>
-              <p>{query.trim() ? "Try another word from the reason, project or filename." : "Choose a screenshot and add a reason to start your collection."}</p>
+              <p>{query.trim() ? "Try another word from a saved item’s reason, project or source." : "Choose a screenshot or bring in earlier saves with Profile import."}</p>
             </div>
       )}
     </section>
@@ -219,7 +234,7 @@ export function Desk() {
         </div>
         <div className="workspace" hidden={view !== "Screenshots"}>
           <CaptureForm onSaved={() => { setQuery(""); setRevision(value => value + 1); }} />
-          <SavedScreenshots query={query} setQuery={setQuery} revision={revision} />
+          {view === "Screenshots" && <SavedLibrary query={query} setQuery={setQuery} revision={revision} />}
         </div>
         {view === "Project work" && <ProjectWork />}
         {view === "Profile import" && <ProfileImport />}

@@ -3,7 +3,7 @@ import { errorMessage } from "./library";
 import { profile } from "./work";
 import type { ImportSummary, LegacyItem } from "./work";
 
-function ImportedSave({ item, query }: { item: LegacyItem; query: string }) {
+export function ImportedSave({ item, query }: { item: LegacyItem; query: string }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const kind = item.kind.toLowerCase();

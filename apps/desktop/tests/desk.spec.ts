@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.removeItem("fixture.fail");
           throw "The library is busy. Try again.";
         }
+        if (command === "search_legacy_items") return [];
         if (command === "pick_screenshot") {
           if (sessionStorage.getItem("fixture.cancel")) return null;
           return { token: "chosen-file", filename: "hinge.png" };
