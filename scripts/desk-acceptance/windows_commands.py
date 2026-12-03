@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import time
 from contextlib import closing
 import uuid
 
@@ -117,10 +118,14 @@ def exercise(executable, work, picker_folder, evidence):
 
     env = provider_stores(work)
 
-    def check(enabled):
+    def check(enabled, accounting_job=None):
         with launch(
-            executable, work / "commands-webview", picker_folder, extra_env=env
-        ) as (desk, _, _):
+            executable,
+            work / "commands-webview",
+            picker_folder,
+            extra_env=env,
+            accounting_job=accounting_job,
+        ) as (desk, pid, _):
             press_button(desk, "Commands and sessions")
             if not enabled:
                 for name in (
@@ -185,10 +190,22 @@ def exercise(executable, work, picker_folder, evidence):
                 if os.environ.get("PIP_QA_EDITOR"):
                     from windows_spoken_launch import exercise as spoken_launch
 
+                    measure_tracking_idle(accounting_job, pid, evidence)
                     spoken_launch(port, work, evidence)
 
     check(False)
-    check(True)
+    import win32job
+
+    job = (
+        win32job.CreateJobObject(None, "pip-desk-accounting-" + str(uuid.uuid4()))
+        if os.environ.get("PIP_QA_EDITOR")
+        else None
+    )
+    try:
+        check(True, job)
+    finally:
+        if job is not None:
+            job.Close()
     (evidence / "windows-coding-sessions.json").write_text(
         json.dumps(
             {
@@ -200,3 +217,60 @@ def exercise(executable, work, picker_folder, evidence):
             }
         )
     )
+
+
+def measure_tracking_idle(job, pid, evidence):
+    import win32api
+    import win32job
+    from win32com.client import GetObject
+
+    rows = [
+        (int(p.ProcessId), int(p.ParentProcessId), p.Name.lower())
+        for p in GetObject("winmgmts:").ExecQuery(
+            "SELECT ProcessId,ParentProcessId,Name FROM Win32_Process"
+        )
+    ]
+    owned = {pid}
+    while True:
+        children = {p for p, parent, _ in rows if parent in owned}
+        if children <= owned:
+            break
+        owned.update(children)
+    webviews = [p for p, _, name in rows if p in owned and name == "msedgewebview2.exe"]
+    if not webviews:
+        raise AssertionError("No WebView2 process joined the Desk")
+    for p in webviews:
+        handle = win32api.OpenProcess(0x1000, False, p)
+        try:
+            if not win32job.IsProcessInJob(handle, job):
+                raise AssertionError(
+                    "An installed WebView process is outside the accounting job"
+                )
+        finally:
+            handle.Close()
+
+    def accounting():
+        value = win32job.QueryInformationJobObject(
+            job, win32job.JobObjectBasicAccountingInformation
+        )
+        return value["TotalKernelTime"] + value["TotalUserTime"], value[
+            "TotalProcesses"
+        ]
+
+    initial, count = accounting()
+    started = time.perf_counter()
+    time.sleep(65)
+    ticks, final_count = accounting()
+    elapsed = time.perf_counter() - started
+    result = {
+        "seconds": round(elapsed, 2),
+        "percent_of_one_core": (ticks - initial) / 1e7 / elapsed * 100,
+        "new_processes": final_count - count,
+        "providers_enabled": 4,
+        "indexed_sessions": 200,
+        "scope": "Windows job CPU includes Desk, WebView2 and short-lived discovery descendants",
+    }
+    (evidence / "windows-session-idle.json").write_text(json.dumps(result, indent=2))
+    print("Installed tracker idle CPU", result, flush=True)
+    if result["percent_of_one_core"] >= 2:
+        raise AssertionError("Idle session tracking used at least 2% of one core")

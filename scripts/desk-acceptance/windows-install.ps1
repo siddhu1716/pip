@@ -29,6 +29,9 @@ if ($format -eq 'nsis') {
 if ($setup.ExitCode -notin 0,3010) { throw "$format installer exited with $($setup.ExitCode)" }
 $app = Get-Item -LiteralPath (Join-Path $install 'pip-desktop.exe')
 Write-Output "Installed $format on native $architecture at $($app.FullName)"
+$platform = & "$install/providers/python.exe" -I -c 'import sysconfig; import sherpa_onnx; print(sysconfig.get_platform())'
+$expectedPython = if ($architecture -eq 'arm64') { 'win-arm64' } else { 'win-amd64' }
+if ($LASTEXITCODE -ne 0 -or $platform -ne $expectedPython) { throw "Speech runtime architecture $platform, expected $expectedPython." }
 python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($architecture -eq 'x64' -and $format -eq 'msi') {

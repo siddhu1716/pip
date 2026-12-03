@@ -30,8 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, bundle: 'nsis,msi'}
-          - {name: Windows ARM64, os: windows-latest, target: aarch64-pc-windows-msvc, bundle: 'nsis,msi'}
+          - {name: Windows x64, os: windows-latest, arch: x64, target: x86_64-pc-windows-msvc, bundle: 'nsis,msi'}
+          - {name: Windows ARM64, os: windows-11-arm, arch: arm64, target: aarch64-pc-windows-msvc, bundle: 'nsis,msi'}
           - {name: Universal Mac, os: macos-latest, target: universal-apple-darwin, bundle: dmg}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
@@ -51,11 +51,14 @@ jobs:
         if: runner.os == 'Windows'
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.arch }}
       - name: Test and bundle local session discovery
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          python -m pip install -r apps/desktop/provider/requirements.txt
+          # The SDK's public session-list API is Python. Its source distribution
+          # avoids downloading the bundled agent executable and supports native ARM.
+          python -m pip install --no-binary claude-agent-sdk -r apps/desktop/provider/requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m unittest discover -s apps/desktop/provider
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

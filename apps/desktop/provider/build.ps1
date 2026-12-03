@@ -8,7 +8,7 @@ $speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Spee
 if (!$speech) { throw 'The Windows desktop speech assembly is missing.' }
 & $compiler /nologo /optimize+ /platform:anycpu "/reference:$($speech.FullName)" "/out:$dist/PipSpeech.exe" (Join-Path $PSScriptRoot 'SpeechWorker.cs')
 if ($LASTEXITCODE) {exit $LASTEXITCODE}
-& "$dist/python.exe" -I -c 'from claude_agent_sdk import list_sessions; import yaml, sqlite3'
+& "$dist/python.exe" -I -c 'from claude_agent_sdk import list_sessions; import yaml, sqlite3, sherpa_onnx'
 if ($LASTEXITCODE) {exit $LASTEXITCODE}
 & $compiler /nologo /optimize+ /platform:anycpu /reference:System.Web.Extensions.dll "/out:$dist/PipApps.exe" (Join-Path $PSScriptRoot 'AppCatalog.cs')
 exit $LASTEXITCODE

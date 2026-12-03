@@ -141,9 +141,9 @@ def bench(worker, repeats, engine):
         ):
             for voice in speaker.GetVoices():
                 if not any(
-                    int(l, 16) & 0x3FF == 9
-                    for l in voice.GetAttribute("Language").split(";")
-                    if l
+                    int(language, 16) & 0x3FF == 9
+                    for language in voice.GetAttribute("Language").split(";")
+                    if language
                 ):
                     continue
                 speaker.Voice = voice

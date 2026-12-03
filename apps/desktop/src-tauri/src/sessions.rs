@@ -17,6 +17,7 @@ pub struct Sessions {
     profile: PathBuf,
     reader: PathBuf,
     scan: Mutex<()>,
+    watches: Mutex<crate::provider_watch::Watches>,
     cached: Mutex<HashMap<String, Value>>,
     notices: Mutex<HashMap<String, String>>,
 }
@@ -43,6 +44,7 @@ impl Sessions {
             profile: profile.to_owned(),
             reader: resources.join("providers/python.exe"),
             scan: Mutex::default(),
+            watches: Mutex::default(),
             cached: Mutex::default(),
             notices: Mutex::default(),
         })
@@ -279,6 +281,11 @@ pub fn enable_session_source(
         return Err("Windows session discovery is available on Windows.".into());
     }
     let _scan = state.scan.lock().map_err(|_| "Reopen Pip.")?;
+    state
+        .watches
+        .lock()
+        .map_err(|_| "Reopen Pip.")?
+        .forget(source);
     if !enabled && source != Source::Codex {
         // Revocation must still stop collection if provider configuration is locked.
         let _ = state.configure_hooks(source, false);
@@ -300,16 +307,28 @@ pub fn enable_session_source(
     state.snapshot()
 }
 #[tauri::command(async)]
-pub fn refresh_sessions(state: State<'_, Sessions>) -> Result<Snapshot, String> {
+pub fn refresh_sessions(
+    state: State<'_, Sessions>,
+    force: Option<bool>,
+) -> Result<Snapshot, String> {
     let Ok(_scan) = state.scan.try_lock() else {
         return state.snapshot();
     };
-    let enabled = state.index.enabled().map_err(|e| e.to_string())?;
+    let mut enabled = state.index.enabled().map_err(|e| e.to_string())?;
+    {
+        let mut watches = state.watches.lock().map_err(|_| "Reopen Pip.")?;
+        enabled.retain(|source| watches.due(*source, force.unwrap_or(false)));
+    }
     std::thread::scope(|scope| {
         for source in enabled {
             let state = &state;
             scope.spawn(move || {
-                let notice = state.update(source).unwrap_or_else(|e| e);
+                let notice = state.update(source).unwrap_or_else(|e| {
+                    if let Ok(mut watches) = state.watches.lock() {
+                        watches.retry(source);
+                    }
+                    e
+                });
                 if let Ok(mut notes) = state.notices.lock() {
                     notes.insert(source.name().into(), notice);
                 }

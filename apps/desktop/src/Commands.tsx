@@ -135,12 +135,12 @@ export function Commands() {
         });
     }
   }
-  async function refresh() {
+  async function refresh(force = false) {
     if (refreshing.current || document.hidden) return;
     const token = revision.current;
     refreshing.current = true;
     try {
-      const result = await invoke<Snapshot>("refresh_sessions");
+      const result = await invoke<Snapshot>("refresh_sessions", { force });
       if (live.current && revision.current === token) setData(result);
     } catch (e) {
       if (live.current)
@@ -547,7 +547,7 @@ export function Commands() {
           className="choose-button"
           onClick={() => {
             setFilter({ attention: false });
-            void refresh();
+            void refresh(true);
           }}
         >
           Show all and refresh

@@ -8,6 +8,7 @@ use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 
 mod continuity;
+mod provider_watch;
 mod router;
 mod sessions;
 mod whisper;

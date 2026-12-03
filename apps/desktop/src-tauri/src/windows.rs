@@ -1,5 +1,5 @@
 use crate::sessions::run_child;
-use pip_core::sessions::{Observation, Source, Status};
+use pip_core::sessions::{Observation, Source};
 use serde::Deserialize;
 use std::{
     env,
@@ -49,6 +49,7 @@ type Catalog = Mutex<Option<(Instant, Vec<App>)>>;
 static APPS: OnceLock<Catalog> = OnceLock::new();
 fn launch_named(name: &str, app: &tauri::AppHandle) -> Result<String, String> {
     use tauri::Manager;
+    let normalized = name.to_lowercase();
     let mut cache = APPS
         .get_or_init(Mutex::default)
         .lock()
@@ -75,7 +76,14 @@ fn launch_named(name: &str, app: &tauri::AppHandle) -> Result<String, String> {
         if let Some((_, apps)) = cache.as_ref() {
             let matches: Vec<_> = apps
                 .iter()
-                .filter(|app| app.name.eq_ignore_ascii_case(name))
+                .filter(|app| {
+                    app.name.eq_ignore_ascii_case(name)
+                        || (normalized == "visual studio code"
+                            && (app
+                                .name
+                                .eq_ignore_ascii_case("Microsoft Visual Studio Code")
+                                || app.id.eq_ignore_ascii_case("Microsoft.VisualStudioCode")))
+                })
                 .collect();
             let matches = if matches.is_empty() {
                 apps.iter()
@@ -84,7 +92,7 @@ fn launch_named(name: &str, app: &tauri::AppHandle) -> Result<String, String> {
                             && a.name
                                 .to_lowercase()
                                 .split_whitespace()
-                                .any(|w| w == name.to_lowercase())
+                                .any(|w| w == normalized)
                     })
                     .collect()
             } else {
@@ -125,8 +133,20 @@ pub fn launch_app(app: tauri::AppHandle, name: String) -> Result<String, String>
         return Err("Say an app or folder name.".into());
     }
     let target = name.to_lowercase();
-    if ["vs code", "vscode", "visual studio code", "code"].contains(&target.as_str()) {
-        Command::new(editor().ok_or("I couldn’t find VS Code on this PC.")?)
+    if [
+        "vs code",
+        "v.s. code",
+        "vs. code",
+        "vscode",
+        "visual studio code",
+        "code",
+    ]
+    .contains(&target.as_str())
+    {
+        let Some(executable) = editor() else {
+            return launch_named("Visual Studio Code", &app);
+        };
+        Command::new(executable)
             .spawn()
             .map_err(|_| "Windows couldn’t open VS Code.")?;
         return Ok("Opening VS Code.".into());
@@ -165,6 +185,41 @@ pub fn open_project(project: &str) -> Result<String, String> {
     Ok("Opening the project folder.".into())
 }
 
+#[derive(Deserialize)]
+struct ClaudeRuntime {
+    #[serde(rename = "sessionId")]
+    session: Option<String>,
+    cwd: String,
+    kind: String,
+    id: Option<String>,
+}
+
+fn claude_reopen_args(
+    roster: &[ClaudeRuntime],
+    id: &str,
+    project: &Path,
+) -> Result<Vec<String>, String> {
+    if let Some(runtime) = roster.iter().find(|r| r.session.as_deref() == Some(id)) {
+        if runtime.kind == "background" {
+            if let Some(job) = runtime.id.as_deref().filter(|s| {
+                s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+                    && s.len() <= 64
+                    && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            }) {
+                return Ok(vec!["attach".into(), job.into()]);
+            }
+        }
+        return Err("This session is already open in its Claude terminal.".into());
+    }
+    if roster
+        .iter()
+        .any(|r| r.session.is_none() && r.cwd.eq_ignore_ascii_case(&project.to_string_lossy()))
+    {
+        return Err("Claude has a live session in this project without a session ID. Use its existing terminal.".into());
+    }
+    Ok(vec!["--resume".into(), id.into()])
+}
+
 pub fn reopen(row: &Observation) -> Result<String, String> {
     if !cfg!(windows) {
         return Err("Reopen this session on its Windows PC.".into());
@@ -181,17 +236,9 @@ pub fn reopen(row: &Observation) -> Result<String, String> {
     } else {
         let project = local_project(&row.project)
             .ok_or("The session’s original project folder is unavailable.")?;
-        let (exe, args) = match row.source {
-            Source::Claude
-                if matches!(
-                    row.status,
-                    Status::Working | Status::NeedsInput | Status::Unknown
-                ) =>
-            {
-                ("claude.exe", vec!["attach", id.as_str()])
-            }
-            Source::Claude => ("claude.exe", vec!["--resume", id.as_str()]),
-            Source::Copilot => ("copilot.exe", vec!["--resume", id.as_str()]),
+        let exe = match row.source {
+            Source::Claude => "claude.exe",
+            Source::Copilot => "copilot.exe",
             _ => return Err("Unknown provider.".into()),
         };
         let mut paths = Vec::new();
@@ -211,6 +258,18 @@ pub fn reopen(row: &Observation) -> Result<String, String> {
             .map(|p| p.join(exe))
             .find(|p| p.is_file())
             .ok_or("Install the provider CLI to reopen this session.")?;
+        let args = if row.source == Source::Claude {
+            let mut probe = Command::new(&binary);
+            probe.current_dir(project).args(["agents", "--json"]);
+            let unavailable = "Claude could not verify which terminal owns this session.";
+            let bytes =
+                run_child(probe, vec![], Duration::from_secs(5)).map_err(|_| unavailable)?;
+            let roster: Vec<ClaudeRuntime> =
+                serde_json::from_slice(&bytes).map_err(|_| unavailable)?;
+            claude_reopen_args(&roster, &id, project)?
+        } else {
+            vec!["--resume".to_owned(), id]
+        };
         let mut proc = Command::new(binary);
         #[cfg(windows)]
         {
@@ -223,6 +282,33 @@ pub fn reopen(row: &Observation) -> Result<String, String> {
             .map_err(|_| "The session could not be reopened.")?;
     }
     Ok("Opening the session in its provider.".into())
+}
+
+#[cfg(test)]
+mod reopen_tests {
+    use super::*;
+    #[test]
+    fn active_claude_session_uses_its_background_job_or_original_terminal() {
+        let dir = Path::new("C:/work");
+        let mut entry = ClaudeRuntime {
+            session: Some("session".into()),
+            cwd: "C:/work".into(),
+            kind: "background".into(),
+            id: Some("abc123".into()),
+        };
+        assert_eq!(
+            claude_reopen_args(std::slice::from_ref(&entry), "session", dir).unwrap(),
+            ["attach", "abc123"]
+        );
+        entry.kind = "interactive".into();
+        assert!(claude_reopen_args(std::slice::from_ref(&entry), "session", dir).is_err());
+        entry.session = None;
+        assert!(claude_reopen_args(&[entry], "session", dir).is_err());
+        assert_eq!(
+            claude_reopen_args(&[], "session", dir).unwrap(),
+            ["--resume", "session"]
+        );
+    }
 }
 
 fn speech_worker(app: &tauri::AppHandle, mode: &str) -> Result<Command, String> {

@@ -91,7 +91,7 @@ def offline(executable):
 
 
 @contextmanager
-def launch(executable, webview_profile, picker_folder, *, startup_sample=None, extra_env=None):
+def launch(executable, webview_profile, picker_folder, *, startup_sample=None, extra_env=None, accounting_job=None):
     browser_args = "--force-renderer-accessibility=complete"
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
         with socket.socket() as probe:
@@ -105,6 +105,9 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
         env.update(extra_env)
     started = time.perf_counter()
     process = subprocess.Popen([executable], env=env, cwd=picker_folder)
+    if accounting_job is not None:
+        import win32job
+        win32job.AssignProcessToJobObject(accounting_job, int(process._handle))
     dispatched = time.perf_counter()
     win = Desktop(backend="win32").window(process=process.pid, title="Pip Desk")
     try:
