@@ -19,7 +19,7 @@ final class FullDesktop: NSObject, NSApplicationDelegate {
         item.button?.title = "Pip"
         let menu = NSMenu()
         for (title, selector) in [("Show Sprout", #selector(showPet)), ("Open desk", #selector(showDesk)),
-                                  ("Quit Pip", #selector(quit))] {
+                                  ("Set up full desktop…", #selector(setUp)), ("Quit Pip", #selector(quit))] {
             menu.addItem(withTitle: title, action: selector, keyEquivalent: "").target = self
         }
         item.menu = menu
@@ -52,6 +52,9 @@ final class FullDesktop: NSObject, NSApplicationDelegate {
 
     @objc private func showPet() { if ready && worker.isRunning { kill(worker.processIdentifier, SIGUSR1) } }
     @objc private func showDesk() { if ready && worker.isRunning { kill(worker.processIdentifier, SIGUSR2) } }
+    @objc private func setUp() {
+        NSWorkspace.shared.open(script.deletingLastPathComponent().appendingPathComponent("setup_desktop.command"))
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

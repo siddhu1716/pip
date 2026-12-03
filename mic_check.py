@@ -133,7 +133,7 @@ class MicrophoneCheck(tk.Toplevel):
         mode = keyword.CAREFUL if self.careful.get() else keyword.STANDARD
         if mode == keyword.CAREFUL and not keyword.installed():
             self.careful.set(False)
-            self.status.set("Run the desktop setup to use the Careful wake filter.")
+            self.status.set(f"{keyword.SETUP_ACTION} to use the Careful wake filter.")
             return
         self.app.j.set("wake_filter", mode)
         self.app.wake.mode = mode
@@ -153,7 +153,7 @@ class MicrophoneCheck(tk.Toplevel):
             self.status.set("Finish the current capture or voice turn, then start the check.")
             return
         if not keyword.installed():
-            self.status.set("Run the desktop setup to install the local wake model.")
+            self.status.set(f"{keyword.SETUP_ACTION} to install the local wake model.")
             return
         self.app.pause_wake()
         command = [sys.executable, str(Path(__file__).resolve()), "--owner", str(os.getpid()),

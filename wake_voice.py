@@ -57,9 +57,9 @@ class WakeListener:
                     command += ["--wave",str(wake_wave)]
             else:
                 if sys.platform == "darwin":
-                    raise OSError("Install the English wake model with the Mac desktop setup.")
+                    raise OSError(f"{wake_keyword.SETUP_ACTION} to install the English wake model.")
                 if self.mode == wake_keyword.CAREFUL:
-                    raise OSError("Run Set up Pip.cmd to use the Careful wake filter.")
+                    raise OSError(f"{wake_keyword.SETUP_ACTION} to use the Careful wake filter.")
                 command = native + (["-WakeWave",str(wake_wave)] if wake_wave else [])
             detector = launch(command)
         except OSError as error:

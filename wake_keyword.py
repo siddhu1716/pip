@@ -21,6 +21,7 @@ BLOCK = 640
 STANDARD = "standard"
 CAREFUL = "careful"
 MODES = (STANDARD, CAREFUL)
+SETUP_ACTION = "Choose Set up full desktop… in the Pip menu" if sys.platform == "darwin" else "Run Set up Pip.cmd"
 
 
 def block_size(mode):

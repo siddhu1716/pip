@@ -15,6 +15,7 @@ from wake_voice import WakeListener, launch
 
 SAMPLES = Path(__file__).parent / "fixtures" / "wake"
 MIC_CHECK = SAMPLES.parents[2] / "mic_check.py"
+SETUP_NAME = "Set up full desktop…" if sys.platform == "darwin" else "Set up Pip.cmd"
 
 
 class WakeFilterSetupTest(unittest.TestCase):
@@ -26,7 +27,7 @@ class WakeFilterSetupTest(unittest.TestCase):
         spawn.assert_not_called()
         _, generation, (kind, message) = events.get_nowait()
         self.assertEqual((generation, kind), (listener.generation, "error"))
-        self.assertIn("Set up Pip.cmd", message)
+        self.assertIn(SETUP_NAME, message)
 
 
 @unittest.skipUnless(installed(), "Install Pip's English wake pack for filter acceptance.")
@@ -59,7 +60,7 @@ class WakeFilterTest(unittest.TestCase):
                     panel.filter.invoke()
                     self.assertFalse(panel.careful.get())
                     self.assertEqual(app.wake.mode, STANDARD)
-                    self.assertIn("Set up Pip.cmd", panel.status.get())
+                    self.assertIn(SETUP_NAME, panel.status.get())
                 panel.filter.invoke()
                 self.assertEqual(app.j.get("wake_filter"), CAREFUL)
                 self.assertIsNone(app.wake.process)
