@@ -1,5 +1,13 @@
 # Pip v0.4 Windows acceptance
 
+## Desktop prototype handoff
+
+On 3 December 2026, candidate `0bab014` on `codex/windows` included the Mac and iPhone work through `a07f43b`. Windows opened VS Code from the setup guide and named an unavailable app in its reply. This PC listed Microsoft David and Zira alongside Sprout and produced a playable local WAV. A spoken fixture passed the wake check and a similar-sounding phrase failed. The cloud request, response format and rejected-key message used a test connection. [Six setup screens](validation/desktop-first-run.png) · [Windows acceptance run](https://github.com/siddhu1716/pip/actions/runs/47151303246)
+
+All 100 Windows desktop tests and the Edge offline capture test passed. The universal Mac application passed acceptance on Intel and Apple Silicon. The Apple Silicon fresh-install check installed the full desktop and confirmed that the local answer model started. The iPhone simulator passed offline focus, recovery and reconnect with the same application sources. [Mac build and installer](https://github.com/siddhu1716/pip/actions/runs/47151304135) · [iPhone simulator](https://github.com/siddhu1716/pip/actions/runs/47145248978) · [Windows screen reader](https://github.com/siddhu1716/pip/actions/runs/47145248852)
+
+The stock M5Stack StickS3 K150 firmware compiled. Hardware work starts with a USB-connected stock board and a passive dock tag. Test the idle and focus eyes and reconnect, then try two independently configured phones against the tag. Check microphone access, three human wake attempts, the chosen voice and a missing-app reply on each laptop. A live cloud preview needs the owner’s OpenAI API key. Check physical fit with the gauge before printing the full shell. [Apple device checklist](apple-acceptance.md) · [Fit gauge and shell](../wearable/body/README.md)
+
 ## Frozen release checks on 3 December 2026
 
 - Typed and spoken requests include “open VS Code”, “open Claude Code” and “open my project folder”. After Pip showed a saved note, “open that” returned its original text. With no selected item, “open this thing” prompted for a name and the single-word reply “VS Code” reached the launcher. Telegram understood “show me the latch link” and “can you find my torsion screenshot?”.

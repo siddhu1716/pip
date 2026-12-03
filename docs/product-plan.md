@@ -6,6 +6,7 @@ Pip helps a software engineer return to a project and protect the time to work o
 ### The experience we are building
 
 The first desktop launch walks through meeting Sprout, microphone access, screen help, three local wake-phrase checks, voice choice and one real app-opening request. Permission steps can be skipped and setup reopened from Sprout or the desk. On Mac the native preview offers to install the full desktop before this guide runs. [Six setup screens](validation/desktop-first-run.png) · [Desktop setup reference](voice-stack-review.md#the-first-run-flow)
+
 In the evening, send Pip a screenshot or a reel link and a few words about why it matters. Ask for it back in the same conversation. The next morning, tap the dock. On the laptop Sprout shows the next step and one relevant save. Choose to open the correct folder or coding session. On returning to the dock, finish phone focus and leave the next checkpoint.
 
 - **On the desk.** Give the physical Sprout expressive eyes and an obvious tap spot. Validate the gesture with a passive NFC tag before building the electronics.
@@ -18,7 +19,7 @@ The first release covers physical focus, capture and recall, return to a project
 Keep push-to-talk, explanations of a selected screen region, and meeting notes that a person explicitly starts or imports. Keep existing integrations available. Defer screen drawing, shopping, proactive wellness prompts and a wearable voice client. Continuous recording, private Instagram crawling and unrelated app automation are outside the frozen release. New ideas can be discussed after the acceptance gates close.
 
 ## What works today
-Branch evidence on 3 December 2026. Later test results belong in the [Windows acceptance record](https://github.com/siddhu1716/pip/blob/codex/windows/docs/acceptance.md) and the [Apple branch checks](https://github.com/siddhu1716/pip/actions?query=branch%3Acodex%2Fmacos-ios).
+The Windows and Apple desktop tracks are combined in prototype candidate `0bab014`. The sections below cover the frozen milestones. The December 3 handoff records the first-run results and the next physical checks. [Combined desktop acceptance](acceptance.md#desktop-prototype-handoff) · [Apple device checks](apple-acceptance.md)
 
 - **Windows.** Sprout restores checkpoints and timers, answers visual questions, opens folders and VS Code, and starts, resumes or checks linked Claude Code and Copilot sessions. Pip distinguishes a finished assistant turn from a completed task. An accepted dock tap survives restart. A test with two independent laptop profiles left the second owner’s session active when the first finished. [Desktop and dock checks](https://github.com/siddhu1716/pip/actions/runs/47099551283)
 - **macOS.** The developer build includes native capture, speech, Finder and Terminal actions. On `codex/macos-ios` at `0e68971`, the Apple track verified that relaunching the desktop restored the intended project, original screenshot, reason and linked coding session. Its M1 package check used an empty profile. Public signing and physical permissions checks remain open. [Apple acceptance record](https://github.com/siddhu1716/pip/blob/0e68971/docs/apple-acceptance.md)
