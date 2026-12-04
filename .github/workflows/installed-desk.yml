@@ -39,13 +39,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The receiver is packaged from outside the Tauri workspace. Compare every
+          # mapped file before treating an older build as identical to this checkout.
+          python - <<'PY' > "$RUNNER_TEMP/pip-package-inputs"
+          import json
+          from pathlib import Path
+          root = Path.cwd()
+          config = root / "apps/desktop/src-tauri/tauri.conf.json"
+          for source in json.loads(config.read_text())["bundle"]["resources"]:
+              print((config.parent / source).resolve().relative_to(root))
+          PY
+          mapfile -t resources < "$RUNNER_TEMP/pip-package-inputs"
           candidates=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/shared-desk.yml/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.head_sha,.event,.head_repository.full_name] | @tsv')
           while IFS=$'\t' read -r run sha event repo; do
             [[ -n "$run" && "$repo" == "$GITHUB_REPOSITORY" ]] || continue
             [[ "$event" == push || "$event" == workflow_dispatch ]] || continue
             [[ -z "$REQUESTED" || "$REQUESTED" == "$run" ]] || continue
             git merge-base --is-ancestor "$sha" HEAD || continue
-            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop website/dist/assets scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py || continue
+            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop website/dist/assets scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
             names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
             grep -qx Pip-Desk-x86_64-pc-windows-msvc <<< "$names" || continue
             grep -qx Pip-Desk-aarch64-pc-windows-msvc <<< "$names" || continue
