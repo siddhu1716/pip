@@ -40,7 +40,12 @@ try {
     if ($LASTEXITCODE) {throw 'The installed program is unavailable to the test user'}
     $identity = [PSCredential]::new("$env:COMPUTERNAME\$account", $password)
     $argsForWorker = @('-B', ('"{0}"' -f (Join-Path $driver 'windows_voice_profile.py')), ('"{0}"' -f $work))
-    $worker = Start-Process -FilePath $python -ArgumentList $argsForWorker -Credential $identity -LoadUserProfile -WindowStyle Hidden -WorkingDirectory $work -RedirectStandardError (Join-Path $work 'voice-stderr.log') -RedirectStandardOutput (Join-Path $work 'voice-stdout.log') -PassThru
+    $profileDir = Join-Path $work 'profile'
+    $privateTemp = Join-Path $local 'Temp'
+    $roaming = Join-Path $profileDir 'AppData/Roaming'
+    $null = New-Item -ItemType Directory -Path $privateTemp,$roaming -Force
+    $profileEnv = @{USERPROFILE=$profileDir;LOCALAPPDATA=$local;APPDATA=$roaming;TEMP=$privateTemp;TMP=$privateTemp}
+    $worker = Start-Process -FilePath $python -ArgumentList $argsForWorker -Credential $identity -LoadUserProfile -UseNewEnvironment -Environment $profileEnv -WindowStyle Hidden -WorkingDirectory $work -RedirectStandardError (Join-Path $work 'voice-stderr.log') -RedirectStandardOutput (Join-Path $work 'voice-stdout.log') -PassThru
     if (!$worker.WaitForExit(1320000)) {throw 'The standard-user voice test exceeded 22 minutes.'}
     if ($worker.ExitCode -ne 0 -or !(Test-Path -LiteralPath (Join-Path $work 'succeeded'))) {throw "Standard-user voice test failed with exit code $($worker.ExitCode)"}
 } finally {
