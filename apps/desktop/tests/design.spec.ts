@@ -37,6 +37,28 @@ for (const { width, scheme } of surfaces) {
   });
 }
 
+test("dark navigation keeps its label and selection colors in sync", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  await page.addInitScript(() => Object.assign(window, {
+    __TAURI_INTERNALS__: { invoke: async () => [] },
+  }));
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "Desk views" });
+  const first = navigation.getByRole("button", { name: "Screenshots" });
+  const next = navigation.getByRole("button", { name: "My day" });
+  const selectedColors = await first.evaluate(button => {
+    const style = getComputedStyle(button);
+    return [style.color, style.backgroundColor];
+  });
+  const colorsAfterSelection = await next.evaluate(async button => {
+    button.click();
+    await new Promise(requestAnimationFrame);
+    const style = getComputedStyle(button);
+    return [style.color, style.backgroundColor];
+  });
+  expect(colorsAfterSelection).toEqual(selectedColors);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`phone pairing and Android use the same ${scheme} palette`, async ({ page }) => {
     const css = await readFile(resolve(root, "phone_web/pip-theme.css"), "utf8");
