@@ -115,6 +115,20 @@ class PhoneLearning(unittest.TestCase):
         self.assertEqual(inbox.recall(7, "gradient")[1]["document"], "file4")
         self.assertIn("No matching", inbox.recall(8, "gradient")[1]["text"])
 
+    def test_imessage_processes_saved_shares_when_network_poll_fails(self):
+        from phone_learning import save_share
+        from phone_memory import main
+
+        deck = self.home / "lecture.pptx"
+        deck.write_bytes(slides())
+        ident = save_share(self.library, "iMessage", "", "", attachment=deck)
+        with patch("imessage_inbox.sync", side_effect=OSError("offline")):
+            with self.assertRaisesRegex(OSError, "offline"):
+                main(["--profile", str(self.home), "sync", "imessage"])
+        self.assertEqual(
+            self.library.search("gradient", topic="training")[0]["id"], ident
+        )
+
     def test_imessage_retries_without_loading_attachment_twice(self):
         from phone_learning import receive_imessage
 

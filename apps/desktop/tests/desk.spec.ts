@@ -111,5 +111,12 @@ test("the form and library remain reachable on a narrow viewport", async ({ page
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: "Project", exact: true })).toBeFocused();
   await expect(page.getByRole("searchbox")).toBeVisible();
+  const tabs = page.getByRole("navigation").getByRole("button");
+  for (const tab of await tabs.all()) {
+    const box = await tab.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

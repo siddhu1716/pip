@@ -28,6 +28,8 @@ Use `sync telegram` or `sync imessage` for a single pass. Closing a listener sto
 
 Receivers share one content-addressed store. The receipt, save metadata and work queue commit together. Text extraction can retry independently. Repeated deliveries reuse the original and search opens a verified viewer copy. Full-text search works offline. The default folder is `phone-inbox` under the Desk's application-data directory. A custom `--profile` is useful for tests and has its own inbox. Existing users of the older desktop pet keep its separate journal.
 
+For clip audio, install FFmpeg on the laptop's path and the local English Whisper pack. For optional visual descriptions, run the source receiver with the desktop Python dependencies (Pillow and imageio-ffmpeg) and the local vision server. The isolated Windows receiver ships without those optional image libraries.
+
 ### Choose the classifier
 
 | Setup option | When it runs |

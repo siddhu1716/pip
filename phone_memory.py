@@ -157,8 +157,10 @@ def main(args=None):
         from imessage_inbox import sync
 
         def receive():
-            count = sync(library, settings["sender"], settings["recipient"])
-            completed, failed = process_pending(library)
+            try:
+                count = sync(library, settings["sender"], settings["recipient"])
+            finally:
+                completed, failed = process_pending(library)
             return {
                 "receipts_seen": count,
                 "processed_locally": completed,
