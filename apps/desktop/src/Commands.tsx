@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CommandVoice } from "./CommandVoice";
 import { AssistantSetup } from "./AssistantSetup";
+import { readBriefing } from "./briefing";
 import { DraftReview, draftRequest, contacts, rememberContact } from "./Draft";
 import { nextWhatsAppTurn, type WhatsAppTurn } from "./whatsappVoice";
 import type { Draft } from "./Draft";
@@ -558,43 +559,7 @@ export function Commands({
         words,
       )
     ) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const yesterday = new Date(today);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const day = [
-        yesterday.getFullYear(),
-        String(yesterday.getMonth() + 1).padStart(2, "0"),
-        String(yesterday.getDate()).padStart(2, "0"),
-      ].join("-");
-      const includeMail = words.includes("briefing");
-      const [phone, email] = await Promise.allSettled([
-        invoke<string[]>("phone_brief", { day }),
-        includeMail
-          ? invoke<string[] | null>("gmail_brief", {
-              start: yesterday.getTime() / 1000,
-              end: today.getTime() / 1000,
-            })
-          : Promise.resolve(null),
-      ]);
-      const parts = [
-        phone.status === "rejected"
-          ? "Could not read yesterday’s phone saves."
-          : phone.value.length
-            ? "From yesterday’s phone saves: " + phone.value.join(". ") + "."
-            : "There are no phone saves from yesterday in this Pip inbox.",
-      ];
-      if (email.status === "rejected")
-        parts.push(
-          errorMessage(email.reason, "Could not check the connected inbox."),
-        );
-      else if (email.value)
-        parts.push(
-          email.value.length
-            ? "From Gmail: " + email.value.join(". ") + "."
-            : "No inbox messages from yesterday.",
-        );
-      report(parts.join(" "));
+      report(await readBriefing(words.includes("briefing")));
       return;
     }
     const explicitCloud = literal.match(/^ask (?:pip )?cloud[,: ]+(.+)$/is);

@@ -8,7 +8,7 @@ General questions use the local model by default. To use **Pip Cloud**, enter a 
 
 To include email, choose **Connect Gmail** and approve Google’s read-only consent screen. Builds without a configured Google desktop OAuth client first ask you to choose a Google Desktop client JSON file with the Gmail API enabled. Pip keeps the resulting grant in the OS credential store. A briefing looks up inbox subjects for yesterday and combines them with the phone recap on the laptop. **Disconnect Gmail** removes the local grant. You can revoke the Google grant under your account’s connected apps.
 
-For release qualification, test with a signed-in WhatsApp Desktop, a physical microphone, a personal provider key and a consenting Gmail test account. Scheduled morning delivery and automatic WhatsApp address-book discovery remain open.
+For an automatic recap, enable **Show a daily briefing** and choose a local time. Pip checks your paired phone inbox and connected Gmail at that time while the Desk is running, or once when you next open it that day. The recap appears in the Desk. Only the time and the last delivery date are saved. Release qualification still needs a signed-in WhatsApp Desktop, a physical microphone, a personal provider key and a consenting Gmail test account. WhatsApp address-book discovery remains open.
 
 ## Talk to Pip
 
@@ -21,7 +21,7 @@ Pip releases the microphone while it speaks and listens for a follow-up for five
 | Which coding sessions need me? | Reads the last verified status from the Windows providers you enabled. For several matches Pip names up to three sessions and their projects. Say “open the second one”. |
 | Open WhatsApp → text to Priya → I’ll be ten minutes late | Opens WhatsApp Desktop. Pip uses a name you previously saved, asks which Priya when names overlap, or asks you to speak and confirm an international number. “Yes and remember” saves that number on this device. The next utterance becomes a draft for that number. Review and send it in WhatsApp. |
 | What did I send you yesterday? | Reads the latest three distinct items sent to Pip through the paired iMessage or Telegram inbox on the previous local calendar day. |
-| Give me my morning briefing | Includes those phone saves and up to three inbox subjects if you explicitly connected Gmail. The recap runs when you ask. |
+| Give me my morning briefing | Includes those phone saves and up to three inbox subjects if you explicitly connected Gmail. Ask at any time, or set a daily delivery time in **Set up Pip**. |
 | Tell Maya on WhatsApp I’ll be ten minutes late | Opens an editable draft in Pip. Supply Maya’s international number once and optionally remember it on this device. Opening the WhatsApp link shares the phone number and draft with WhatsApp. You send it there. |
 | Ask Claude Code to review these changes | Prepares a prompt for a new conversation. The destination needs a registered app link. You can copy the text if an app link is unavailable. “Dictate …” prepares text for pasting into another app. |
 | Remind me to stretch in 20 minutes | Saves the reminder on this computer. Pip Desk shows due reminders while running, signals its background window when a reminder comes due, and shows outstanding reminders on relaunch. Fully quitting the Desk pauses alerts. |
