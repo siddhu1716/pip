@@ -51,6 +51,8 @@ Windows OCR read “Gradient descent” from a generated screenshot and the loca
 
 Opening the newest 100 of **100,000 distinct shares** through the Rust Desk library took **2.23 ms at p95** with the date index and **844.91 ms** without it. Each of 25 local Windows debug-build trials checked the order, including tied timestamps. The release Windows CI workflow repeats this benchmark. A separate Open XML check found a phrase in a table on the second PowerPoint slide and recovered the complete 29 KB original. [Desk benchmark](crates/pip-core/tests/phone.rs)
 
+We also tried ten short, handwritten phrases on two already-running Windows model servers. There were two examples per topic, including two without a topic. All ten bypassed the keyword rules. The smaller `pip-router` returned six expected labels and abstained on the remaining four, at a median of 285 ms. The pinned Q4 `pip-local` returned nine expected labels, with one confusion between inference and training, at a median of 750 ms. A second lookup of each item made zero model calls, with medians of 2.4 ms and 3.8 ms respectively. The first-call timings include classification and the local database write.
+
 After setup, the Windows pet can stay on the desktop. Received items go straight into the same SQLite library as desktop saves. Save a note such as “magnetic clip for the collar” with a link or photo so Pip can recall it during that project.
 
 ## Forward from anywhere with Telegram
