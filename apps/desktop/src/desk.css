@@ -69,7 +69,12 @@ button:disabled { cursor: default; }
 .file-detail { display: grid; flex: 1 1 92px; min-width: 0; }
 .file-detail strong { font-size: .88rem; overflow-wrap: anywhere; }
 .file-detail > span { color: var(--muted); font-size: .78rem; }
-.choose-button, .result button { border: 1px solid #84947f; background: var(--card); color: var(--ink); padding: 7px 12px; border-radius: 7px; font-size: .82rem; font-weight: 650; min-height: 36px; }
+.choose-button, .result button, :where(.capture-card, .confirmation) > button:not([class]) {
+  border: 1px solid #84947f; background: var(--card); color: var(--ink); padding: 7px 12px;
+  border-radius: 7px; font-size: .82rem; font-weight: 650; min-height: 36px;
+}
+:where(.capture-card, .confirmation) > button:not([class]) { margin-block: .35rem; }
+.confirmation > button { margin-inline-start: .5rem; }
 .choose-button:hover:not(:disabled), .result button:hover:not(:disabled) { background: #e4eddf; }
 .file-choice .choose-button { max-width: 100%; }
 .capture-card label { display: block; margin: 16px 0 5px; color: var(--ink); font-weight: 650; font-size: .88rem; }
@@ -79,7 +84,7 @@ button:disabled { cursor: default; }
 .capture-card input, .capture-card textarea, .search-field input { font: inherit; font-size: .93rem; }
 .capture-card input, .capture-card textarea { padding: 9px 11px; }
 .capture-card textarea { min-height: 73px; resize: vertical; }
-.capture-card input[type="checkbox"] { width: auto; margin-inline-end: .45rem; }
+.capture-card input[type="checkbox"] { display: inline-block; width: auto; margin-inline-end: .45rem; vertical-align: middle; }
 .capture-card .result { overflow-wrap: anywhere; }
 .capture-card button + button { margin-inline-start: .4rem; }
 ::placeholder { color: #657368; opacity: 1; }
