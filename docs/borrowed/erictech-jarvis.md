@@ -19,3 +19,20 @@ On one Windows PC, a warm Pip speech worker synthesized the same two-session fix
 In a separate single trial, the local llama.cpp server answered a three-sentence question about leaves. The first sentence’s synthesized audio and leading silence took **4.73 seconds** from the request. The model finished the answer at **9.58 seconds**. The trial used real local inference and synthesis with silent output. The Desk preserves written formatting and speaks the prose and link labels. Fenced code stays available in the written answer.
 
 The installed Windows voice test also measures from the last voiced input sample to the first voiced reply detected in the Web Audio graph. It records command acknowledgement and window appearance separately. The browser acceptance suite holds back the provider’s final answer, stops during synthesis of the next sentence, and checks late arrivals and microphone release. A physical speaker and microphone are still needed to measure acoustic latency. [Installed test](../../scripts/desk-acceptance/windows_spoken_launch.mjs) · [Playback acceptance](../../apps/desktop/tests/streamed-reply.spec.ts)
+
+### Installed results at b811157
+
+The Windows x64 MSI handled **100 of 100** synthetic requests across two voices and five rates. Fifty opened VS Code and fifty asked about coding sessions. The harness saw zero unexpected app windows. Times below start at the estimated end of speech. The warm measurements exclude the first launch. [Installed qualification](https://github.com/siddhu1716/pip/actions/runs/47438989111) · [Per-trial data](https://github.com/siddhu1716/pip/actions/runs/47438989111/artifacts/15897307466)
+
+| Measured outcome | Trials | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Windows accepted the VS Code launch | 49 | 1.097 s | 1.615 s |
+| VS Code window appeared | 49 | 1.535 s | 2.655 s |
+| First rendered voice sample across both commands | 99 | 1.304 s | 2.027 s |
+| First rendered voice sample for a session question | 50 | 1.386 s | 2.123 s |
+
+The previous installed Windows run measured 1.816 s p95 to launch dispatch and 2.370 s to a visible editor. Dispatch met the two-second target in both runs. The editor took longer to appear in the newer run. Hosted-runner timings include OS and editor startup. [Previous run](https://github.com/siddhu1716/pip/actions/runs/47430209148)
+
+Separately, five typed questions in a disposable Windows Desk profile went through the running local model and Windows voice. The first voice sample rendered before the full text appeared in every trial, by a median **2.520 s**. Median submit-to-voice was **3.201 s**. This exercised the real desktop IPC and audio graph without sending a cloud request. [Five question timings](https://github.com/siddhu1716/pip/pull/6#issuecomment-7425905169)
+
+All 33 interface tests passed on Windows and macOS. The universal DMG passed the Intel Mac installed workflow. Windows x64 and ARM64 passed both MSI and NSIS workflows. All 16 pairs of desktop interface captures had matching dimensions, including the 1040 × 760 session screen. [Build and installation checks](https://github.com/siddhu1716/pip/actions/runs/47437016875) · [Windows screens](https://github.com/siddhu1716/pip/actions/runs/47437016875/artifacts/15896206964) · [Mac screens](https://github.com/siddhu1716/pip/actions/runs/47437016875/artifacts/15895743588)
