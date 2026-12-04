@@ -62,6 +62,19 @@ Every action passes policy. Reads and drafts are distinct from mutations and des
 
 ## Engineering references and decisions
 
+### Reusing the four desktop-control references
+
+For voice commands, app control and taught shortcuts, start with the following four references. Check for a reusable component before writing a new one. Keep the shared Desk and the native adapters that already open apps and folders and return to a coding session.
+
+| Reference | What Pip can reuse |
+| --- | --- |
+| Alfred | Its MIT-licensed router checks explicit names and context before consulting a model. Its Mac controls use Apple-specific interfaces. Pip can reuse portable routing logic where it improves a measured case and send the chosen action through the Windows or Mac adapter. [Routing source](https://github.com/zisshh/computer-use/blob/d291f322579e5f442048f3f6f0b195789f7bff8b/alfred_computer_use/routing.py) · [Mac adapter](https://github.com/zisshh/computer-use/blob/d291f322579e5f442048f3f6f0b195789f7bff8b/alfred_computer_use/osa.py) |
+| Atticus | Its MIT-licensed shortcut tests show how a phrase can replay a successful action. Pip already supports “when I say my editor, open VS Code” and lets the user forget it. Item corrections and project memory are later work. [Shortcut tests](https://github.com/SaarthurR/atticus-mac/blob/73822cb07b2c3404e2e6876d659a27f49f4005b4/tests/test_learning_e2e.py) · [Desk implementation](../apps/desktop/src/Commands.tsx) |
+| OpenJarvis | Its Apache-2.0 desktop configuration demonstrates packaging a single frontend with Tauri. Both Pip installers already consume the shared Desk. [Tauri configuration](https://github.com/open-jarvis/OpenJarvis/blob/aa0faf8d7821464b5860cb6fc656e1ebe5951b86/frontend/src-tauri/tauri.conf.json) · [Licence](https://github.com/open-jarvis/OpenJarvis/blob/aa0faf8d7821464b5860cb6fc656e1ebe5951b86/LICENSE) |
+| Dexter | The public demos show a user asking for an action in plain language and seeing the result in the connected app. Use them to design Pip's interactions. Dexter retains ownership of its software and its published terms restrict copying and reverse engineering. [Product demos](https://dextercopilot.ai/) · [Terms, sections 5 and 8](https://dextercopilot.ai/terms) |
+
+The acceptance case for these decisions is “Which coding session needs me? Open that one.” The provider supplies the session ID and the last verified event. Pip selects the owning application and reopens the same conversation. Confirm the outcome in the real application, including two projects with identically named sessions. [Session and reopen evidence](validation/windows-command-performance.md#session-status-and-release-qualification)
+
 Kami informs sending a screenshot from the phone and finding it later by its reason. Brick and Opal inform the tap and the visible focus state. Hey Taby informs Sprout, onboarding and questions about a selected region. Dexter informs short, plain-language requests to resume developer work. AIBI Pocket Pet informs the portable character. Wearable capture is deferred. [Product references](product-plan.md#products-and-technical-references)
 
 Use [OpenJarvis](borrowed/openjarvis.md) for desktop packaging research, [Mintu](borrowed/mintu.md) for overlay hit testing and [KuroCat](borrowed/kurocat.md) for later session hooks. Start the screenshot slice from Pip's own tested behavior. Before using another external pattern, record its immutable source files, licence and independent Pip implementation. Screenpipe and Karakeep are design references only. Any permitted verbatim MIT or Apache reuse requires retained notices in `THIRD_PARTY_NOTICES.md`. Check the licences of binaries and model weights separately.
