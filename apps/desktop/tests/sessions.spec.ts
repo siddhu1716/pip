@@ -46,8 +46,75 @@ test("ask which sessions need input and open the matching session", async ({
   await expect(page.getByText("C:/work/Pip", { exact: true })).toBeVisible();
   await expect(page.getByText("C:/work/Other", { exact: true })).toHaveCount(0);
   await capture(page, "coding-sessions.png");
+  const field = page.getByRole("textbox", { name: "Ask Pip" });
+  const ask = page.getByRole("button", { name: "Ask", exact: true });
+  for (const question of [
+    "Do any of my coding agents need a decision?",
+    "Which developer agents have a question for me?",
+    "Does an assistant need me to choose between alternatives?",
+    "Are any Claude sessions waiting for my approval?",
+  ]) {
+    await field.fill("show my sessions");
+    await ask.click();
+    await expect(page.getByText("C:/work/Other", { exact: true })).toBeVisible();
+    await field.fill(question);
+    await ask.click();
+    await expect(page.getByText("Build · Needs your input")).toBeVisible();
+    await expect(page.getByText("C:/work/Other", { exact: true })).toHaveCount(0);
+  }
+  await field.fill("Did Codex ask me to confirm anything?");
+  await ask.click();
+  await expect(page.getByText("No matching recorded sessions.")).toBeVisible();
+  for (const unrelated of [
+    "Why do agents sometimes need permission?",
+    "Does my doctor need me to choose between alternatives?",
+    "Approve Claude's request for me",
+  ]) {
+    await field.fill(unrelated);
+    await ask.click();
+    await expect(page.getByText("Try “open VS Code” or “which sessions need me?”")).toBeVisible();
+  }
+  expect(await page.evaluate(() => sessionStorage.getItem("reopened"))).toBeNull();
+  await field.fill("Which of my coding sessions need me?");
+  await ask.click();
   await page.getByRole("button", { name: "Open session", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem("reopened")))
     .toBe("s1");
+});
+
+test("keep the named coding providers when a status question uses the optional model", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("pip-session-router", "on");
+    const sources = ["codex", "claude", "copilot", "vsCode"];
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      async invoke(cmd: string) {
+        if (cmd === "classify_session_question") return "attention";
+        if (cmd === "session_state" || cmd === "refresh_sessions")
+          return {
+            enabled: sources, available: true, notices: [],
+            rows: sources.map((source) => ({
+              source, id: source, title: source + " task", project: source,
+              status: "needsInput", at: 1728000000,
+            })),
+          };
+        return [];
+      },
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  const rows = page.locator("article.result");
+  await expect(rows).toHaveCount(4);
+  for (const [phrase, titles] of [
+    ["I'd like to hear from Claude and Codex", ["claude task", "codex task"]],
+    ["I'd like to hear from Copilot in VS Code", ["vsCode task"]],
+    ["I'd like to hear from Copilot CLI", ["copilot task"]],
+    ["I'd like to hear from Copilot", ["copilot task", "vsCode task"]],
+  ] as const) {
+    await page.getByRole("textbox", { name: "Ask Pip" }).fill(phrase);
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(rows).toHaveCount(titles.length);
+    for (const title of titles) await expect(rows.getByText(title, { exact: true })).toBeVisible();
+  }
 });

@@ -16,6 +16,8 @@ A repeat with a freshly started, isolated Qwen3-0.6B Q8_0 server scored 87/90, p
 
 The Desk's read-only session classifier initially routed 7 of 18 questions correctly. Replacing single-letter labels with named choices and six short examples brought the score to 16/18. It also scored 16/18 on an additional set held out during tuning. Across all 36 calls, the median was 199 ms and p95 was 340 ms. All 12 unrelated requests stayed outside the session views. The four misses involved requests for attention. Reproduce with the local model running and `cargo test -p pip-desktop measure_session_router -- --ignored --nocapture`. [36 labelled requests](session-router.tsv)
 
+The four attention requests missed in the model-only benchmark now resolve in the Desk before inference. The Windows browser test submits decisions, questions, confirmations and choices with the optional model switched off. It checks provider scope, unrelated instructions and the visible matching rows. A separate test exercises named providers on the model-assisted path. The installed Windows acceptance repeats the queries against the native index before and after restart. [Command-form tests](../../apps/desktop/tests/sessions.spec.ts) · [Installer acceptance](../../scripts/desk-acceptance/windows_commands.py)
+
 ## Speech
 
 | Measurement | Observation |

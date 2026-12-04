@@ -169,6 +169,17 @@ def exercise(executable, work, picker_folder, evidence):
                 raise AssertionError(
                     "Expected exactly one matching Copilot session across CLI and editor"
                 )
+            # Prove that each answer replaces the previous provider's result.
+            # The optional inference route is off in this clean profile.
+            for question, answer in [
+                ("Did Codex ask me to confirm anything?", "No matching recorded sessions."),
+                ("Do any of my coding agents need a decision?", "Shared fix · Needs your input"),
+                ("Which Claude agents have a question for me?", "No matching recorded sessions."),
+                ("Does an assistant need me to choose between alternatives?", "Shared fix · Needs your input"),
+            ]:
+                fill(field, question)
+                press_button(desk, "Ask")
+                visible_text(desk, answer, timeout=10)
             if enabled:
                 for i in range(196):
                     folder = (

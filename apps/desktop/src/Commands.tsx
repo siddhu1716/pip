@@ -36,7 +36,7 @@ type Snapshot = {
   rows: Row[];
   notices: string[];
 };
-type Filter = { attention: boolean; provider?: string; term?: string };
+type Filter = { attention: boolean; providers?: Source[]; term?: string };
 
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const observationClock = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
@@ -56,14 +56,37 @@ function observedAt(seconds: number) {
 function matches(row: Row, filter: Filter) {
   return (
     (!filter.attention || row.status === "needsInput") &&
-    (!filter.provider ||
-      (filter.provider === "copilot"
-        ? ["copilot", "vsCode"].includes(row.source)
-        : row.source === filter.provider)) &&
+    (!filter.providers?.length || filter.providers.includes(row.source)) &&
     (!filter.term ||
       (row.title + " " + row.project).toLowerCase().includes(filter.term))
   );
 }
+
+function asksForAttention(words: string) {
+  // Require a status question about the user's coding work. Words such as
+  // "permission" also occur in instructions and questions about other people.
+  const status = /^(?:who|which|what|is|are|has|have|did|do|does|any|show|list|check|sessions?|open|resume)\b/.test(words);
+  const coding = /\b(?:sessions?|agents?|assistants?|chats?|threads?|codex|claude|copilot)\b/.test(words);
+  const unspecified = /^(?:who(?:'s| is)?|what(?:'s| is)?|is (?:anyone|anything))\s+(?:waiting|blocked|needs?)\b/.test(words);
+  if (!status || !(coding || unspecified)) return false;
+  return /\bneeds? (?:me|(?:my )?(?:input|attention|approval)|(?:a|my) decision)\b/.test(words)
+    || /\b(?:has|have) a question for me\b|\bask(?:ed)? me (?:to (?:confirm|choose|decide|approve)|for (?:permission|input))\b/.test(words)
+    || /\b(?:waiting|blocked) (?:on|for|until) (?:me|my|i|approval|input|permission)\b/.test(words);
+}
+
+function sessionProviders(words: string): Source[] {
+  const providers: Source[] = [];
+  if (/\bcodex\b/.test(words)) providers.push("codex");
+  if (/\bclaude\b/.test(words)) providers.push("claude");
+  if (/\bcopilot\b/.test(words)) {
+    const editor = /\bvs code\b/.test(words);
+    const cli = /\bcopilot cli\b/.test(words);
+    if (cli || !editor) providers.push("copilot");
+    if (editor || !cli) providers.push("vsCode");
+  }
+  return providers;
+}
+
 export function Commands() {
   const commandField = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Snapshot | null>(null),
@@ -262,19 +285,21 @@ export function Commands() {
       }
       return;
     }
-    if (
-      /\bsessions?\b|\b(done|finished|completed|need me|needs me|need my input|need my attention)\b/.test(
-        words,
-      )
-    ) {
-      const provider = words.match(/\b(copilot|claude|codex)\b/)?.[0];
+    const providers = sessionProviders(words);
+    const attention = asksForAttention(words);
+    if (attention || /\bsessions?\b|\b(done|finished|completed)\b/.test(words)) {
+      // "for me" and "for my approval" describe the question, not a project.
+      const projectPattern = attention
+        ? /\b(?:with|for) (?!me\b|(?:my )?(?:approval|input|decision|attention|permission)\b)(.+)$/
+        : /\b(?:with|for) (.+)$/;
       const term =
-        words.match(/\b(?:with|for|called|named) (.+)$/)?.[1] ??
-        words.match(/\bsession (?!done\b|finished\b|complete\b)(.+)$/)?.[1];
+        words.match(/\b(?:called|named) (.+)$/)?.[1] ??
+        words.match(projectPattern)?.[1] ??
+        (!attention ? words.match(/\bsession (?!done\b|finished\b|complete\b)(.+)$/)?.[1] : undefined);
       const next = {
-        provider,
+        providers,
         term,
-        attention: /need(s)? (me|my|input|attention)|waiting on me/.test(words),
+        attention,
       };
       setFilter(next);
       const rows = (data?.rows ?? []).filter((r) => matches(r, next));
@@ -326,7 +351,7 @@ export function Commands() {
           question: input,
         });
         if (route === "attention" || route === "sessions") {
-          const next = { attention: route === "attention" };
+          const next = { attention: route === "attention", providers };
           setFilter(next);
           report(
             (data?.rows ?? []).filter((row) => matches(row, next)).length +
