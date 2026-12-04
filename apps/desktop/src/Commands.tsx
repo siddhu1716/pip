@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { ReplySpeech, takePhrase } from "./replySpeech";
+import { ModelNarration, ReplySpeech, takePhrase } from "./replySpeech";
 import { CommandVoice } from "./CommandVoice";
 import { AssistantSetup } from "./AssistantSetup";
 import { readBriefing } from "./briefing";
@@ -288,23 +288,15 @@ export function Commands({
     version: number,
   ) {
     const current = beginSpeech(version);
+    const narration = new ModelNarration();
     let received = "",
-      consumed = 0,
       settled = false;
     const active = () => live.current && questionVersion.current === version;
-    function speakAvailable(text: string, final: boolean) {
-      const normalized = text.trimStart();
-      let phrase: string;
-      while ((phrase = takePhrase(normalized.slice(consumed), final))) {
-        current?.enqueue(phrase);
-        consumed += phrase.length;
-      }
-    }
     const onDelta = current
       ? new Channel<string>((delta) => {
           if (settled || !active() || speech.current !== current) return;
           received += delta;
-          speakAvailable(received, false);
+          narration.read(received, false, current);
         })
       : undefined;
     try {
@@ -318,7 +310,7 @@ export function Commands({
         );
         if (current && speech.current === current) {
           // The invoke result can arrive before the last IPC channel message.
-          speakAvailable(answer, true);
+          narration.read(answer, true, current);
           current.finish();
         }
       }

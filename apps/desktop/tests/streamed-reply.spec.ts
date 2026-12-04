@@ -144,7 +144,10 @@ test("the Mac voice finishes sentences in order when the final IPC result arrive
         transformCallback: () => 1,
         async invoke(
           cmd: string,
-          args: { onDelta: { onmessage: (s: string) => void } },
+          args: {
+            question: string;
+            onDelta: { onmessage: (s: string) => void };
+          },
         ) {
           if (cmd === "session_state")
             return {
@@ -155,9 +158,10 @@ test("the Mac voice finishes sentences in order when the final IPC result arrive
               notices: [],
             };
           if (cmd === "answer_locally") {
-            args.onDelta.onmessage("  The value is 3.");
-            args.onDelta.onmessage("14. ");
-            return "The value is 3.14. Here is why.";
+            if (args.question === "show code") return "~~~js\nalert(42);\n~~~";
+            args.onDelta.onmessage("  The **value** is 3.");
+            args.onDelta.onmessage("14. \n~~~js\nconsole.log(3.14);\n");
+            return "The **value** is 3.14. \n~~~js\nconsole.log(3.14);\n~~~\nRead the [example](https://example.org).";
           }
           return [];
         },
@@ -170,14 +174,23 @@ test("the Mac voice finishes sentences in order when the final IPC result arrive
   const ask = page.getByRole("textbox", { name: "Ask Pip" });
   await ask.fill("what is pi");
   await ask.press("Enter");
-  await expect(
-    page.getByText("The value is 3.14. Here is why.", { exact: true }),
-  ).toBeVisible();
+  const written = page.getByText(/The \*\*value\*\* is 3\.14.*console\.log/s);
+  await expect(written).toBeVisible();
+  await expect(written).toHaveCSS("white-space", "pre-wrap");
   const heard = () =>
     page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   await expect.poll(heard).toEqual(["The value is 3.14."]);
   await page.evaluate(() =>
     (window as unknown as { endPhrase: () => void }).endPhrase(),
   );
-  await expect.poll(heard).toEqual(["The value is 3.14.", "Here is why."]);
+  await expect.poll(heard).toEqual(["The value is 3.14.", "Read the example."]);
+  await ask.fill("show code");
+  await ask.press("Enter");
+  await expect
+    .poll(heard)
+    .toEqual([
+      "The value is 3.14.",
+      "Read the example.",
+      "The answer is in the Desk.",
+    ]);
 });

@@ -15,6 +15,45 @@ export function takePhrase(text: string, final: boolean): string {
   return final ? text : "";
 }
 
+// The displayed answer retains the original Markdown. Keep a cursor in that
+// original text so formatting and suppressed blocks cannot shift later speech.
+export class ModelNarration {
+  private consumed = 0;
+  private fence = "";
+  private hasProse = false;
+
+  read(answer: string, final: boolean, speech: ReplySpeech) {
+    const text = answer.trimStart();
+    let phrase: string;
+    while ((phrase = takePhrase(text.slice(this.consumed), final))) {
+      const lineStart = !this.consumed || text[this.consumed - 1] === "\n";
+      this.consumed += phrase.length;
+      const part = phrase.trim();
+      const marker = lineStart && /^(`{3,}|~{3,})/.exec(part)?.[1];
+      if (this.fence) {
+        if (marker && marker.startsWith(this.fence) && marker === part)
+          this.fence = "";
+      } else if (marker) {
+        this.fence = marker;
+      } else {
+        const prose = part
+          .replace(/!?\[([^\]]*)\]\(https?:\/\/[^\s)]*\)/gi, "$1")
+          .replace(
+            /`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__/g,
+            (_, code, bold, emphasis) => code ?? bold ?? emphasis,
+          )
+          .replace(/^(?:#{1,6}|[-*+])\s+/u, "")
+          .trim();
+        if (prose) {
+          this.hasProse = true;
+          speech.enqueue(prose);
+        }
+      }
+    }
+    if (final && !this.hasProse) speech.enqueue("The answer is in the Desk.");
+  }
+}
+
 export class ReplySpeech {
   private preparing = Promise.resolve();
   private playing = Promise.resolve();

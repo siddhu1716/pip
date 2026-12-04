@@ -32,6 +32,7 @@ body { margin: 0; min-width: 0; }
 .commands-panel { max-width: 780px; }
 .commands-panel.expanded { padding: 1rem 0 5rem; }
 .commands-panel .feedback:empty { display: none; }
+.commands-panel .feedback { white-space: pre-wrap; }
 .assistant-setup { margin-block: .45rem 1rem; }
 .assistant-setup summary { width: fit-content; cursor: pointer; color: var(--green); }
 .assistant-setup section { max-width: 36rem; margin-top: .6rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--card); }
