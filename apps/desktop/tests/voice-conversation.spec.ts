@@ -99,9 +99,16 @@ for (const scenario of scenarios)
               return;
             }
             if (cmd === "synthesize_reply") {
+              const parts: string[] = JSON.parse(
+                sessionStorage.getItem("speechParts") ?? "[]",
+              );
+              sessionStorage.setItem(
+                "speechParts",
+                JSON.stringify([...parts, args.text]),
+              );
               if (track.readyState !== "ended")
                 throw Error("Microphone active during playback");
-              return bytes;
+              return bytes.slice(0);
             }
             return [];
           },
@@ -120,4 +127,12 @@ for (const scenario of scenarios)
         () => (window as unknown as { actions: unknown[] }).actions,
       ),
     ).toEqual(scenario.actions);
+    if (scenario.turns[0] === "Which sessions need me?") {
+      const parts: string[] = await page.evaluate(() =>
+        JSON.parse(sessionStorage.getItem("speechParts")!),
+      );
+      expect(parts[0]).toContain("Alpha, Needs your input");
+      expect(parts[0]).not.toContain("Beta");
+      expect(parts.slice(1).join(" ")).toContain("Beta, Needs your input");
+    }
   });

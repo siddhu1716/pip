@@ -268,6 +268,8 @@ def bench(*, desk, desktop, job, work, node, port, editor, count):
         describe([r["estimated_speech_end_to_ack_ms"] for r in warm]),
         "to editor",
         describe([r["speech_end_to_visible_ms"] for r in warm]),
+        "warm speech end to first rendered voice sample (all requests)",
+        describe([r["speech_end_to_rendered_reply_ms"] for r in results[1:]]),
         flush=True,
     )
 

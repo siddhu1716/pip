@@ -20,13 +20,30 @@ async function speak(encoded, expected) {
   const mic = context.createMediaStreamDestination();
   source.connect(mic);
   const originalMedia = navigator.mediaDevices.getUserMedia;
+  const originalStart = AudioBufferSourceNode.prototype.start;
+  let analyser;
   const form = document.getElementById("pip-command").form;
   let typedSubmissions = 0;
   const onSubmit = () => { typedSubmissions++; };
   const trace = {};
   try {
     form.addEventListener("submit", onSubmit);
+    const option = text => [...document.querySelectorAll(".commands-panel label")]
+      .find(label => label.textContent.trim() === text)?.querySelector("input");
+    const follow = option("Listen for five seconds after a spoken reply");
+    const aloud = option("Read replies aloud with a local voice");
+    if (!follow || !aloud) throw Error("Voice preferences unavailable");
+    if (follow.checked) follow.click();
+    if (!aloud.checked) aloud.click();
     navigator.mediaDevices.getUserMedia = async () => mic.stream;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this !== source && !analyser) {
+        analyser = this.context.createAnalyser();
+        analyser.fftSize = 4096;
+        this.connect(analyser);
+      }
+      return originalStart.apply(this, args);
+    };
     await context.resume();
     (await button("Talk")).click();
     const finish = await button("Finish speaking");
@@ -59,10 +76,24 @@ async function speak(encoded, expected) {
     if (lastVoiced < 0) throw Error("Synthetic speech fixture was silent");
     trace.fixture_tail_ms = Math.round(1000 * (channel.length - 1 - lastVoiced) / buffer.sampleRate);
     trace.estimated_speech_end_to_ack_ms = trace.end_to_dispatch_ack_ms + trace.fixture_tail_ms;
+    const rendered = new Float32Array(4096);
+    const deadline = performance.now() + 12000;
+    while (performance.now() < deadline) {
+      analyser?.getFloatTimeDomainData(rendered);
+      if (rendered.some(sample => Math.abs(sample) > 10 ** (-50 / 20))) {
+        trace.speech_end_to_rendered_reply_ms = Date.now() - trace.end_ms + trace.fixture_tail_ms;
+        break;
+      }
+      await delay(10);
+    }
+    if (trace.speech_end_to_rendered_reply_ms === undefined)
+      throw Error("No voiced sample rendered for the spoken reply");
     return trace;
   } finally {
     form.removeEventListener("submit", onSubmit);
     navigator.mediaDevices.getUserMedia = originalMedia;
+    AudioBufferSourceNode.prototype.start = originalStart;
+    analyser?.disconnect();
     mic.stream.getTracks().forEach(t=>t.stop());
     await context.close();
   }

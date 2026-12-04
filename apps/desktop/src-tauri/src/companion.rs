@@ -129,7 +129,7 @@ pub async fn describe_next_photo(
         }
     };
     let body = serde_json::json!({"model":"pip-local","max_tokens":80,"temperature":0,"messages":[{"role":"user","content":[{"type":"text","text":"Describe the visible objects and animals in this photo in one short English sentence for local search."},{"type":"image_url","image_url":{"url":pip_platform::photo_data(&bytes)}}]}]});
-    let caption = local_answer(body).await?;
+    let caption = local_answer(body, None).await?;
     with_library(&state, move |lib| lib.save_caption(&photo, &caption)).await?;
     Ok(Some(PhotoProgress {
         id,
@@ -138,7 +138,10 @@ pub async fn describe_next_photo(
     }))
 }
 
-async fn local_answer(body: serde_json::Value) -> Result<String, String> {
+async fn local_answer(
+    body: serde_json::Value,
+    on_delta: Option<tauri::ipc::Channel<String>>,
+) -> Result<String, String> {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     let client = if let Some(c) = CLIENT.get() {
         c
@@ -152,39 +155,24 @@ async fn local_answer(body: serde_json::Value) -> Result<String, String> {
             .map_err(|_| "Local model unavailable.")?;
         CLIENT.get_or_init(|| new)
     };
-    let mut response = client
+    let response = client
         .post("http://127.0.0.1:8097/v1/chat/completions")
         .json(&body)
         .send()
         .await
         .and_then(|r| r.error_for_status())
         .map_err(|_| "Start Pip’s local model to use this feature.")?;
-    let mut data = Vec::new();
-    while let Some(b) = response
-        .chunk()
-        .await
-        .map_err(|_| "The local vision reply was interrupted.")?
-    {
-        if data.len() + b.len() > 65536 {
-            return Err("The local vision reply was too large.".into());
-        }
-        data.extend_from_slice(&b);
-    }
-    let json: serde_json::Value =
-        serde_json::from_slice(&data).map_err(|_| "Invalid local vision reply.")?;
-    json["choices"][0]["message"]["content"]
-        .as_str()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.chars().count() <= 4000)
-        .map(str::to_owned)
-        .ok_or("The local model returned no usable answer.".into())
+    crate::spoken_answer::read_answer(response, on_delta).await
 }
 #[tauri::command]
 pub async fn answer_locally(
+    webview: tauri::Webview,
     question: String,
     language: String,
     history: Vec<(String, String)>,
+    on_delta: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<String, String> {
+    let on_delta = on_delta.map(|id| id.channel_on(webview));
     if question.trim().is_empty()
         || question.chars().count() > 3000
         || language.len() > 36
@@ -206,7 +194,7 @@ pub async fn answer_locally(
         messages.push(serde_json::json!({"role":"assistant","content":a}));
     }
     messages.push(serde_json::json!({"role":"user","content":question}));
-    local_answer(serde_json::json!({"model":"pip-local","max_tokens":180,"chat_template_kwargs":{"enable_thinking":false},"messages":messages})).await
+    local_answer(serde_json::json!({"model":"pip-local","stream":on_delta.is_some(),"max_tokens":180,"chat_template_kwargs":{"enable_thinking":false},"messages":messages}), on_delta).await
 }
 #[tauri::command(async)]
 pub fn open_whatsapp_chat(number: String, text: String) -> Result<(), String> {

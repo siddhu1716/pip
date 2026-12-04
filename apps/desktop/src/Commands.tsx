@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { ReplySpeech, takePhrase } from "./replySpeech";
 import { CommandVoice } from "./CommandVoice";
 import { AssistantSetup } from "./AssistantSetup";
 import { readBriefing } from "./briefing";
@@ -181,6 +182,8 @@ export function Commands({
   const [filter, setFilter] = useState<Filter>({ attention: false }),
     [busy, setBusy] = useState(false);
   const [speak, setSpeak] = useState(false);
+  const speechEnabled = useRef(speak);
+  speechEnabled.current = speak;
   const [recognizer, setRecognizer] = useState(
     () => localStorage.getItem("pip-command-speech") ?? "auto",
   );
@@ -188,9 +191,8 @@ export function Commands({
   const whisper =
     recognizer === "whisper" ||
     (recognizer === "auto" && !!data?.whisper_available);
-  const playback = useRef<AudioContext | null>(null),
-    replyVersion = useRef(0);
-  const audioSource = useRef<AudioBufferSourceNode | null>(null);
+  const playback = useRef<AudioContext | null>(null);
+  const speech = useRef<ReplySpeech | null>(null);
   const live = useRef(true),
     revision = useRef(0),
     refreshing = useRef(false);
@@ -218,94 +220,111 @@ export function Commands({
     localStorage.setItem("pip-app-shortcuts", JSON.stringify(value));
     setAliases(value);
   }
-  const playbackDone = useRef<Promise<void>>(Promise.resolve());
-  const finishPlayback = useRef<(() => void) | null>(null);
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   function stopPlayback() {
-    replyVersion.current++;
-    finishPlayback.current?.();
-    if (audioSource.current) {
-      try {
-        audioSource.current.stop();
-      } catch {
-        /* already ended */
-      }
-      audioSource.current = null;
-    }
-    if (utterance.current) {
-      window.speechSynthesis?.cancel();
-      utterance.current = null;
-    }
+    speech.current?.stop();
+    speech.current = null;
   }
-  function report(message: string, version = questionVersion.current) {
+  function beginSpeech(version: number) {
+    if (
+      !speechEnabled.current ||
+      !playback.current ||
+      !live.current ||
+      version !== questionVersion.current
+    )
+      return null;
+    let voice: SpeechSynthesisVoice | null | undefined;
+    if (data?.mac_voice || language !== "auto") {
+      const voices =
+        window.speechSynthesis?.getVoices().filter((v) => v.localService) ?? [];
+      const locale = (
+        language === "auto" ? navigator.language : language
+      ).toLowerCase();
+      voice =
+        voices.find((v) => v.lang.toLowerCase() === locale) ??
+        voices.find(
+          (v) => v.lang.toLowerCase().split("-")[0] === locale.split("-")[0],
+        ) ??
+        null;
+    }
+    const current = new ReplySpeech(playback.current, voice, () => {
+      if (
+        live.current &&
+        version === questionVersion.current &&
+        speech.current === current
+      )
+        setReply((text) => text + " (Local voice unavailable.)");
+    });
+    speech.current = current;
+    return current;
+  }
+  function report(
+    message: string,
+    version = questionVersion.current,
+    phrases = [message],
+  ) {
     if (!live.current || questionVersion.current !== version) return;
     stopPlayback();
     setReply(message);
-    if (speak && playback.current) {
-      const token = ++replyVersion.current,
-        context = playback.current;
-      let finished!: () => void;
-      playbackDone.current = new Promise<void>((resolve) => {
-        const timer = window.setTimeout(() => {
-          if (token === replyVersion.current) stopPlayback();
-        }, 45000);
-        finished = () => {
-          clearTimeout(timer);
-          if (finishPlayback.current === finished)
-            finishPlayback.current = null;
-          resolve();
-        };
-        finishPlayback.current = finished;
-      });
-      if (data?.mac_voice || language !== "auto") {
-        const engine = window.speechSynthesis;
-        const voices = engine?.getVoices().filter((v) => v.localService) ?? [];
-        const loc = (
-          language === "auto" ? navigator.language : language
-        ).toLowerCase();
-        const voice =
-          voices.find((v) => v.lang.toLowerCase() === loc) ??
-          voices.find(
-            (v) => v.lang.toLowerCase().split("-")[0] === loc.split("-")[0],
-          );
-        if (!engine || !voice) {
-          setReply(message + " (Local voice unavailable.)");
-          finished();
-          return;
+    const current = beginSpeech(version);
+    if (current) {
+      for (const phrase of phrases) {
+        if (phrase.length <= 1200) {
+          current.enqueue(phrase);
+          continue;
         }
-        const u = new SpeechSynthesisUtterance(message);
-        utterance.current = u;
-        u.voice = voice;
-        u.lang = voice.lang;
-        u.onend = finished;
-        u.onerror = () => {
-          if (token === replyVersion.current)
-            setReply(message + " (Local voice unavailable.)");
-          finished();
-        };
-        engine.speak(u);
-        return;
+        let rest = phrase;
+        while (rest) {
+          const part = takePhrase(rest, true);
+          current.enqueue(part);
+          rest = rest.slice(part.length);
+        }
       }
-      void invoke<ArrayBuffer>("synthesize_reply", { text: message })
-        .then((bytes) => context.decodeAudioData(bytes))
-        .then((buffer) => {
-          if (token !== replyVersion.current || !live.current) return;
-          const src = context.createBufferSource();
-          src.buffer = buffer;
-          src.connect(context.destination);
-          audioSource.current = src;
-          src.onended = () => {
-            if (audioSource.current === src) audioSource.current = null;
-            src.disconnect();
-            finished();
-          };
-          src.start();
+      current.finish();
+    }
+  }
+  async function modelAnswer(
+    command: "answer_locally" | "answer_cloud_question",
+    args: Record<string, unknown>,
+    version: number,
+  ) {
+    const current = beginSpeech(version);
+    let received = "",
+      consumed = 0,
+      settled = false;
+    const active = () => live.current && questionVersion.current === version;
+    function speakAvailable(text: string, final: boolean) {
+      const normalized = text.trimStart();
+      let phrase: string;
+      while ((phrase = takePhrase(normalized.slice(consumed), final))) {
+        current?.enqueue(phrase);
+        consumed += phrase.length;
+      }
+    }
+    const onDelta = current
+      ? new Channel<string>((delta) => {
+          if (settled || !active() || speech.current !== current) return;
+          received += delta;
+          speakAvailable(received, false);
         })
-        .catch(() => {
-          if (token === replyVersion.current && live.current)
-            setReply(message + " (Local voice unavailable.)");
-          finished();
-        });
+      : undefined;
+    try {
+      const answer = await invoke<string>(
+        command,
+        onDelta ? { ...args, onDelta } : args,
+      );
+      if (active()) {
+        setReply(
+          answer + (current?.failed ? " (Local voice unavailable.)" : ""),
+        );
+        if (current && speech.current === current) {
+          // The invoke result can arrive before the last IPC channel message.
+          speakAvailable(answer, true);
+          current.finish();
+        }
+      }
+      return answer;
+    } finally {
+      settled = true;
     }
   }
   async function refresh(force = false) {
@@ -402,7 +421,7 @@ export function Commands({
     spoken = false,
   ) {
     setFilter(next);
-    setShowMatches(!spoken);
+    setShowMatches(true);
     const rows = sessionRows(data?.rows ?? [], next);
     spokenSessions.current = spoken ? rows.slice(0, 3) : [];
     if (opening) {
@@ -469,14 +488,11 @@ export function Commands({
           "."
         );
       });
-      report(
-        rows.length +
-          " matching sessions. " +
-          choices.join(" ") +
-          (choices.length === 2
-            ? " Say open the first or second one."
-            : " Say open the first, second or third one."),
-      );
+      const count = rows.length + " matching sessions.";
+      const prompt = choices.length === 2
+        ? "Say open the first or second one."
+        : "Say open the first, second or third one.";
+      report([count, ...choices, prompt].join(" "), questionVersion.current, [...choices, prompt]);
     } else
       report(
         opening
@@ -512,6 +528,7 @@ export function Commands({
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/, "")
       .replace(/[?.!]+$/, "");
     if (!words) return;
+    stopPlayback();
     setShowMatches(false);
     const literal = translated.trim().replace(/^(?:hey )?pip[, ]+/i, "");
     if (spoken && whatsapp.current) {
@@ -567,7 +584,7 @@ export function Commands({
     const explicitCloud = literal.match(/^ask (?:pip )?cloud[,: ]+(.+)$/is);
     async function cloudAnswer(question: string) {
       try {
-        report(await invoke<string>("answer_cloud_question", { question }));
+        await modelAnswer("answer_cloud_question", { question }, version);
       } catch (e) {
         report(errorMessage(e, "Could not get a cloud answer."));
       }
@@ -766,17 +783,16 @@ export function Commands({
     }
     if (data?.local_chat) {
       try {
-        const answer = await invoke<string>("answer_locally", {
+        const answer = await modelAnswer("answer_locally", {
           question: input,
           language,
           history: chatHistory.current,
-        });
+        }, version);
         if (!live.current || version !== questionVersion.current) return;
         chatHistory.current = [
           ...chatHistory.current,
           [input, answer] as [string, string],
         ].slice(-3);
-        report(answer);
       } catch (e) {
         if (live.current && version === questionVersion.current)
           report(errorMessage(e, "Local model unavailable."));
@@ -829,7 +845,7 @@ export function Commands({
               }}
               submit={async (words) => {
                 await ask(words, true);
-                await playbackDone.current;
+                await speech.current?.done;
               }}
               startConversation={() => {
                 whatsapp.current = null;
@@ -865,9 +881,6 @@ export function Commands({
                   window.speechSynthesis?.getVoices();
                   playback.current ??= new AudioContext();
                   void playback.current.resume();
-                } else {
-                  audioSource.current?.stop();
-                  audioSource.current = null;
                 }
               }}
             />

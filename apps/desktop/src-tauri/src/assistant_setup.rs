@@ -58,7 +58,12 @@ pub(crate) async fn bounded_json(mut response: reqwest::Response) -> Result<Valu
 }
 
 #[tauri::command]
-pub async fn answer_cloud_question(question: String) -> Result<String, String> {
+pub async fn answer_cloud_question(
+    webview: tauri::Webview,
+    question: String,
+    on_delta: Option<tauri::ipc::JavaScriptChannelId>,
+) -> Result<String, String> {
+    let on_delta = on_delta.map(|id| id.channel_on(webview));
     let question = question.trim();
     if question.is_empty() || question.chars().count() > 3000 {
         return Err("Ask a question of up to 3,000 characters.".into());
@@ -85,7 +90,7 @@ pub async fn answer_cloud_question(question: String) -> Result<String, String> {
         CLIENT.get_or_init(|| client)
     };
     let response = client.post("https://api.openai.com/v1/chat/completions").bearer_auth(key)
-        .json(&json!({"model":"gpt-4.1-mini","max_tokens":180,"messages":[
+        .json(&json!({"model":"gpt-4.1-mini","stream":on_delta.is_some(),"max_tokens":180,"messages":[
             {"role":"system","content":"Answer briefly in the user's language. You can answer questions. You have no access to their computer, memories or apps."},
             {"role":"user","content":question}
         ]})).send().await.map_err(|_| "Could not reach OpenAI. Check your connection.")?;
@@ -95,12 +100,7 @@ pub async fn answer_cloud_question(question: String) -> Result<String, String> {
         429 => return Err("OpenAI reported a rate or account quota limit.".into()),
         _ => return Err("OpenAI could not answer this question.".into()),
     }
-    bounded_json(response).await?["choices"][0]["message"]["content"]
-        .as_str()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.chars().count() <= 4000)
-        .map(str::to_owned)
-        .ok_or_else(|| "OpenAI returned no usable answer.".into())
+    crate::spoken_answer::read_answer(response, on_delta).await
 }
 
 #[derive(Serialize)]

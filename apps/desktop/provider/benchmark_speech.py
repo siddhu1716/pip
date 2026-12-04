@@ -215,10 +215,37 @@ def bench(worker, repeats, engine):
     }
 
 
+def reply_onset(worker, pairs=30):
+    """Compare both ways of speaking the same session list on one warm worker."""
+    first = "1. Codex, Build, Alpha, Needs your input."
+    full = (
+        "2 matching sessions. " + first
+        + " 2. Claude Code, Build, Beta, Needs your input. Say open the first or second one."
+    )
+    timings = {"full_reply": [], "first_session": []}
+    requests = [("full_reply", full), ("first_session", first)]
+    with framed([worker, "serve-replies"], 16 * 1024 * 1024) as synthesize:
+        synthesize(b"Ready.")
+        for index in range(pairs):
+            for name, phrase in (requests if index % 2 == 0 else reversed(requests)):
+                start = time.perf_counter()
+                wav = synthesize(phrase.encode())
+                ready_ms = (time.perf_counter() - start) * 1000
+                with wave.open(io.BytesIO(wav)) as audio:
+                    if audio.getsampwidth() != 2 or audio.getnchannels() != 1:
+                        raise ValueError("Expected mono 16-bit synthesized speech")
+                    samples = struct.iter_unpack("<h", audio.readframes(audio.getnframes()))
+                    first_voiced = next(i for i, (value,) in enumerate(samples) if abs(value) > 104)
+                    timings[name].append(ready_ms + first_voiced * 1000 / audio.getframerate())
+    return {name: describe(values) for name, values in timings.items()}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path, help="Installed PipSpeech.exe")
     parser.add_argument("--repeats", type=int, default=5, choices=range(1, 11))
     parser.add_argument("--engine", choices=("whisper", "system"), default="whisper")
+    parser.add_argument("--reply-onset", action="store_true", help="Compare WAV readiness plus leading silence for a two-session reply")
     args = parser.parse_args()
-    print(json.dumps(bench(args.worker.resolve(), args.repeats, args.engine), indent=2))
+    result = reply_onset(args.worker.resolve()) if args.reply_onset else bench(args.worker.resolve(), args.repeats, args.engine)
+    print(json.dumps(result, indent=2))

@@ -14,6 +14,7 @@ mod gmail;
 mod provider_watch;
 mod router;
 mod sessions;
+mod spoken_answer;
 mod whisper;
 mod windows;
 
