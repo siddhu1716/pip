@@ -74,6 +74,8 @@ class SavedItems:
             db.execute("""CREATE TABLE IF NOT EXISTS source_event(
                 artefact TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
                 origin TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY(artefact,origin))""")
+            db.execute("""CREATE INDEX IF NOT EXISTS phone_receipt_time ON source_event(julianday(recorded_at),artefact)
+                WHERE origin IN ('iMessage','Telegram')""")
             # Old versions assigned every new save to the desktop, including phone saves.
             db.execute("DROP TRIGGER IF EXISTS save_source")
             self.fill_missing_origins(db)

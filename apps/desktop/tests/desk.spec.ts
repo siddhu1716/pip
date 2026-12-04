@@ -107,6 +107,10 @@ test("the form and library remain reachable on a narrow viewport", async ({ page
   await page.goto("/");
   await expect(page.getByText("No screenshots saved yet")).toBeVisible();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Assistant options" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByText("Set up Pip", { exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Choose screenshot" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: "Project", exact: true })).toBeFocused();

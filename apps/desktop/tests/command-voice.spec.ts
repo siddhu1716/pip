@@ -40,7 +40,7 @@ test("a stalled capture device never announces readiness and releases its track"
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   await page.getByRole("button", { name: "Talk", exact: true }).click();
   await expect(page.getByText("Opening microphone…")).toBeVisible();
   await expect(
@@ -121,7 +121,7 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   const talk = page.getByRole("button", { name: "Talk", exact: true });
   await page.getByRole("textbox", { name: "Ask Pip" }).fill("open calculator");
   await talk.click();
@@ -217,7 +217,7 @@ test("a conversation releases its microphone during playback and ends after a si
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   await page.getByRole("button", { name: "Start conversation" }).click();
   await page.getByRole("button", { name: "Finish speaking" }).click();
   await expect(page.getByText("Listening for a follow-up…")).toBeVisible();

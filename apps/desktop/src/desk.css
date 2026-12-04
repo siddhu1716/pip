@@ -28,7 +28,18 @@
   font: 15px/1.5 "DM Sans", "Segoe UI", sans-serif;
 }
 body { margin: 0; min-width: 0; }
-.commands-panel { max-width: 780px; padding-bottom: 8rem; }
+.commands-panel { max-width: 780px; }
+.commands-panel.expanded { padding: 1rem 0 5rem; }
+.commands-panel .feedback:empty { display: none; }
+.assistant-setup { margin-block: .45rem 1rem; }
+.assistant-setup summary { width: fit-content; cursor: pointer; color: var(--green); }
+.assistant-setup section { max-width: 36rem; margin-top: .6rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--card); }
+.assistant-setup h2 { font: 1.65rem/1.2 var(--display); }
+.assistant-setup h3, .assistant-setup label { display: block; font-weight: 650; }
+.assistant-setup p { margin: .55rem 0; }
+.assistant-setup input[type=password] { width: 100%; padding: .5rem; border: 1px solid var(--line); border-radius: .4rem; }
+.assistant-setup button { margin: .4rem .45rem .1rem 0; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: .45rem; }
+.assistant-setup button:hover { background: #e5eddf; }
 .commands-panel form > label:first-child, .commands-panel legend { font-weight: 650; }
 .command-input, .sources { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .command-input { margin: .5rem 0; }

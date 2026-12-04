@@ -1,6 +1,6 @@
 [package]
 name = "pip-desktop"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 publish = false
 
@@ -12,7 +12,10 @@ pip-core = { path = "../../../crates/pip-core" }
 pip-platform = { path = "../../../crates/pip-platform" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json"] }
+sha2 = "0.10"
+base64 = "0.23"
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "form", "query"] }
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native", "apple-native"] }
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 uuid = { version = "1", features = ["v4"] }

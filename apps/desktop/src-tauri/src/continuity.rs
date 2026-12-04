@@ -71,6 +71,11 @@ pub async fn search_legacy_items(
 }
 
 #[tauri::command]
+pub async fn phone_brief(state: DeskState<'_>, day: String) -> Result<Vec<String>, String> {
+    with_library(&state, move |library| library.phone_brief(&day)).await
+}
+
+#[tauri::command]
 pub async fn search_phone_items(
     state: DeskState<'_>,
     query: String,

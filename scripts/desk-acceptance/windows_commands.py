@@ -129,7 +129,7 @@ def exercise(executable, work, picker_folder, evidence):
             extra_env=env,
             accounting_job=accounting_job,
         ) as (desk, pid, _):
-            press_button(desk, "Commands and sessions")
+            press_button(desk, "Assistant options")
             if not enabled:
                 for name in (
                     "Claude Code",
@@ -147,6 +147,9 @@ def exercise(executable, work, picker_folder, evidence):
                         name + " opted in",
                         timeout=90,
                     )
+            field = control(desk, "Ask Pip", "Edit")
+            fill(field, "show my sessions")
+            press_button(desk, "Ask")
             visible_text(desk, "Editor history fixture", timeout=90)
             visible_text(desk, "Lamp check", timeout=90)
             visible_text(desk, "Codex history fixture", timeout=90)

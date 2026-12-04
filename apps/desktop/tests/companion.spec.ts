@@ -16,7 +16,7 @@ test("a WhatsApp request stays editable until the owner opens the draft", async 
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   await page
     .getByRole("textbox", { name: "Ask Pip" })
     .fill("Tell Maya on WhatsApp I’ll be ten minutes late");

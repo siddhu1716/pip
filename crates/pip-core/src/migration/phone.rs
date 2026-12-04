@@ -26,6 +26,29 @@ impl Library {
         Ok(Some((root, db)))
     }
 
+    /// Latest distinct items actually received from the paired phone on a local calendar date.
+    pub fn phone_brief(&self, day: &str) -> Result<Vec<String>> {
+        if day.len() != 10
+            || !day.bytes().enumerate().all(|(i, b)| match i {
+                4 | 7 => b == b'-',
+                _ => b.is_ascii_digit(),
+            })
+        {
+            return Err(error("Invalid briefing date."));
+        }
+        let Some((_, db)) = self.phone_db()? else {
+            return Ok(vec![]);
+        };
+        let mut stmt = db.prepare("SELECT substr(COALESCE(NULLIF(trim(s.title),''),s.kind),1,100)
+            FROM source_event e JOIN phone_work w ON w.save_id=e.artefact JOIN saves s ON s.id=w.save_id
+            WHERE e.origin IN ('iMessage','Telegram')
+            AND julianday(e.recorded_at)>=julianday(?1,'utc')
+            AND julianday(e.recorded_at)<julianday(?1,'+1 day','utc')
+            GROUP BY s.id ORDER BY max(julianday(e.recorded_at)) DESC,s.id LIMIT 3")?;
+        let items = stmt.query_map([day], |r| r.get(0))?;
+        Ok(items.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn search_phone_items(&self, query: &str) -> Result<Vec<LegacyItem>> {
         let Some((_, db)) = self.phone_db()? else {
             return Ok(vec![]);

@@ -125,14 +125,63 @@ pub fn photo_data(bytes: &[u8]) -> String {
     format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes))
 }
 
-pub fn whatsapp_draft(number: &str, text: &str) -> Result<(), String> {
-    let number = number.trim().strip_prefix('+').unwrap_or(number.trim());
-    if !(7..=15).contains(&number.len())
-        || number.starts_with('0')
-        || !number.bytes().all(|x| x.is_ascii_digit())
-        || text.trim().is_empty()
-        || text.chars().count() > 3000
+fn whatsapp_number(number: &str) -> Result<&str, String> {
+    let number = number.trim();
+    let digits = number.strip_prefix('+').unwrap_or(number);
+    if (7..=15).contains(&digits.len())
+        && !digits.starts_with('0')
+        && digits.bytes().all(|b| b.is_ascii_digit())
     {
+        Ok(digits)
+    } else {
+        Err("Use a full international phone number.".into())
+    }
+}
+
+fn whatsapp_url(number: &str, text: &str) -> Result<tauri::Url, String> {
+    let number = whatsapp_number(number)?;
+    if text.chars().count() > 3000 {
+        return Err("Dictate a shorter message.".into());
+    }
+    let mut url = tauri::Url::parse("whatsapp://send").unwrap();
+    url.query_pairs_mut().append_pair("phone", number);
+    if !text.is_empty() {
+        url.query_pairs_mut().append_pair("text", text);
+    }
+    Ok(url)
+}
+
+#[test]
+fn native_chat_encodes_the_message_without_changing_the_recipient() {
+    assert!(whatsapp_url("++15550100001", "").is_err());
+    assert!(whatsapp_url("invalid", "").is_err());
+    let url = whatsapp_url("+15550100001", "hello &phone=other").unwrap();
+    assert_eq!(url.scheme(), "whatsapp");
+    assert_eq!(
+        url.query_pairs().into_owned().collect::<Vec<_>>(),
+        vec![
+            ("phone".to_owned(), "15550100001".to_owned()),
+            ("text".to_owned(), "hello &phone=other".to_owned())
+        ]
+    );
+    assert_eq!(
+        whatsapp_url("+15550100001", "")
+            .unwrap()
+            .query_pairs()
+            .count(),
+        1
+    );
+}
+
+pub fn whatsapp_chat(number: &str, text: &str) -> Result<(), String> {
+    let url = whatsapp_url(number, text)?;
+    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
+        .map_err(|_| "Install and sign in to WhatsApp Desktop to open this chat.".into())
+}
+
+pub fn whatsapp_draft(number: &str, text: &str) -> Result<(), String> {
+    let number = whatsapp_number(number)?;
+    if text.trim().is_empty() || text.chars().count() > 3000 {
         return Err(
             "Enter an international phone number and a message of up to 3,000 characters.".into(),
         );

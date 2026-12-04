@@ -56,6 +56,7 @@ export function CommandVoice({
   converse,
   stopReply,
   startConversation,
+  primary,
 }: {
   submit: (words: string) => Promise<void>;
   message: (words: string) => void;
@@ -64,6 +65,7 @@ export function CommandVoice({
   converse: boolean;
   stopReply: () => void;
   startConversation: () => void;
+  primary: boolean;
 }) {
   const [phase, setPhase] = useState<
     "ready" | "starting" | "listening" | "thinking" | "reply" | "followup"
@@ -169,12 +171,14 @@ export function CommandVoice({
         void start(true);
       }
     } catch (e) {
-      if (token === serial.current)
+      if (token === serial.current) {
+        cancel();
         message(
           typeof e === "string"
             ? e
             : "Speech was unavailable. Type a command or try again.",
         );
+      }
     } finally {
       if (token === serial.current) {
         release();
@@ -260,11 +264,10 @@ export function CommandVoice({
       await context.resume();
     } catch {
       if (token === serial.current) {
-        release();
+        cancel();
         message(
           "Microphone unavailable. Check microphone access in system settings or type your command.",
         );
-        setPhase("ready");
       }
     }
   }
@@ -275,11 +278,14 @@ export function CommandVoice({
           <button
             type="button"
             className="choose-button"
-            onClick={() => void start()}
+            onClick={() => {
+              if (primary) startConversation();
+              void start();
+            }}
           >
-            Talk
+            {primary ? "Talk to Pip" : "Talk"}
           </button>
-          {!converse && (
+          {!primary && !converse && (
             <button
               type="button"
               className="choose-button"

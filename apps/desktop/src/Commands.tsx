@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CommandVoice } from "./CommandVoice";
-import { DraftReview, draftRequest } from "./Draft";
+import { AssistantSetup } from "./AssistantSetup";
+import { DraftReview, draftRequest, contacts, rememberContact } from "./Draft";
+import { nextWhatsAppTurn, type WhatsAppTurn } from "./whatsappVoice";
 import type { Draft } from "./Draft";
 import { reminderTime, saveDay } from "./Day";
 import type { Kind } from "./Day";
@@ -138,16 +140,30 @@ function sessionProviders(words: string): Source[] {
 }
 
 export function Commands({
+  expanded,
+  setExpanded,
   openDay,
   openFiles,
   openFocus,
 }: {
+  expanded: boolean;
+  setExpanded: (open: boolean) => void;
   openDay: (draft?: { kind: Kind; title: string }) => void;
   openFiles: (q: string, photos: boolean) => void;
   openFocus: () => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [cloudDefault, setCloudDefault] = useState(
+    () => localStorage.getItem("pip-cloud-general") === "on",
+  );
+  const spokenSessions = useRef<Row[]>([]);
+  const [showMatches, setShowMatches] = useState(false);
+  function changeCloudDefault(value: boolean) {
+    localStorage.setItem("pip-cloud-general", value ? "on" : "off");
+    setCloudDefault(value);
+  }
   const chatHistory = useRef<[string, string][]>([]);
+  const whatsapp = useRef<WhatsAppTurn | null>(null);
   const [language, setLanguage] = useState(
     () => localStorage.getItem("pip-speech-language") ?? "auto",
   );
@@ -307,7 +323,7 @@ export function Commands({
     live.current = true;
     void invoke<Snapshot>("session_state")
       .then((result) => {
-        if (live.current) {
+        if (live.current && result && Array.isArray(result.enabled)) {
           setData(result);
           if (result.enabled.length) void refresh();
         }
@@ -380,9 +396,12 @@ export function Commands({
     next: Filter,
     opening = false,
     referToSelection = false,
+    spoken = false,
   ) {
     setFilter(next);
+    setShowMatches(!spoken);
     const rows = sessionRows(data?.rows ?? [], next);
+    spokenSessions.current = spoken ? rows.slice(0, 3) : [];
     if (opening) {
       let choice = rows.length === 1 ? rows[0] : null;
       if (
@@ -430,6 +449,31 @@ export function Commands({
     if (rows.length === 1) {
       setSelected(rows[0]);
       report(rows[0].title + " · " + labels[rows[0].status]);
+    } else if (spoken) {
+      setSelected(null);
+      const choices = spokenSessions.current.map((row, index) => {
+        const project = row.project.split(/[\\/]/).filter(Boolean).pop();
+        return (
+          index +
+          1 +
+          ". " +
+          names[row.source] +
+          ", " +
+          row.title.slice(0, 65) +
+          (project ? ", " + project : "") +
+          ", " +
+          labels[row.status] +
+          "."
+        );
+      });
+      report(
+        rows.length +
+          " matching sessions. " +
+          choices.join(" ") +
+          (choices.length === 2
+            ? " Say open the first or second one."
+            : " Say open the first, second or third one."),
+      );
     } else
       report(
         opening
@@ -437,8 +481,11 @@ export function Commands({
           : rows.length + " matching sessions.",
       );
   }
+  useEffect(() => {
+    if (!expanded) setShowMatches(false);
+  }, [expanded]);
   const reportIfCurrent = report;
-  async function ask(input: string) {
+  async function ask(input: string, spoken = false) {
     const version = ++questionVersion.current;
     const report = (message: string) => reportIfCurrent(message, version);
     if (commandField.current) commandField.current.value = input;
@@ -462,7 +509,106 @@ export function Commands({
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/, "")
       .replace(/[?.!]+$/, "");
     if (!words) return;
+    setShowMatches(false);
     const literal = translated.trim().replace(/^(?:hey )?pip[, ]+/i, "");
+    if (spoken && whatsapp.current) {
+      const turn = nextWhatsAppTurn(whatsapp.current, input.trim(), contacts());
+      whatsapp.current = null;
+      if (turn) {
+        try {
+          if (turn.open) await invoke("open_whatsapp_chat", turn.open);
+          if (version !== questionVersion.current || !live.current) return;
+          whatsapp.current = turn.state;
+          if (turn.remember)
+            rememberContact(turn.remember.name, turn.remember.number);
+          report(turn.reply);
+        } catch (e) {
+          report(errorMessage(e, "Could not open the WhatsApp chat."));
+        }
+        return;
+      }
+    }
+    if (!spoken) whatsapp.current = null;
+    const ordinal =
+      spoken &&
+      words.match(
+        /^(?:open|resume) (?:the )?(first|second|third)(?: one| session)?$/,
+      );
+    if (ordinal) {
+      const row =
+        spokenSessions.current[
+          ["first", "second", "third"].indexOf(ordinal[1])
+        ];
+      if (
+        row &&
+        data?.rows.some(
+          (current) =>
+            current.id === row.id &&
+            (current.source === row.source ||
+              current.also_seen_in === row.source),
+        )
+      )
+        await reopen(row);
+      else report("Ask me to list your sessions again.");
+      return;
+    }
+    spokenSessions.current = [];
+    if (
+      /^(?:what did i (?:send|share with) (?:you|pip) yesterday|(?:give me |read |show )?(?:my |the )?(?:morning briefing|yesterday.s (?:saves|messages)))$/.test(
+        words,
+      )
+    ) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const day = [
+        yesterday.getFullYear(),
+        String(yesterday.getMonth() + 1).padStart(2, "0"),
+        String(yesterday.getDate()).padStart(2, "0"),
+      ].join("-");
+      const includeMail = words.includes("briefing");
+      const [phone, email] = await Promise.allSettled([
+        invoke<string[]>("phone_brief", { day }),
+        includeMail
+          ? invoke<string[] | null>("gmail_brief", {
+              start: yesterday.getTime() / 1000,
+              end: today.getTime() / 1000,
+            })
+          : Promise.resolve(null),
+      ]);
+      const parts = [
+        phone.status === "rejected"
+          ? "Could not read yesterday’s phone saves."
+          : phone.value.length
+            ? "From yesterday’s phone saves: " + phone.value.join(". ") + "."
+            : "There are no phone saves from yesterday in this Pip inbox.",
+      ];
+      if (email.status === "rejected")
+        parts.push(
+          errorMessage(email.reason, "Could not check the connected inbox."),
+        );
+      else if (email.value)
+        parts.push(
+          email.value.length
+            ? "From Gmail: " + email.value.join(". ") + "."
+            : "No inbox messages from yesterday.",
+        );
+      report(parts.join(" "));
+      return;
+    }
+    const explicitCloud = literal.match(/^ask (?:pip )?cloud[,: ]+(.+)$/is);
+    async function cloudAnswer(question: string) {
+      try {
+        report(await invoke<string>("answer_cloud_question", { question }));
+      } catch (e) {
+        report(errorMessage(e, "Could not get a cloud answer."));
+      }
+    }
+    if (explicitCloud) {
+      await cloudAnswer(explicitCloud[1]);
+      return;
+    }
     const handoff = draftRequest(literal);
     if (handoff) {
       setDraft(handoff);
@@ -542,6 +688,7 @@ export function Commands({
         },
         true,
         true,
+        spoken,
       );
       return;
     }
@@ -602,13 +749,19 @@ export function Commands({
         next,
         /^(open|resume)\b/.test(words) && !/sessions$/.test(words),
         /\bthat\b/.test(words),
+        spoken,
       );
       return;
     }
     const app = words.match(/^(?:open|launch|start) (?:my |the )?(.+)$/);
     if (app) {
       try {
-        report(await invoke<string>("launch_app", { name: app[1] }));
+        const name = app[1].replace(/^whats\s*app$/i, "whatsapp");
+        const result = await invoke<string>("launch_app", { name });
+        if (version !== questionVersion.current || !live.current) return;
+        if (spoken && name === "whatsapp" && /^opening\b/i.test(result))
+          whatsapp.current = { step: "recipient" };
+        report(result);
       } catch (e) {
         report(errorMessage(e, "Couldn’t open the app."));
       }
@@ -621,7 +774,12 @@ export function Commands({
         });
         if (!live.current || version !== questionVersion.current) return;
         if (route === "attention" || route === "sessions") {
-          await showSessions({ attention: route === "attention", providers });
+          await showSessions(
+            { attention: route === "attention", providers },
+            false,
+            false,
+            spoken,
+          );
           return;
         }
       } catch (e) {
@@ -629,6 +787,15 @@ export function Commands({
           report(errorMessage(e, "Local model unavailable."));
         return;
       }
+    }
+    if (
+      cloudDefault &&
+      /^(?:what|who|where|when|why|how|can|could|does|do|is|are|explain|describe|summari[sz]e|tell me about)\b/.test(
+        words,
+      )
+    ) {
+      await cloudAnswer(input);
+      return;
     }
     if (data?.local_chat) {
       try {
@@ -649,53 +816,74 @@ export function Commands({
       }
     } else report("Try “open VS Code” or “which sessions need me?”");
   }
-  const rows = sessionRows(data?.rows ?? [], filter);
+  const rows =
+    expanded && showMatches ? sessionRows(data?.rows ?? [], filter) : [];
   return (
-    <section className="commands-panel">
+    <section
+      className={"commands-panel" + (expanded ? " expanded" : "")}
+      aria-label="Pip assistant"
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void ask(commandField.current?.value ?? "");
         }}
       >
-        <label htmlFor="pip-command">Ask Pip</label>
+        {expanded && <label htmlFor="pip-command">Ask Pip</label>}
         <div className="command-input">
-          <input
-            id="pip-command"
-            ref={commandField}
-            onChange={(e) => setHasCommand(Boolean(e.target.value.trim()))}
-            placeholder="Open VS Code"
-            maxLength={3000}
-          />
-          <button className="save-button" disabled={!hasCommand}>
-            Ask
-          </button>
+          {expanded && (
+            <>
+              <input
+                id="pip-command"
+                ref={commandField}
+                onChange={(e) => setHasCommand(Boolean(e.target.value.trim()))}
+                placeholder="Open VS Code"
+                maxLength={3000}
+              />
+              <button className="save-button" disabled={!hasCommand}>
+                Ask
+              </button>
+            </>
+          )}
           {(data?.available || data?.mac_voice) && (
             <CommandVoice
               whisper={language === "auto" && whisper && !data?.mac_voice}
               language={language}
+              primary={!expanded}
               converse={speak && follow}
               stopReply={() => {
                 questionVersion.current++;
                 chatHistory.current = [];
+                whatsapp.current = null;
+                spokenSessions.current = [];
                 stopPlayback();
               }}
               submit={async (words) => {
-                await ask(words);
+                await ask(words, true);
                 await playbackDone.current;
               }}
               startConversation={() => {
+                whatsapp.current = null;
+                spokenSessions.current = [];
                 window.speechSynthesis?.getVoices();
                 playback.current ??= new AudioContext();
                 void playback.current.resume();
                 setSpeak(true);
-                setFollow(true);
+                if (expanded) setFollow(true);
               }}
               message={report}
             />
           )}
+          <button
+            type="button"
+            className="choose-button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            Assistant options
+          </button>
         </div>
-        {(data?.available || data?.mac_voice) && (
+        {expanded && (data?.available || data?.mac_voice) && (
           <label className="source-choice">
             <input
               type="checkbox"
@@ -718,6 +906,10 @@ export function Commands({
           </label>
         )}
       </form>
+      <AssistantSetup
+        cloudDefault={cloudDefault}
+        changeDefault={changeCloudDefault}
+      />
       {draft && (
         <DraftReview
           key={JSON.stringify(draft)}
@@ -728,257 +920,272 @@ export function Commands({
       <p role="status" className="feedback">
         {reply}
       </p>
-      <details
-        onToggle={(e) => {
-          if (e.currentTarget.open) {
-            window.speechSynthesis?.getVoices();
-            void invoke<string[]>("speech_languages")
-              .then((r) => setLanguages(Array.isArray(r) ? r : []))
-              .catch(() => {});
-          }
-        }}
-      >
-        <summary>Command preferences</summary>
-        <label>
-          Speech language
-          <select
-            value={language}
-            onChange={(e) => {
-              setLanguage(e.target.value);
-              localStorage.setItem("pip-speech-language", e.target.value);
-            }}
-          >
-            <option value="auto">Device default</option>
-            {[
-              ...new Set([
-                ...languages,
-                ...(language === "auto" ? [] : [language]),
-              ]),
-            ].map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={follow}
-            onChange={(e) => {
-              setFollow(e.target.checked);
-              localStorage.setItem(
-                "pip-follow-up",
-                e.target.checked ? "on" : "off",
-              );
-            }}
-          />{" "}
-          Listen for five seconds after a spoken reply
-        </label>
-        {!data?.mac_voice && (
-          <label>
-            Speech recognition{" "}
-            <select
-              value={recognizer}
-              onChange={(e) => {
-                setRecognizer(e.target.value);
-                localStorage.setItem("pip-command-speech", e.target.value);
-              }}
-            >
-              <option value="auto">
-                Automatic ·{" "}
-                {data?.whisper_available ? "English Whisper" : "Windows speech"}
-              </option>
-              <option value="system">Windows speech</option>
-              <option value="whisper" disabled={!data?.whisper_available}>
-                English Whisper pack
-              </option>
-            </select>
-          </label>
-        )}
-        {data?.available && !data.whisper_available && (
-          <button
-            className="choose-button"
-            disabled={installing}
-            onClick={async () => {
-              setInstalling(true);
-              setReply("Downloading and verifying the English speech pack…");
-              try {
-                await invoke("install_command_speech");
-                setData(await invoke<Snapshot>("session_state"));
-                setReply("English speech is ready on this PC.");
-              } catch (e) {
-                setReply(
-                  errorMessage(e, "Couldn’t download the English speech pack."),
-                );
-              } finally {
-                setInstalling(false);
+      {expanded && (
+        <>
+          <details
+            onToggle={(e) => {
+              if (e.currentTarget.open) {
+                window.speechSynthesis?.getVoices();
+                void invoke<string[]>("speech_languages")
+                  .then((r) => setLanguages(Array.isArray(r) ? r : []))
+                  .catch(() => {});
               }
             }}
           >
-            {installing
-              ? "Installing speech…"
-              : "Download English speech · 104 MB"}
-          </button>
-        )}
-        <label className="source-choice">
-          <input
-            type="checkbox"
-            checked={localModel}
-            onChange={(e) => {
-              questionVersion.current++;
-              setLocalModel(e.target.checked);
-              localStorage.setItem(
-                "pip-session-router",
-                e.target.checked ? "on" : "off",
-              );
-            }}
-          />
-          Use my installed local router for unfamiliar session questions
-        </label>
-        <p>Teach a shortcut by typing “when I say my editor, open VS Code”.</p>
-        {Object.entries(aliases).map(([phrase, target]) => (
-          <p key={phrase}>
-            {phrase} → {target}{" "}
-            <button
-              className="choose-button"
-              onClick={() => {
-                const copy = { ...aliases };
-                delete copy[phrase];
-                saveAliases(copy);
-              }}
-            >
-              Forget shortcut
-            </button>
-          </p>
-        ))}
-      </details>
-      <fieldset disabled={busy || !data?.available}>
-        <legend>Track sessions on this PC</legend>
-        <p>
-          Enable the providers you use. Pip keeps their titles, projects and
-          last recorded status locally.
-        </p>
-        <div className="sources">
-          {(Object.keys(names) as Source[]).map((s) => (
-            <label className="source-choice" key={s}>
-              <input
-                type="checkbox"
-                checked={data?.enabled.includes(s) ?? false}
-                onChange={(e) => void enable(s, e.target.checked)}
-              />
-              {names[s]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {data?.enabled.some((s) => s !== "codex") && (
-        <details>
-          <summary>Live provider events</summary>
-          <p>
-            Install a local status hook in your provider’s settings. New
-            sessions can report when they need input.
-          </p>
-          {data.enabled
-            .filter((s) => s !== "codex")
-            .map((source) => (
-              <label className="source-choice" key={source}>
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={data.hooks?.includes(source) ?? false}
-                  onChange={async (e) => {
-                    const enabled = e.target.checked;
-                    setBusy(true);
-                    revision.current++;
-                    try {
-                      setData(
-                        await invoke<Snapshot>("enable_session_hooks", {
-                          source,
-                          enabled,
-                        }),
-                      );
-                    } catch (error) {
-                      report(
-                        errorMessage(
-                          error,
-                          "Couldn’t change the provider hook.",
-                        ),
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
-                {names[source]}
-              </label>
-            ))}
-        </details>
-      )}
-      {data && !data.available && (
-        <p>Windows session discovery is available on a Windows PC.</p>
-      )}
-      {data?.notices.map((n) => (
-        <p className="feedback" key={n}>
-          {n}
-        </p>
-      ))}
-      <div className="section-heading">
-        <h2>Coding sessions</h2>
-        <button
-          className="choose-button"
-          onClick={() => {
-            questionVersion.current++;
-            setFilter({ attention: false });
-            void refresh(true);
-          }}
-        >
-          Show all and refresh
-        </button>
-      </div>
-      {!rows.length && (
-        <p>
-          {data?.enabled.length
-            ? "No matching sessions."
-            : "Choose a provider to see sessions."}
-        </p>
-      )}
-      {rows.map((r) => (
-        <article className="result" key={r.source + r.id}>
-          <div className="result-top">
-            <span className="project-tag">{labels[r.status]}</span>
-            <span>{names[r.source]}</span>
-          </div>
-          <h3>{r.title}</h3>
-          <p>{r.project || "Project unavailable"}</p>
-          <div className="result-actions">
-            <ObservationTime at={r.at} />
-            {r.project && (
-              <button
-                onClick={() => {
-                  setSelected(r);
-                  void invoke<string>("open_session_project", {
-                    source: r.source,
-                    id: r.id,
-                  }).then(report, (e) =>
-                    report(errorMessage(e, "Folder unavailable.")),
-                  );
+            <summary>Command preferences</summary>
+            <label>
+              Speech language
+              <select
+                value={language}
+                onChange={(e) => {
+                  setLanguage(e.target.value);
+                  localStorage.setItem("pip-speech-language", e.target.value);
                 }}
               >
-                Open folder
+                <option value="auto">Device default</option>
+                {[
+                  ...new Set([
+                    ...languages,
+                    ...(language === "auto" ? [] : [language]),
+                  ]),
+                ].map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={follow}
+                onChange={(e) => {
+                  setFollow(e.target.checked);
+                  localStorage.setItem(
+                    "pip-follow-up",
+                    e.target.checked ? "on" : "off",
+                  );
+                }}
+              />{" "}
+              Listen for five seconds after a spoken reply
+            </label>
+            {!data?.mac_voice && (
+              <label>
+                Speech recognition{" "}
+                <select
+                  value={recognizer}
+                  onChange={(e) => {
+                    setRecognizer(e.target.value);
+                    localStorage.setItem("pip-command-speech", e.target.value);
+                  }}
+                >
+                  <option value="auto">
+                    Automatic ·{" "}
+                    {data?.whisper_available
+                      ? "English Whisper"
+                      : "Windows speech"}
+                  </option>
+                  <option value="system">Windows speech</option>
+                  <option value="whisper" disabled={!data?.whisper_available}>
+                    English Whisper pack
+                  </option>
+                </select>
+              </label>
+            )}
+            {data?.available && !data.whisper_available && (
+              <button
+                className="choose-button"
+                disabled={installing}
+                onClick={async () => {
+                  setInstalling(true);
+                  setReply(
+                    "Downloading and verifying the English speech pack…",
+                  );
+                  try {
+                    await invoke("install_command_speech");
+                    setData(await invoke<Snapshot>("session_state"));
+                    setReply("English speech is ready on this PC.");
+                  } catch (e) {
+                    setReply(
+                      errorMessage(
+                        e,
+                        "Couldn’t download the English speech pack.",
+                      ),
+                    );
+                  } finally {
+                    setInstalling(false);
+                  }
+                }}
+              >
+                {installing
+                  ? "Installing speech…"
+                  : "Download English speech · 104 MB"}
               </button>
             )}
-            <button
-              onClick={() => {
-                setSelected(r);
-                void reopen(r);
-              }}
-            >
-              Open session
-            </button>
-          </div>
-        </article>
-      ))}
+            <label className="source-choice">
+              <input
+                type="checkbox"
+                checked={localModel}
+                onChange={(e) => {
+                  questionVersion.current++;
+                  setLocalModel(e.target.checked);
+                  localStorage.setItem(
+                    "pip-session-router",
+                    e.target.checked ? "on" : "off",
+                  );
+                }}
+              />
+              Use my installed local router for unfamiliar session questions
+            </label>
+            <p>
+              Teach a shortcut by typing “when I say my editor, open VS Code”.
+            </p>
+            {Object.entries(aliases).map(([phrase, target]) => (
+              <p key={phrase}>
+                {phrase} → {target}{" "}
+                <button
+                  className="choose-button"
+                  onClick={() => {
+                    const copy = { ...aliases };
+                    delete copy[phrase];
+                    saveAliases(copy);
+                  }}
+                >
+                  Forget shortcut
+                </button>
+              </p>
+            ))}
+          </details>
+          <fieldset disabled={busy || !data?.available}>
+            <legend>Track sessions on this PC</legend>
+            <p>
+              Enable the providers you use. Pip keeps their titles, projects and
+              last recorded status locally.
+            </p>
+            <div className="sources">
+              {(Object.keys(names) as Source[]).map((s) => (
+                <label className="source-choice" key={s}>
+                  <input
+                    type="checkbox"
+                    checked={data?.enabled.includes(s) ?? false}
+                    onChange={(e) => void enable(s, e.target.checked)}
+                  />
+                  {names[s]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {data?.enabled.some((s) => s !== "codex") && (
+            <details>
+              <summary>Live provider events</summary>
+              <p>
+                Install a local status hook in your provider’s settings. New
+                sessions can report when they need input.
+              </p>
+              {data.enabled
+                .filter((s) => s !== "codex")
+                .map((source) => (
+                  <label className="source-choice" key={source}>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={data.hooks?.includes(source) ?? false}
+                      onChange={async (e) => {
+                        const enabled = e.target.checked;
+                        setBusy(true);
+                        revision.current++;
+                        try {
+                          setData(
+                            await invoke<Snapshot>("enable_session_hooks", {
+                              source,
+                              enabled,
+                            }),
+                          );
+                        } catch (error) {
+                          report(
+                            errorMessage(
+                              error,
+                              "Couldn’t change the provider hook.",
+                            ),
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                    {names[source]}
+                  </label>
+                ))}
+            </details>
+          )}
+          {data && !data.available && (
+            <p>Windows session discovery is available on a Windows PC.</p>
+          )}
+          {data?.notices.map((n) => (
+            <p className="feedback" key={n}>
+              {n}
+            </p>
+          ))}
+          {showMatches && (
+            <div className="section-heading">
+              <h2>Matching sessions</h2>
+              <button
+                className="choose-button"
+                onClick={() => {
+                  questionVersion.current++;
+                  setFilter({ attention: false });
+                  void refresh(true);
+                }}
+              >
+                Show all and refresh
+              </button>
+            </div>
+          )}
+          {showMatches && !rows.length && (
+            <p>
+              {data?.enabled.length
+                ? "No matching sessions."
+                : "Choose a provider to see sessions."}
+            </p>
+          )}
+          {rows.map((r) => (
+            <article className="result" key={r.source + r.id}>
+              <div className="result-top">
+                <span className="project-tag">{labels[r.status]}</span>
+                <span>{names[r.source]}</span>
+              </div>
+              <h3>{r.title}</h3>
+              <p>{r.project || "Project unavailable"}</p>
+              <div className="result-actions">
+                <ObservationTime at={r.at} />
+                {r.project && (
+                  <button
+                    onClick={() => {
+                      setSelected(r);
+                      void invoke<string>("open_session_project", {
+                        source: r.source,
+                        id: r.id,
+                      }).then(report, (e) =>
+                        report(errorMessage(e, "Folder unavailable.")),
+                      );
+                    }}
+                  >
+                    Open folder
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setSelected(r);
+                    void reopen(r);
+                  }}
+                >
+                  Open session
+                </button>
+              </div>
+            </article>
+          ))}
+        </>
+      )}
     </section>
   );
 }

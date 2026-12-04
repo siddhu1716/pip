@@ -32,7 +32,7 @@ export function draftRequest(input: string): Draft | null {
     ? { provider: "clipboard", recipient: "", text: literal[1] }
     : null;
 }
-function contacts(): Record<string, string> {
+export function contacts(): Record<string, string> {
   try {
     const saved = JSON.parse(
       localStorage.getItem("pip-whatsapp-contacts") ?? "{}",
@@ -48,6 +48,12 @@ function contacts(): Record<string, string> {
   } catch {
     return Object.create(null);
   }
+}
+export function rememberContact(name: string, number: string) {
+  localStorage.setItem(
+    "pip-whatsapp-contacts",
+    JSON.stringify({ ...contacts(), [name.toLocaleLowerCase()]: number }),
+  );
 }
 export function DraftReview({
   draft,
@@ -77,11 +83,7 @@ export function DraftReview({
       if (wa) {
         const digits = number.replace(/[ ()-]/g, "");
         await invoke("open_whatsapp_draft", { number: digits, text: body });
-        if (remember && key)
-          localStorage.setItem(
-            "pip-whatsapp-contacts",
-            JSON.stringify({ ...contacts(), [key]: digits }),
-          );
+        if (remember && key) rememberContact(key, digits);
       } else
         await invoke("open_prompt_draft", {
           provider: draft.provider,

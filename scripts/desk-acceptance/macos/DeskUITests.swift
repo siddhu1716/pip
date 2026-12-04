@@ -88,7 +88,7 @@ final class DeskUITests: XCTestCase {
         note.typeText(reason)
         try control(app, types: [.button], names: ["Save screenshot"]).click()
         textVisible("Saved \(source.lastPathComponent) to \(project).", in: app)
-        try control(app, types: [.checkBox, .button], names: ["Commands and sessions"]).click()
+        try control(app, types: [.checkBox, .button], names: ["Assistant options"]).click()
         let command = try control(app, types: [.textField], names: ["Ask Pip", "pip-command", "Open VS Code"])
         command.click()
         command.typeText("save a note Remember the desk test")

@@ -209,6 +209,11 @@ pub async fn answer_locally(
     local_answer(serde_json::json!({"model":"pip-local","max_tokens":180,"chat_template_kwargs":{"enable_thinking":false},"messages":messages})).await
 }
 #[tauri::command(async)]
+pub fn open_whatsapp_chat(number: String, text: String) -> Result<(), String> {
+    pip_platform::whatsapp_chat(&number, &text)
+}
+
+#[tauri::command(async)]
 pub fn open_whatsapp_draft(number: String, text: String) -> Result<(), String> {
     pip_platform::whatsapp_draft(&number, &text)
 }

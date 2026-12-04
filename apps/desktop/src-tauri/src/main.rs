@@ -7,8 +7,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 
+mod assistant_setup;
 mod companion;
 mod continuity;
+mod gmail;
 mod provider_watch;
 mod router;
 mod sessions;
@@ -148,9 +150,20 @@ fn main() {
             companion::find_files,
             companion::reveal_found_file,
             companion::describe_next_photo,
+            companion::open_whatsapp_chat,
             companion::open_whatsapp_draft,
             companion::open_prompt_draft,
             companion::answer_locally,
+            assistant_setup::check_device,
+            assistant_setup::cloud_connected,
+            assistant_setup::save_cloud_key,
+            assistant_setup::forget_cloud_key,
+            assistant_setup::answer_cloud_question,
+            continuity::phone_brief,
+            gmail::gmail_connected,
+            gmail::connect_gmail,
+            gmail::forget_gmail,
+            gmail::gmail_brief,
             pick_screenshot,
             save_screenshot,
             search_screenshots,

@@ -212,14 +212,15 @@ const views = {
   "Phone inbox": ["Phone inbox", "Find what you sent to Pip from your phone."],
   "Project work": ["Project work", "Leave a next step and pick up where you stopped."],
   "Profile import": ["Profile import", "Bring saved work from an earlier version of Pip."],
-  "Commands and sessions": ["Commands and sessions", "Ask Pip to open an app or check your coding sessions."],
 } as const;
 type View = keyof typeof views;
 
 export function Desk() {
   const [view, setView] = useState<View>("Screenshots");
+  const [assistantOptions, setAssistantOptions] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   function navigate(next: View) {
+    setAssistantOptions(false);
     setView(next);
     requestAnimationFrame(() => heading.current?.focus());
   }
@@ -251,11 +252,14 @@ export function Desk() {
       <header className="topbar">
         <div className="shell flex items-center justify-between gap-4">
           <div className="brand"><img src={sproutIcon} alt="" />Pip</div>
-          <span className="local-status"><span aria-hidden="true" />Stored on this device</span>
+          <span className="local-status"><span aria-hidden="true" />Memories on this device</span>
         </div>
       </header>
       <main className="shell">
         {due.length>0&&<section className="confirmation" aria-label="Due reminders"><strong role="alert">Reminder · {due[0].title}</strong> <button onClick={()=>{setDayDraft(undefined);navigate("My day");}}>View {due.length===1?"reminder":due.length+" reminders"}</button></section>}
+        <Commands expanded={assistantOptions} setExpanded={setAssistantOptions} openDay={draft=>{setDayDraft(draft);navigate("My day");}}
+          openFiles={(q,photos)=>{setFileQuery({query:q,photos});navigate("Files");}} openFocus={()=>navigate("Project work")} />
+
         <div className="hero">
           <div className="hero-copy">
             <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
@@ -272,8 +276,6 @@ export function Desk() {
         {view === "Profile import" && <ProfileImport />}
         {view === "My day" && <Day {...day} initial={dayDraft}/>}
         {view === "Files" && <Files initial={fileQuery.query} onlyPhotos={fileQuery.photos}/>}
-        {view === "Commands and sessions" && <Commands openDay={draft=>{setDayDraft(draft);navigate("My day");}}
-          openFiles={(q,photos)=>{setFileQuery({query:q,photos});navigate("Files");}} openFocus={()=>navigate("Project work")} />}
       </main>
       <nav className="desk-nav" aria-label="Desk views">
         {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => {setDayDraft(undefined);setFileQuery({query:"",photos:false});navigate(name);}}>{name}</button>)}

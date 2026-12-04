@@ -486,7 +486,7 @@ def check(executable, evidence):
             control(desk, "Save screenshot", "Button").invoke()
             visible_text(desk, reason)
             visible_text(desk, "Saved hinge drawing.png to Desk lamp.")
-            press_button(desk, "Commands and sessions")
+            press_button(desk, "Assistant options")
             fill(control(desk, "Ask Pip", "Edit"), "save a note Remember the desk test")
             press_button(desk, "Ask")
             visible_text(desk, "Note saved.")

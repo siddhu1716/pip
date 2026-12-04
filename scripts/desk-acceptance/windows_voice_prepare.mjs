@@ -23,7 +23,7 @@ await withDesk(port, async read => {
     throw Error(`The packaged Desk did not ${what}`);
   }
   await until("open its commands view", () => {
-    const tab = [...document.querySelectorAll("button")].find(b => b.textContent === "Commands and sessions");
+    const tab = [...document.querySelectorAll("button")].find(b => b.textContent === "Assistant options");
     if (!tab) return false;
     tab.click();
     return true;

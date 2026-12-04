@@ -91,6 +91,16 @@ lib.message('another private desktop note','AIML')
         String::from_utf8_lossy(&output.stderr)
     );
     let id = String::from_utf8(output.stdout).unwrap();
+    let db = rusqlite::Connection::open(dir.path().join("phone-inbox/journal.sqlite")).unwrap();
+    db.execute(
+        "UPDATE source_event SET recorded_at=datetime('2026-12-03 12:00','utc')",
+        [],
+    )
+    .unwrap();
+    let yesterday = library.phone_brief("2026-12-03").unwrap();
+    assert_eq!(yesterday.len(), 1);
+    assert!(yesterday[0].contains("lecture"));
+    assert!(library.phone_brief("2026-12-04").unwrap().is_empty());
     let library = Library::open(dir.path()).unwrap();
     for term in ["backpropagation", "training", "AIML", ""] {
         let rows = library.search_phone_items(term).unwrap();

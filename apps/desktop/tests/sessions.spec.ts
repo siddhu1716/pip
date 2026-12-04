@@ -38,7 +38,7 @@ test("ask which sessions need input and open the matching session", async ({
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   await page
     .getByRole("textbox", { name: "Ask Pip" })
     .fill("Which of my coding sessions need me?");
@@ -120,8 +120,11 @@ test("keep the named coding providers when a status question uses the optional m
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Assistant options" }).click();
   const rows = page.locator("article.result");
+  await expect(rows).toHaveCount(0);
+  await page.getByRole("textbox", {name:"Ask Pip"}).fill("show my sessions");
+  await page.getByRole("button", {name:"Ask",exact:true}).click();
   await expect(rows).toHaveCount(5);
   for (const [phrase, titles] of [
     ["I'd like to hear from Claude and Codex", ["claude task", "codex task"]],
