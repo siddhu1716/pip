@@ -1,3 +1,4 @@
+pub mod companion;
 pub mod migration;
 pub mod sessions;
 pub mod work;
@@ -127,6 +128,7 @@ impl Library {
             tx.execute_batch(include_str!("migration.sql"))?;
             tx.pragma_update(None, "user_version", 2)?;
         }
+        tx.execute_batch(companion::SCHEMA)?;
         migration::cleanup(&library.root, &tx)?;
         tx.commit()?;
         Ok(library)

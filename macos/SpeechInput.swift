@@ -3,13 +3,23 @@ import AVFoundation
 import Speech
 
 // The caller supplies mono 16 kHz PCM for a question, or a file URL for a meeting.
-let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+let args = Array(CommandLine.arguments.dropFirst())
+if args == ["--languages"] {
+    let languages = SFSpeechRecognizer.supportedLocales().filter {
+        SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true
+    }.map { $0.identifier.replacingOccurrences(of: "_", with: "-") }.sorted()
+    print(languages.joined(separator: "\n"))
+    exit(0)
+}
+let useLocale = args.count == 2 && args[0] == "--pcm-language"
+let locale = useLocale && args[1] != "auto" ? Locale(identifier: args[1]) : Locale.current
+let recognizer = SFSpeechRecognizer(locale: locale)
 guard let recognizer, recognizer.supportsOnDeviceRecognition else { exit(2) }
 var task: SFSpeechRecognitionTask?
 SFSpeechRecognizer.requestAuthorization { status in
     guard status == .authorized else { exit(3) }
     let request: SFSpeechRecognitionRequest
-    if CommandLine.arguments.count == 2 {
+    if args.count == 1 {
         request = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: CommandLine.arguments[1]))
     } else {
         let data = FileHandle.standardInput.readDataToEndOfFile()

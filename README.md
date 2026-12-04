@@ -10,7 +10,7 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 [Visit Pip on GitHub Pages](https://siddhu1716.github.io/pip/) · [Download the apps](https://github.com/siddhu1716/pip/releases/latest) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
 
-[Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
+[Daily commands, conversation, drafts, reminders and file search in the shared Desk](docs/daily-desktop.md) · [Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
 
 **Looking for Pip on Mac?** The published native preview includes Sprout, local saves and a project checkpoint. The Apple development branch also runs the shared desktop with voice, screen explanations, timed focus, meetings and pairing. Follow the Mac setup guide to run that build. The iPhone and Android browser controller remains in device testing. [Mac preview](https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0) · [Mac setup and source](macos/README.md) · [Product summary and roadmap (Word)](https://siddhu1716.github.io/pip/Pip-product-summary.docx)
 

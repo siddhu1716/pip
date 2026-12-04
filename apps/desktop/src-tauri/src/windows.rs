@@ -125,14 +125,46 @@ fn launch_named(name: &str, app: &tauri::AppHandle) -> Result<String, String> {
 }
 #[tauri::command(async)]
 pub fn launch_app(app: tauri::AppHandle, name: String) -> Result<String, String> {
-    if !cfg!(windows) {
-        return Err("App launching is available on Windows.".into());
-    }
     let name = name.trim();
     if name.is_empty() || name.len() > 100 || name.chars().any(char::is_control) {
         return Err("Say an app or folder name.".into());
     }
     let target = name.to_lowercase();
+    if cfg!(target_os = "macos") {
+        if name.starts_with('-') || name.contains(['/', '\\', ':']) {
+            return Err("Say an installed app name.".into());
+        }
+        let mut cmd = Command::new("/usr/bin/open");
+        if let Some(folder) = [
+            "Downloads",
+            "Desktop",
+            "Documents",
+            "Pictures",
+            "Music",
+            "Movies",
+        ]
+        .iter()
+        .find(|f| f.eq_ignore_ascii_case(name))
+        {
+            cmd.arg(
+                PathBuf::from(env::var_os("HOME").ok_or("Home folder unavailable.")?).join(folder),
+            );
+        } else {
+            let app_name = if matches!(target.as_str(), "vs code" | "vscode" | "v s code" | "code")
+            {
+                "Visual Studio Code"
+            } else {
+                name
+            };
+            cmd.arg("-a").arg(app_name);
+        }
+        return run_child(cmd, vec![], Duration::from_secs(6))
+            .map(|_| format!("Opening {name}."))
+            .map_err(|_| format!("I couldn’t open {name} on this Mac."));
+    }
+    if !cfg!(windows) {
+        return Err("App launching requires Windows or macOS.".into());
+    }
     if [
         "vs code",
         "v s code",
@@ -324,6 +356,36 @@ fn speech_worker(app: &tauri::AppHandle, mode: &str) -> Result<Command, String> 
     cmd.current_dir(dir).arg(mode);
     Ok(cmd)
 }
+
+fn mac_voice(app: &tauri::AppHandle) -> Result<Command, String> {
+    use tauri::Manager;
+    Ok(Command::new(
+        app.path()
+            .resource_dir()
+            .map_err(|_| "Speech resources unavailable.")?
+            .join("providers/mac-voice"),
+    ))
+}
+#[tauri::command(async)]
+pub fn speech_languages(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    let cmd = if cfg!(target_os = "macos") {
+        let mut cmd = mac_voice(&app)?;
+        cmd.arg("--languages");
+        cmd
+    } else {
+        speech_worker(&app, "languages")?
+    };
+    let data = run_child(cmd, vec![], Duration::from_secs(15))?;
+    Ok(String::from_utf8_lossy(&data)
+        .lines()
+        .map(str::trim)
+        .filter(|s| valid_locale(s))
+        .map(str::to_owned)
+        .collect())
+}
+fn valid_locale(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 36 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
 #[tauri::command(async)]
 pub fn prepare_command_speech(
     app: tauri::AppHandle,
@@ -353,11 +415,42 @@ pub fn transcribe_command(
     if wav.len() < 44 || wav.len() > 1_000_044 || &wav[..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
         return Err("Record a command of up to 30 seconds.".into());
     }
-    if request
+    let locale = request
         .headers()
-        .get("x-pip-recognizer")
+        .get("x-pip-language")
         .and_then(|h| h.to_str().ok())
-        == Some("whisper")
+        .unwrap_or("auto");
+    if !valid_locale(locale) {
+        return Err("Select a speech language.".into());
+    }
+    if cfg!(target_os = "macos") {
+        if wav.len() < 46
+            || &wav[12..16] != b"fmt "
+            || &wav[36..40] != b"data"
+            || wav[22..24] != 1u16.to_le_bytes()
+            || wav[24..28] != 16000u32.to_le_bytes()
+            || wav[34..36] != 16u16.to_le_bytes()
+        {
+            return Err("Record mono 16 kHz audio.".into());
+        }
+        let mut cmd = mac_voice(&app)?;
+        cmd.args(["--pcm-language", locale]);
+        let bytes = run_child(cmd, wav[44..].to_vec(), Duration::from_secs(45)).map_err(|_| {
+            "Allow Speech Recognition and select an installed on-device language in macOS."
+        })?;
+        let text = String::from_utf8_lossy(&bytes).trim().to_owned();
+        return if text.is_empty() {
+            Err("No speech recognized.".into())
+        } else {
+            Ok(text)
+        };
+    }
+    if locale == "auto"
+        && request
+            .headers()
+            .get("x-pip-recognizer")
+            .and_then(|h| h.to_str().ok())
+            == Some("whisper")
     {
         use tauri::Manager;
         let dir = app
@@ -371,11 +464,9 @@ pub fn transcribe_command(
         }
         return Ok(transcript);
     }
-    let bytes = run_child(
-        speech_worker(&app, "recognize")?,
-        wav.clone(),
-        Duration::from_secs(12),
-    )?;
+    let mut recognizer = speech_worker(&app, "recognize")?;
+    recognizer.arg(locale);
+    let bytes = run_child(recognizer, wav.clone(), Duration::from_secs(12))?;
     let text = String::from_utf8(bytes).map_err(|_| "Try speaking again.")?;
     if text.trim().is_empty() {
         return Err("I couldn’t make that out. Try again or type the command.".into());

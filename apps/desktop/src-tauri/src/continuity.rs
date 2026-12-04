@@ -7,11 +7,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{State, WebviewWindow};
 
-type DeskState<'a> = State<'a, Mutex<Desk>>;
+pub(crate) type DeskState<'a> = State<'a, Mutex<Desk>>;
 
 // Import may copy an entire library. Snapshot the shared library handle before
 // doing disk work so an open picker or backup never holds the UI state lock.
-async fn with_library<T, E>(
+pub(crate) async fn with_library<T, E>(
     state: &DeskState<'_>,
     operation: impl FnOnce(&Library) -> Result<T, E> + Send + 'static,
 ) -> Result<T, String>

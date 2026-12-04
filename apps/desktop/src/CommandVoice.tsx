@@ -52,15 +52,32 @@ export function CommandVoice({
   submit,
   message,
   whisper,
+  language,
+  converse,
+  stopReply,
+  startConversation,
 }: {
-  submit: (words: string) => void;
+  submit: (words: string) => Promise<void>;
   message: (words: string) => void;
   whisper: boolean;
+  language: string;
+  converse: boolean;
+  stopReply: () => void;
+  startConversation: () => void;
 }) {
   const [phase, setPhase] = useState<
-    "ready" | "starting" | "listening" | "thinking"
+    "ready" | "starting" | "listening" | "thinking" | "reply" | "followup"
   >("ready");
   const serial = useRef(0);
+  const latest = useRef({
+    submit,
+    message,
+    whisper,
+    language,
+    converse,
+    stopReply,
+  });
+  latest.current = { submit, message, whisper, language, converse, stopReply };
   const recording = useRef<Recording | null>(null);
   function release() {
     const active = recording.current;
@@ -81,6 +98,7 @@ export function CommandVoice({
   function cancel() {
     serial.current++;
     release();
+    latest.current.stopReply();
     setPhase("ready");
   }
   useEffect(() => {
@@ -99,6 +117,11 @@ export function CommandVoice({
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
+  const wasConversing = useRef(converse);
+  useEffect(() => {
+    if (wasConversing.current && !converse) cancel();
+    wasConversing.current = converse;
+  }, [converse]);
   async function finish() {
     const active = recording.current;
     if (!active?.node || !active.context || active.finish) return;
@@ -119,9 +142,32 @@ export function CommandVoice({
       const words = await invoke<string>(
         "transcribe_command",
         wave(active.chunks, rate),
-        { headers: { "x-pip-recognizer": whisper ? "whisper" : "system" } },
+        {
+          headers: {
+            "x-pip-recognizer": latest.current.whisper ? "whisper" : "system",
+            "x-pip-language": latest.current.language,
+          },
+        },
       );
-      if (token === serial.current) submit(words);
+      if (token !== serial.current) return;
+      if (
+        /^(?:(?:hey )?pip[, ]+)?(?:stop|done|i['’]?m done|i am done|that['’]?s all|end conversation|terminar|he terminado|बस|बंद करो)[.!?]*$/i.test(
+          words.trim(),
+        )
+      ) {
+        cancel();
+        message("Conversation ended.");
+        return;
+      }
+      setPhase("reply");
+      await latest.current.submit(words);
+      if (
+        token === serial.current &&
+        latest.current.converse &&
+        !document.hidden
+      ) {
+        void start(true);
+      }
     } catch (e) {
       if (token === serial.current)
         message(
@@ -136,7 +182,8 @@ export function CommandVoice({
       }
     }
   }
-  async function start() {
+  async function start(followup = false) {
+    if (document.hidden) return;
     const token = ++serial.current;
     setPhase("starting");
     try {
@@ -152,22 +199,28 @@ export function CommandVoice({
       recording.current = active;
       // Overlap model verification and startup with speaking. Transcription
       // still reports a missing or damaged pack when the user finishes.
-      if (whisper) void invoke("prepare_command_speech").catch(() => {});
+      if (latest.current.whisper)
+        void invoke("prepare_command_speech").catch(() => {});
       const context = new AudioContext();
       active.context = context;
+      active.timer = window.setTimeout(() => {
+        if (token === serial.current) {
+          cancel();
+          message(
+            "Microphone audio didn’t start. Try again or type your command.",
+          );
+        }
+      }, 6000);
       await context.audioWorklet.addModule("/command-microphone.js");
       if (token !== serial.current) return;
       const node = new AudioWorkletNode(context, "command-microphone", {
         numberOfOutputs: 0,
       });
       active.node = node;
-      active.timer = window.setTimeout(() => {
-        if (token !== serial.current) return;
-        cancel();
-        message(
-          "Microphone audio didn’t start. Try again or type your command.",
-        );
-      }, 6000);
+
+      let spoken = false,
+        voiceMs = 0,
+        quietMs = 0;
       node.port.onmessage = ({ data }) => {
         if (data === "finished") active.finish?.(true);
         else if (data instanceof Float32Array && data.length > 0) {
@@ -175,9 +228,32 @@ export function CommandVoice({
             // A resumed AudioContext can precede the first usable device buffer.
             clearTimeout(active.timer);
             active.timer = window.setTimeout(() => void finish(), 30000);
-            setPhase("listening");
+            if (followup) {
+              clearTimeout(active.timer);
+              active.timer = window.setTimeout(() => {
+                if (token === serial.current) cancel();
+              }, 5000);
+            }
+            setPhase(followup ? "followup" : "listening");
           }
           active.chunks.push(data);
+          if (latest.current.converse && !active.finish) {
+            const duration = (data.length / context.sampleRate) * 1000;
+            let power = 0;
+            for (const sample of data) power += sample * sample;
+            const loud = power / data.length > 0.00012;
+            voiceMs = loud ? voiceMs + duration : 0;
+            if (!spoken && voiceMs >= 80) {
+              spoken = true;
+              setPhase("listening");
+              if (followup) {
+                clearTimeout(active.timer);
+                active.timer = window.setTimeout(() => void finish(), 30000);
+              }
+            }
+            quietMs = loud ? 0 : quietMs + duration;
+            if (spoken && quietMs >= 850) void finish();
+          }
         }
       };
       context.createMediaStreamSource(stream).connect(node);
@@ -186,7 +262,7 @@ export function CommandVoice({
       if (token === serial.current) {
         release();
         message(
-          "Microphone unavailable. Check Windows microphone access or type your command.",
+          "Microphone unavailable. Check microphone access in system settings or type your command.",
         );
         setPhase("ready");
       }
@@ -195,13 +271,27 @@ export function CommandVoice({
   return (
     <>
       {phase === "ready" ? (
-        <button
-          type="button"
-          className="choose-button"
-          onClick={() => void start()}
-        >
-          Talk
-        </button>
+        <>
+          <button
+            type="button"
+            className="choose-button"
+            onClick={() => void start()}
+          >
+            Talk
+          </button>
+          {!converse && (
+            <button
+              type="button"
+              className="choose-button"
+              onClick={() => {
+                startConversation();
+                void start();
+              }}
+            >
+              Start conversation
+            </button>
+          )}
+        </>
       ) : (
         <>
           <span role="status">
@@ -209,8 +299,15 @@ export function CommandVoice({
               ? "Opening microphone…"
               : phase === "listening"
                 ? "Listening…"
-                : "Recognizing locally…"}
+                : phase === "reply"
+                  ? "Replying…"
+                  : phase === "followup"
+                    ? ""
+                    : "Recognizing locally…"}
           </span>
+          {phase === "followup" && (
+            <span role="status">Listening for a follow-up…</span>
+          )}
           {phase === "listening" && (
             <button
               type="button"
@@ -221,7 +318,7 @@ export function CommandVoice({
             </button>
           )}
           <button type="button" className="choose-button" onClick={cancel}>
-            Cancel
+            {converse ? "Stop" : "Cancel"}
           </button>
         </>
       )}

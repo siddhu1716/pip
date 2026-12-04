@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSMicrophoneUsageDescription</key><string>Pip listens while you use Talk and during the visible follow-up window.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Pip transcribes your spoken requests on this Mac.</string>
+</dict></plist>

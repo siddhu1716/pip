@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CommandVoice } from "./CommandVoice";
+import { DraftReview, draftRequest } from "./Draft";
+import type { Draft } from "./Draft";
+import { reminderTime, saveDay } from "./Day";
+import type { Kind } from "./Day";
 import { errorMessage } from "./library";
 
 const names = {
@@ -31,6 +35,8 @@ type Row = {
 };
 type Snapshot = {
   available: boolean;
+  mac_voice?: boolean;
+  local_chat?: boolean;
   whisper_available?: boolean;
   enabled: Source[];
   hooks?: Source[];
@@ -39,26 +45,49 @@ type Snapshot = {
 };
 type Filter = { attention: boolean; providers?: Source[]; term?: string };
 
-const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-const observationClock = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+const relativeTime = new Intl.RelativeTimeFormat(undefined, {
+  numeric: "auto",
+});
+const observationClock = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 function ObservationTime({ at }: { at: number }) {
   const date = new Date(at * 1000);
-  if (!at || !Number.isFinite(date.getTime())) return <span>Observation time unavailable</span>;
-  return <time dateTime={date.toISOString()} title={observationClock.format(date)}>{observedAt(at)}</time>;
+  if (!at || !Number.isFinite(date.getTime()))
+    return <span>Observation time unavailable</span>;
+  return (
+    <time dateTime={date.toISOString()} title={observationClock.format(date)}>
+      {observedAt(at)}
+    </time>
+  );
 }
 function observedAt(seconds: number) {
   const age = Math.max(0, Math.floor(Date.now() / 1000) - seconds);
   if (age < 60) return "Last observed just now";
-  if (age < 3600) return "Last observed " + relativeTime.format(-Math.floor(age / 60), "minute");
-  if (age < 86400) return "Last observed " + relativeTime.format(-Math.floor(age / 3600), "hour");
-  return "Last observed " + relativeTime.format(-Math.floor(age / 86400), "day");
+  if (age < 3600)
+    return (
+      "Last observed " + relativeTime.format(-Math.floor(age / 60), "minute")
+    );
+  if (age < 86400)
+    return (
+      "Last observed " + relativeTime.format(-Math.floor(age / 3600), "hour")
+    );
+  return (
+    "Last observed " + relativeTime.format(-Math.floor(age / 86400), "day")
+  );
 }
 
 function sessionRows(rows: Row[], filter: Filter): Row[] {
-  return rows.flatMap(row => {
+  return rows.flatMap((row) => {
     if (filter.attention && row.status !== "needsInput") return [];
-    if (filter.term && !(row.title + " " + row.project).toLowerCase().includes(filter.term)) return [];
-    if (!filter.providers?.length || filter.providers.includes(row.source)) return [row];
+    if (
+      filter.term &&
+      !(row.title + " " + row.project).toLowerCase().includes(filter.term)
+    )
+      return [];
+    if (!filter.providers?.length || filter.providers.includes(row.source))
+      return [row];
     if (row.also_seen_in && filter.providers.includes(row.also_seen_in)) {
       return [{ ...row, source: row.also_seen_in, also_seen_in: row.source }];
     }
@@ -69,13 +98,30 @@ function sessionRows(rows: Row[], filter: Filter): Row[] {
 function asksForAttention(words: string) {
   // Require a status question about the user's coding work. Words such as
   // "permission" also occur in instructions and questions about other people.
-  const status = /^(?:who|which|what|is|are|has|have|did|do|does(?:n['’]t)?|any|show|list|check|sessions?|open|resume)\b/.test(words);
-  const coding = /\b(?:sessions?|agents?|assistants?|chats?|threads?|codex|claude|copilot)\b/.test(words);
-  const unspecified = /^(?:who(?:'s| is)?|what(?:'s| is)?|is (?:anyone|anything))\s+(?:waiting|blocked|needs?)\b/.test(words);
+  const status =
+    /^(?:who|which|what|is|are|has|have|did|do|does(?:n['’]t)?|any|show|list|check|sessions?|open|resume)\b/.test(
+      words,
+    );
+  const coding =
+    /\b(?:sessions?|agents?|assistants?|chats?|threads?|codex|claude|copilot)\b/.test(
+      words,
+    );
+  const unspecified =
+    /^(?:who(?:'s| is)?|what(?:'s| is)?|is (?:anyone|anything))\s+(?:waiting|blocked|needs?)\b/.test(
+      words,
+    );
   if (!status || !(coding || unspecified)) return false;
-  return /\bneeds? (?:me|(?:my )?(?:input|attention|approval)|(?:a|my) decision)\b/.test(words)
-    || /\b(?:has|have) a question for me\b|\bask(?:ed)? me (?:to (?:confirm|choose|decide|approve)|for (?:permission|input))\b/.test(words)
-    || /\b(?:waiting|blocked) (?:on|for|until) (?:me|my|i|approval|input|permission)\b/.test(words);
+  return (
+    /\bneeds? (?:me|(?:my )?(?:input|attention|approval)|(?:a|my) decision)\b/.test(
+      words,
+    ) ||
+    /\b(?:has|have) a question for me\b|\bask(?:ed)? me (?:to (?:confirm|choose|decide|approve)|for (?:permission|input))\b/.test(
+      words,
+    ) ||
+    /\b(?:waiting|blocked) (?:on|for|until) (?:me|my|i|approval|input|permission)\b/.test(
+      words,
+    )
+  );
 }
 
 function sessionProviders(words: string): Source[] {
@@ -91,7 +137,24 @@ function sessionProviders(words: string): Source[] {
   return providers;
 }
 
-export function Commands() {
+export function Commands({
+  openDay,
+  openFiles,
+  openFocus,
+}: {
+  openDay: (draft?: { kind: Kind; title: string }) => void;
+  openFiles: (q: string, photos: boolean) => void;
+  openFocus: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const chatHistory = useRef<[string, string][]>([]);
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem("pip-speech-language") ?? "auto",
+  );
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [follow, setFollow] = useState(
+    () => localStorage.getItem("pip-follow-up") !== "off",
+  );
   const commandField = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Snapshot | null>(null),
     [hasCommand, setHasCommand] = useState(false),
@@ -136,13 +199,74 @@ export function Commands() {
     localStorage.setItem("pip-app-shortcuts", JSON.stringify(value));
     setAliases(value);
   }
-  function report(message: string) {
+  const playbackDone = useRef<Promise<void>>(Promise.resolve());
+  const finishPlayback = useRef<(() => void) | null>(null);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  function stopPlayback() {
+    replyVersion.current++;
+    finishPlayback.current?.();
+    if (audioSource.current) {
+      try {
+        audioSource.current.stop();
+      } catch {
+        /* already ended */
+      }
+      audioSource.current = null;
+    }
+    if (utterance.current) {
+      window.speechSynthesis?.cancel();
+      utterance.current = null;
+    }
+  }
+  function report(message: string, version = questionVersion.current) {
+    if (!live.current || questionVersion.current !== version) return;
+    stopPlayback();
     setReply(message);
     if (speak && playback.current) {
       const token = ++replyVersion.current,
         context = playback.current;
-      audioSource.current?.stop();
-      audioSource.current = null;
+      let finished!: () => void;
+      playbackDone.current = new Promise<void>((resolve) => {
+        const timer = window.setTimeout(() => {
+          if (token === replyVersion.current) stopPlayback();
+        }, 45000);
+        finished = () => {
+          clearTimeout(timer);
+          if (finishPlayback.current === finished)
+            finishPlayback.current = null;
+          resolve();
+        };
+        finishPlayback.current = finished;
+      });
+      if (data?.mac_voice || language !== "auto") {
+        const engine = window.speechSynthesis;
+        const voices = engine?.getVoices().filter((v) => v.localService) ?? [];
+        const loc = (
+          language === "auto" ? navigator.language : language
+        ).toLowerCase();
+        const voice =
+          voices.find((v) => v.lang.toLowerCase() === loc) ??
+          voices.find(
+            (v) => v.lang.toLowerCase().split("-")[0] === loc.split("-")[0],
+          );
+        if (!engine || !voice) {
+          setReply(message + " (Local voice unavailable.)");
+          finished();
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(message);
+        utterance.current = u;
+        u.voice = voice;
+        u.lang = voice.lang;
+        u.onend = finished;
+        u.onerror = () => {
+          if (token === replyVersion.current)
+            setReply(message + " (Local voice unavailable.)");
+          finished();
+        };
+        engine.speak(u);
+        return;
+      }
       void invoke<ArrayBuffer>("synthesize_reply", { text: message })
         .then((bytes) => context.decodeAudioData(bytes))
         .then((buffer) => {
@@ -154,12 +278,14 @@ export function Commands() {
           src.onended = () => {
             if (audioSource.current === src) audioSource.current = null;
             src.disconnect();
+            finished();
           };
           src.start();
         })
         .catch(() => {
           if (token === replyVersion.current && live.current)
             setReply(message + " (Local voice unavailable.)");
+          finished();
         });
     }
   }
@@ -193,7 +319,7 @@ export function Commands() {
     return () => {
       live.current = false;
       revision.current++;
-      replyVersion.current++;
+      stopPlayback();
       if (playback.current) void playback.current.close();
       playback.current = null;
     };
@@ -237,7 +363,8 @@ export function Commands() {
     }
   }
   async function reopen(row: Row) {
-    questionVersion.current++;
+    const version = ++questionVersion.current;
+    const report = (message: string) => reportIfCurrent(message, version);
     try {
       report(
         await invoke<string>("reopen_session", {
@@ -249,15 +376,26 @@ export function Commands() {
       report(errorMessage(e, "Couldn’t reopen this session."));
     }
   }
-  async function showSessions(next: Filter, opening = false, referToSelection = false) {
+  async function showSessions(
+    next: Filter,
+    opening = false,
+    referToSelection = false,
+  ) {
     setFilter(next);
     const rows = sessionRows(data?.rows ?? [], next);
     if (opening) {
       let choice = rows.length === 1 ? rows[0] : null;
-      if (referToSelection && selected &&
-          (!next.providers?.length || next.providers.includes(selected.source))) {
-        const stillVisible = rows.some(r => r.id === selected.id &&
-          (r.source === selected.source || r.also_seen_in === selected.source));
+      if (
+        referToSelection &&
+        selected &&
+        (!next.providers?.length || next.providers.includes(selected.source))
+      ) {
+        const stillVisible = rows.some(
+          (r) =>
+            r.id === selected.id &&
+            (r.source === selected.source ||
+              r.also_seen_in === selected.source),
+        );
         if (stillVisible) choice = selected;
       }
       if (choice) {
@@ -267,9 +405,19 @@ export function Commands() {
     }
     if (!rows.length) {
       setSelected(null);
-      if (data && next.providers?.length && !next.providers.some(p => data.enabled.includes(p))) {
-        const requested = next.providers.map(p => names[p]).join(" or ");
-        report("Enable " + requested + " to see " + (next.providers.length === 1 ? "its" : "their") + " sessions.");
+      if (
+        data &&
+        next.providers?.length &&
+        !next.providers.some((p) => data.enabled.includes(p))
+      ) {
+        const requested = next.providers.map((p) => names[p]).join(" or ");
+        report(
+          "Enable " +
+            requested +
+            " to see " +
+            (next.providers.length === 1 ? "its" : "their") +
+            " sessions.",
+        );
         return;
       }
       report(
@@ -289,11 +437,24 @@ export function Commands() {
           : rows.length + " matching sessions.",
       );
   }
+  const reportIfCurrent = report;
   async function ask(input: string) {
     const version = ++questionVersion.current;
+    const report = (message: string) => reportIfCurrent(message, version);
     if (commandField.current) commandField.current.value = input;
     setHasCommand(Boolean(input.trim()));
-    let words = input
+    const translated = input
+      .trim()
+      .replace(/^(?:abre|abrir)\s+/i, "open ")
+      .replace(/^(.+?)\s+खोलो[।.!]?$/u, "open $1")
+      .replace(
+        /^(?:busca|buscar) (?:fotos|imágenes) (?:de|con) (?:un |una )?/i,
+        "find photos of ",
+      )
+      .replace(/^anota\s+/i, "save note ")
+      .replace(/^नोट लिखो\s+/u, "save note ")
+      .replace(/^preg[uú]ntale a (claude|codex)\s+/i, "ask $1 ");
+    let words = translated
       .trim()
       .toLowerCase()
       .replace(/\bco[ -]pilot\b/g, "copilot")
@@ -301,6 +462,89 @@ export function Commands() {
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/, "")
       .replace(/[?.!]+$/, "");
     if (!words) return;
+    const literal = translated.trim().replace(/^(?:hey )?pip[, ]+/i, "");
+    const handoff = draftRequest(literal);
+    if (handoff) {
+      setDraft(handoff);
+      report("Review your draft.");
+      return;
+    }
+    if (
+      /^(?:show |open |what.s (?:on )?)?(?:my day|my tasks|my reminders|my habits|my notes|today.s tasks)$/.test(
+        words,
+      )
+    ) {
+      openDay();
+      return;
+    }
+    if (
+      /^(?:start|open|show) (?:my |a )?focus(?: timer| session)?$/.test(words)
+    ) {
+      openFocus();
+      return;
+    }
+    const reminder = reminderTime(literal);
+    const entry = literal.match(
+      /^(?:add(?: a)?|save(?: a)?|make(?: a)?|create(?: a)?|take(?: a)?) (task|habit|note)(?: to)?[,: ]+(.+)$/is,
+    );
+    if (reminder || entry) {
+      const kind: Kind = reminder
+        ? "reminder"
+        : (entry![1].toLowerCase() as Kind);
+      const title = reminder?.title ?? entry![2];
+      if (reminder?.due === null) {
+        openDay({ kind, title });
+        return;
+      }
+      try {
+        await saveDay(crypto.randomUUID(), kind, title, reminder?.due ?? null);
+        report(
+          reminder
+            ? "Reminder set for " +
+                new Date(reminder.due! * 1000).toLocaleString() +
+                "."
+            : kind[0].toUpperCase() + kind.slice(1) + " saved.",
+        );
+      } catch (e) {
+        report(errorMessage(e, "Could not save this item."));
+      }
+      return;
+    }
+    const photo = literal.match(
+      /^(?:look for|find|show(?: me)?|search(?: for)?) (?:my )?(?:photos?|pictures?|images?)(?:\s+(?:of|with|showing|containing)\s+(?:an? |the )?(.+))?$/i,
+    );
+    const files = literal.match(
+      /^(?:find|search(?: for)?|look for|show me) (?:my |the |a )?(?:file(?:s)?(?: called| named)?\s+)?(.+)$/i,
+    );
+    if (photo) {
+      openFiles(photo[1] ?? "", true);
+      return;
+    }
+    if (
+      files &&
+      !/\b(sessions?|chats?|assistants?|agents?|copilot|codex|claude|threads?)\b/i.test(
+        literal,
+      )
+    ) {
+      openFiles(files[1], false);
+      return;
+    }
+    const followSession = words.match(
+      /^(?:open|resume) (?:the |that )?(?:(claude|codex|copilot) )?(?:one|that one)$/,
+    );
+    if (followSession) {
+      await showSessions(
+        {
+          ...filter,
+          providers: followSession[1]
+            ? sessionProviders(words)
+            : filter.providers,
+        },
+        true,
+        true,
+      );
+      return;
+    }
     const teach = words.match(
       /^when i say (.{1,100}?),\s*open ([\p{L}\p{N} ._-]{1,100})$/u,
     );
@@ -335,7 +579,10 @@ export function Commands() {
     }
     const providers = sessionProviders(words);
     const attention = asksForAttention(words);
-    if (attention || /\bsessions?\b|\b(done|finished|completed)\b/.test(words)) {
+    if (
+      attention ||
+      /\bsessions?\b|\b(done|finished|completed)\b/.test(words)
+    ) {
       // "for me" and "for my approval" describe the question, not a project.
       const projectPattern = attention
         ? /\b(?:with|for) (?!me\b|(?:my )?(?:approval|input|decision|attention|permission)\b)(.+)$/
@@ -343,13 +590,19 @@ export function Commands() {
       const term =
         words.match(/\b(?:called|named) (.+)$/)?.[1] ??
         words.match(projectPattern)?.[1] ??
-        (!attention ? words.match(/\bsession (?!done\b|finished\b|complete\b)(.+)$/)?.[1] : undefined);
+        (!attention
+          ? words.match(/\bsession (?!done\b|finished\b|complete\b)(.+)$/)?.[1]
+          : undefined);
       const next = {
         providers,
         term,
         attention,
       };
-      await showSessions(next, /^(open|resume)\b/.test(words) && !/sessions$/.test(words), /\bthat\b/.test(words));
+      await showSessions(
+        next,
+        /^(open|resume)\b/.test(words) && !/sessions$/.test(words),
+        /\bthat\b/.test(words),
+      );
       return;
     }
     const app = words.match(/^(?:open|launch|start) (?:my |the )?(.+)$/);
@@ -377,7 +630,24 @@ export function Commands() {
         return;
       }
     }
-    report("Try “open VS Code” or “which sessions need me?”");
+    if (data?.local_chat) {
+      try {
+        const answer = await invoke<string>("answer_locally", {
+          question: input,
+          language,
+          history: chatHistory.current,
+        });
+        if (!live.current || version !== questionVersion.current) return;
+        chatHistory.current = [
+          ...chatHistory.current,
+          [input, answer] as [string, string],
+        ].slice(-3);
+        report(answer);
+      } catch (e) {
+        if (live.current && version === questionVersion.current)
+          report(errorMessage(e, "Local model unavailable."));
+      }
+    } else report("Try “open VS Code” or “which sessions need me?”");
   }
   const rows = sessionRows(data?.rows ?? [], filter);
   return (
@@ -395,20 +665,37 @@ export function Commands() {
             ref={commandField}
             onChange={(e) => setHasCommand(Boolean(e.target.value.trim()))}
             placeholder="Open VS Code"
-            maxLength={220}
+            maxLength={3000}
           />
           <button className="save-button" disabled={!hasCommand}>
             Ask
           </button>
-          {data?.available && (
+          {(data?.available || data?.mac_voice) && (
             <CommandVoice
-              whisper={whisper}
-              submit={(words) => void ask(words)}
+              whisper={language === "auto" && whisper && !data?.mac_voice}
+              language={language}
+              converse={speak && follow}
+              stopReply={() => {
+                questionVersion.current++;
+                chatHistory.current = [];
+                stopPlayback();
+              }}
+              submit={async (words) => {
+                await ask(words);
+                await playbackDone.current;
+              }}
+              startConversation={() => {
+                window.speechSynthesis?.getVoices();
+                playback.current ??= new AudioContext();
+                void playback.current.resume();
+                setSpeak(true);
+                setFollow(true);
+              }}
               message={report}
             />
           )}
         </div>
-        {data?.available && (
+        {(data?.available || data?.mac_voice) && (
           <label className="source-choice">
             <input
               type="checkbox"
@@ -416,8 +703,9 @@ export function Commands() {
               onChange={(e) => {
                 const on = e.target.checked;
                 setSpeak(on);
-                replyVersion.current++;
+                stopPlayback();
                 if (on) {
+                  window.speechSynthesis?.getVoices();
                   playback.current ??= new AudioContext();
                   void playback.current.resume();
                 } else {
@@ -430,30 +718,84 @@ export function Commands() {
           </label>
         )}
       </form>
+      {draft && (
+        <DraftReview
+          key={JSON.stringify(draft)}
+          draft={draft}
+          close={() => setDraft(null)}
+        />
+      )}
       <p role="status" className="feedback">
         {reply}
       </p>
-      <details>
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open) {
+            window.speechSynthesis?.getVoices();
+            void invoke<string[]>("speech_languages")
+              .then((r) => setLanguages(Array.isArray(r) ? r : []))
+              .catch(() => {});
+          }
+        }}
+      >
         <summary>Command preferences</summary>
         <label>
-          Speech recognition{" "}
+          Speech language
           <select
-            value={recognizer}
+            value={language}
             onChange={(e) => {
-              setRecognizer(e.target.value);
-              localStorage.setItem("pip-command-speech", e.target.value);
+              setLanguage(e.target.value);
+              localStorage.setItem("pip-speech-language", e.target.value);
             }}
           >
-            <option value="auto">
-              Automatic ·{" "}
-              {data?.whisper_available ? "English Whisper" : "Windows speech"}
-            </option>
-            <option value="system">Windows speech</option>
-            <option value="whisper" disabled={!data?.whisper_available}>
-              English Whisper pack
-            </option>
+            <option value="auto">Device default</option>
+            {[
+              ...new Set([
+                ...languages,
+                ...(language === "auto" ? [] : [language]),
+              ]),
+            ].map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
           </select>
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={follow}
+            onChange={(e) => {
+              setFollow(e.target.checked);
+              localStorage.setItem(
+                "pip-follow-up",
+                e.target.checked ? "on" : "off",
+              );
+            }}
+          />{" "}
+          Listen for five seconds after a spoken reply
+        </label>
+        {!data?.mac_voice && (
+          <label>
+            Speech recognition{" "}
+            <select
+              value={recognizer}
+              onChange={(e) => {
+                setRecognizer(e.target.value);
+                localStorage.setItem("pip-command-speech", e.target.value);
+              }}
+            >
+              <option value="auto">
+                Automatic ·{" "}
+                {data?.whisper_available ? "English Whisper" : "Windows speech"}
+              </option>
+              <option value="system">Windows speech</option>
+              <option value="whisper" disabled={!data?.whisper_available}>
+                English Whisper pack
+              </option>
+            </select>
+          </label>
+        )}
         {data?.available && !data.whisper_available && (
           <button
             className="choose-button"

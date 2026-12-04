@@ -28,6 +28,8 @@ pub struct Snapshot {
     rows: Vec<Observation>,
     notices: Vec<String>,
     available: bool,
+    mac_voice: bool,
+    local_chat: bool,
     whisper_available: bool,
 }
 
@@ -67,6 +69,8 @@ impl Sessions {
             rows: self.index.rows().map_err(|e| e.to_string())?,
             notices,
             available: cfg!(windows),
+            mac_voice: cfg!(target_os = "macos"),
+            local_chat: true,
             whisper_available: super::whisper::installed(),
         })
     }

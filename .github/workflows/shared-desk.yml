@@ -27,6 +27,7 @@ on:
       - 'brain.py'
       - 'capture.ps1'
       - 'macos/desktop.py'
+      - 'macos/SpeechInput.swift'
       - 'scripts/desk-acceptance/phone_memory_test.py'
       - 'tests/test_phone_learning.py'
       - 'website/dist/assets/sprout-wave.webp'

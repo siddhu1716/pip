@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 
+mod companion;
 mod continuity;
 mod provider_watch;
 mod router;
@@ -135,6 +136,21 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            companion::reminder_attention,
+            companion::day_items,
+            companion::save_day_item,
+            companion::check_day_item,
+            companion::remove_day_item,
+            companion::search_folders,
+            companion::choose_search_folder,
+            companion::refresh_search_folder,
+            companion::forget_search_folder,
+            companion::find_files,
+            companion::reveal_found_file,
+            companion::describe_next_photo,
+            companion::open_whatsapp_draft,
+            companion::open_prompt_draft,
+            companion::answer_locally,
             pick_screenshot,
             save_screenshot,
             search_screenshots,
@@ -160,6 +176,7 @@ fn main() {
             sessions::refresh_sessions,
             sessions::reopen_session,
             windows::launch_app,
+            windows::speech_languages,
             windows::transcribe_command,
             windows::prepare_command_speech,
             whisper::install_command_speech,

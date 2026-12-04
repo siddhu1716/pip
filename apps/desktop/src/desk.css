@@ -79,6 +79,9 @@ button:disabled { cursor: default; }
 .capture-card input, .capture-card textarea, .search-field input { font: inherit; font-size: .93rem; }
 .capture-card input, .capture-card textarea { padding: 9px 11px; }
 .capture-card textarea { min-height: 73px; resize: vertical; }
+.capture-card input[type="checkbox"] { width: auto; margin-inline-end: .45rem; }
+.capture-card .result { overflow-wrap: anywhere; }
+.capture-card button + button { margin-inline-start: .4rem; }
 ::placeholder { color: #657368; opacity: 1; }
 .save-button { width: 100%; min-height: 43px; margin-top: 17px; padding: 9px 12px; border-radius: 8px; background: var(--green); color: white; font-weight: 650; }
 .save-button:hover:not(:disabled) { background: #17482f; }

@@ -56,7 +56,7 @@ jobs:
             [[ "$event" == push || "$event" == workflow_dispatch ]] || continue
             [[ -z "$REQUESTED" || "$REQUESTED" == "$run" ]] || continue
             git merge-base --is-ancestor "$sha" HEAD || continue
-            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop website/dist/assets scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
+            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop macos/SpeechInput.swift website/dist/assets scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
             names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
             grep -qx Pip-Desk-x86_64-pc-windows-msvc <<< "$names" || continue
             grep -qx Pip-Desk-aarch64-pc-windows-msvc <<< "$names" || continue
@@ -123,6 +123,9 @@ jobs:
           ditto "$mount/Pip Desk.app" "/Applications/Pip Desk.app"
           exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "/Applications/Pip Desk.app/Contents/Info.plist")
           lipo "/Applications/Pip Desk.app/Contents/MacOS/$exe" -verify_arch x86_64 arm64
+          voice="/Applications/Pip Desk.app/Contents/Resources/providers/mac-voice"
+          lipo "$voice" -verify_arch x86_64 arm64
+          "$voice" --languages
           phone="/Applications/Pip Desk.app/Contents/Resources/phone"
           python -I "$phone/phone_memory.py" --profile "$RUNNER_TEMP/phone-profile" setup
           python -I scripts/desk-acceptance/phone_memory_test.py "$phone"

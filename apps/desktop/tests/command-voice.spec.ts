@@ -169,3 +169,66 @@ test("push-to-talk submits a bounded PCM recording once and cancellation release
     await page.evaluate(() => JSON.parse(sessionStorage.getItem("launches")!)),
   ).toEqual(["vs code"]);
 });
+
+test("a conversation releases its microphone during playback and ends after a silent follow-up", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const tracks: MediaStreamTrack[] = [];
+    const contexts: AudioContext[] = [];
+    let recording: ArrayBuffer;
+    const trace: string[] = [];
+    Object.assign(window, { conversationTrace: trace });
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      contexts.push(context);
+      const out = context.createMediaStreamDestination();
+      const tone = context.createOscillator();
+      const gain = context.createGain();
+      gain.gain.value = tracks.length ? 0 : 0.25;
+      tone.connect(gain).connect(out);
+      tone.start();
+      tracks.push(out.stream.getAudioTracks()[0]);
+      trace.push("listen");
+      await context.resume();
+      return out.stream;
+    };
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        async invoke(cmd: string, args: Uint8Array) {
+          if (cmd === "session_state")
+            return { available: true, enabled: [], rows: [], notices: [] };
+          if (cmd === "transcribe_command") {
+            trace.push("transcribe:" + tracks.at(-1)?.readyState);
+            recording = args.slice().buffer;
+            return "Open VS Code";
+          }
+          if (cmd === "launch_app") {
+            trace.push("launch");
+            return "Opening VS Code.";
+          }
+          if (cmd === "synthesize_reply") {
+            trace.push("speak:" + tracks.at(-1)?.readyState);
+            return recording;
+          }
+          return [];
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Commands and sessions" }).click();
+  await page.getByRole("button", { name: "Start conversation" }).click();
+  await page.getByRole("button", { name: "Finish speaking" }).click();
+  await expect(page.getByText("Listening for a follow-up…")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Talk", exact: true }),
+  ).toBeVisible({ timeout: 10000 });
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { conversationTrace: string[] })
+          .conversationTrace,
+    ),
+  ).toEqual(["listen", "transcribe:ended", "launch", "speak:ended", "listen"]);
+});

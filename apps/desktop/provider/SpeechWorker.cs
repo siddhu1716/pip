@@ -43,9 +43,9 @@ internal static class SpeechWorker {
             }
         }
     }
-    static SpeechRecognitionEngine Engine() {
+    static SpeechRecognitionEngine Engine(string locale) {
         foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
-            if (info.Culture.TwoLetterISOLanguageName != "en") continue;
+            if (locale=="auto" ? info.Culture.TwoLetterISOLanguageName!="en" : !String.Equals(info.Culture.Name,locale,StringComparison.OrdinalIgnoreCase)) continue;
             SpeechRecognitionEngine engine;
             try { engine = new SpeechRecognitionEngine(info); }
             catch(ArgumentException) { continue; }
@@ -55,22 +55,24 @@ internal static class SpeechWorker {
                 "open that Copilot session", "is Claude done with Pip");
             var commands = new GrammarBuilder { Culture=info.Culture };
             commands.Append(names);
-            engine.LoadGrammar(new Grammar(commands) {Name="commands"});
+            if(info.Culture.TwoLetterISOLanguageName=="en") engine.LoadGrammar(new Grammar(commands) {Name="commands"});
             engine.LoadGrammar(new DictationGrammar());
             return engine;
         }
-        throw new InvalidOperationException("A local English recognizer is required.");
+        throw new InvalidOperationException("A matching local recognizer is required.");
     }
 
     [STAThread]
     static int Main(string[] args) {
         try {
-            if(args.Length != 1)return 2;
+            if(args.Length < 1 || args.Length > 2)return 2;
             using(var input = Console.OpenStandardInput())
             using(var output = Console.OpenStandardOutput()) {
-                if(args[0]=="recognize") {
+                if(args[0]=="languages") {
+                    foreach(var info in SpeechRecognitionEngine.InstalledRecognizers()) Console.WriteLine(info.Culture.Name);
+                } else if(args[0]=="recognize") {
                     using(var wav=new MemoryStream())
-                    using(var engine=Engine()) {
+                    using(var engine=Engine(args.Length==2 ? args[1] : "auto")) {
                         input.CopyTo(wav);
                         if(wav.Length<44 || wav.Length>1000044)return 2;
                         wav.Position=0;

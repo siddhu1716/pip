@@ -100,6 +100,65 @@ pub fn open_saved_link(address: &str) -> Result<(), String> {
         .map_err(|_| "Pip couldn’t open the saved link in your default browser.".to_owned())
 }
 
+pub fn pick_search_folder(parent: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+    parent
+        .dialog()
+        .file()
+        .set_parent(parent)
+        .set_title("Choose a folder to search")
+        .blocking_pick_folder()
+        .map(|p| {
+            p.into_path()
+                .map_err(|_| "Choose a local folder.".to_owned())
+        })
+        .transpose()
+}
+
+pub fn reveal_file(path: &Path) -> Result<(), String> {
+    let path = viewer_path(path)?;
+    tauri_plugin_opener::reveal_item_in_dir(path)
+        .map_err(|_| "Could not show this file in its folder.".to_owned())
+}
+
+pub fn photo_data(bytes: &[u8]) -> String {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes))
+}
+
+pub fn whatsapp_draft(number: &str, text: &str) -> Result<(), String> {
+    let number = number.trim().strip_prefix('+').unwrap_or(number.trim());
+    if !(7..=15).contains(&number.len())
+        || number.starts_with('0')
+        || !number.bytes().all(|x| x.is_ascii_digit())
+        || text.trim().is_empty()
+        || text.chars().count() > 3000
+    {
+        return Err(
+            "Enter an international phone number and a message of up to 3,000 characters.".into(),
+        );
+    }
+    let mut url =
+        tauri::Url::parse(&format!("https://wa.me/{number}")).map_err(|_| "Invalid number.")?;
+    url.query_pairs_mut().append_pair("text", text);
+    open_saved_link(url.as_str())
+}
+
+pub fn open_prompt(provider: &str, text: &str) -> Result<(), String> {
+    if text.trim().is_empty() || text.chars().count() > 3000 {
+        return Err("Enter a prompt of up to 3,000 characters.".into());
+    }
+    let (base, key) = match provider {
+        "claude" => ("claude-cli://open", "q"),
+        "codex" => ("codex://threads/new", "prompt"),
+        _ => return Err("Choose Claude Code or Codex.".into()),
+    };
+    let mut url = tauri::Url::parse(base).unwrap();
+    url.query_pairs_mut().append_pair(key, text);
+    tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(|_| {
+        "Open the provider once to register its app link, then retry or copy the prompt.".into()
+    })
+}
+
 /// The core resolves and checks the managed original before calling this adapter.
 pub fn open_original(original: &Path) -> Result<(), String> {
     let path = viewer_path(original)?;

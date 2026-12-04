@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import type { FormEvent } from "react";
 import { ProjectWork } from "./ProjectWork";
 import { Commands } from "./Commands";
+import { Day, useDay } from "./Day";
+import type {Kind} from "./Day";
+import { Files } from "./Files";
 import { ImportedLibrary, ImportedSave, ProfileImport } from "./ProfileImport";
 import { profile } from "./work";
 import type { LegacyItem } from "./work";
@@ -203,6 +207,8 @@ function SavedLibrary({ query, setQuery, revision }: {
 
 const views = {
   Screenshots: ["Screenshot desk", "Keep the original and the reason you saved it."],
+  "My day": ["My day", "Tasks, reminders, notes and daily habits."],
+  Files: ["Find files", "Search the folders you choose."],
   "Phone inbox": ["Phone inbox", "Find what you sent to Pip from your phone."],
   "Project work": ["Project work", "Leave a next step and pick up where you stopped."],
   "Profile import": ["Profile import", "Bring saved work from an earlier version of Pip."],
@@ -219,6 +225,27 @@ export function Desk() {
   }
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
+  const day=useDay();
+  const [dayDraft,setDayDraft]=useState<{kind:Kind;title:string}>();
+  const [fileQuery,setFileQuery]=useState({query:"",photos:false});
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{
+    const current=Date.now();
+    if(day.rows.some(r=>!r.done && r.due!==null && r.due*1000>now && r.due*1000<=current)){
+      setNow(current);return;
+    }
+    const next=day.rows.reduce((soonest,r)=>!r.done && r.due!==null && r.due*1000>current ? Math.min(soonest,r.due*1000) : soonest,Infinity);
+    if(!Number.isFinite(next))return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(2147483647,Math.max(1,next-current+30)));
+    return ()=>clearTimeout(timer);
+  },[day.rows,now]);
+  const due=day.rows.filter(r=>r.due!==null&&!r.done&&r.due*1000<=now);
+  const lastReminder=useRef("");
+  const dueKey=due.map(r=>r.id).sort().join("|");
+  useEffect(()=>{
+    if(dueKey && lastReminder.current!==dueKey) void invoke("reminder_attention").catch(()=>{});
+    lastReminder.current=dueKey;
+  },[dueKey]);
   return (
     <>
       <header className="topbar">
@@ -228,6 +255,7 @@ export function Desk() {
         </div>
       </header>
       <main className="shell">
+        {due.length>0&&<section className="confirmation" aria-label="Due reminders"><strong role="alert">Reminder · {due[0].title}</strong> <button onClick={()=>{setDayDraft(undefined);navigate("My day");}}>View {due.length===1?"reminder":due.length+" reminders"}</button></section>}
         <div className="hero">
           <div className="hero-copy">
             <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
@@ -242,10 +270,13 @@ export function Desk() {
         {view === "Project work" && <ProjectWork />}
         {view === "Phone inbox" && <ImportedLibrary revision={0} fromPhone />}
         {view === "Profile import" && <ProfileImport />}
-        {view === "Commands and sessions" && <Commands />}
+        {view === "My day" && <Day {...day} initial={dayDraft}/>}
+        {view === "Files" && <Files initial={fileQuery.query} onlyPhotos={fileQuery.photos}/>}
+        {view === "Commands and sessions" && <Commands openDay={draft=>{setDayDraft(draft);navigate("My day");}}
+          openFiles={(q,photos)=>{setFileQuery({query:q,photos});navigate("Files");}} openFocus={()=>navigate("Project work")} />}
       </main>
       <nav className="desk-nav" aria-label="Desk views">
-        {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => navigate(name)}>{name}</button>)}
+        {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => {setDayDraft(undefined);setFileQuery({query:"",photos:false});navigate(name);}}>{name}</button>)}
       </nav>
     </>
   );
