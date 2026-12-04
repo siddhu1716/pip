@@ -177,6 +177,16 @@ def bench(*, desk, desktop, job, work, node, port, editor, count):
             "The speech battery requires an English voice and one or 100 trials"
         )
     baseline = set(visible_apps(desktop, job).values()) | {desk}
+    attention = "Shared fix · Needs your input"
+    # Every group of ten status trials covers the same question with both
+    # voices at five rates. Only Copilot is enabled in this disposable profile.
+    questions = [
+        ("which of my coding sessions need me", attention),
+        ("Do any of my coding agents need a decision?", attention),
+        ("Which developer agents have a question for me?", attention),
+        ("Did Codex ask me to confirm anything?", "Enable Codex to see its sessions."),
+        ("Does an assistant need me to choose between alternatives?", attention),
+    ]
     results = []
     for i in range(count):
         for hwnd, path in visible_apps(desktop, job).items():
@@ -187,16 +197,15 @@ def bench(*, desk, desktop, job, work, node, port, editor, count):
                 "The editor was already visible before the spoken command"
             )
         launch = i % 2 == 0
-        request = (
-            ("open Visual Studio Code" if i // 20 % 2 else "open VS Code")
-            if launch
-            else "which of my coding sessions need me"
-        )
+        if launch:
+            request = "open Visual Studio Code" if i // 20 % 2 else "open VS Code"
+            feedback = "Opening VS Code."
+        else:
+            request, feedback = questions[i // 20]
         speaker.Voice = voices[(i // 10) % len(voices)]
         speaker.Rate = (i // 2) % 5 - 2 if count > 1 else 0
         wav = work / "utterance.wav"
         synthesize_fixture(speaker, wav, request)
-        feedback = "Opening VS Code." if launch else "Shared fix · Needs your input"
         trace_path = work / "current.json"
         cmd = [
             node,

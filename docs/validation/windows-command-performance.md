@@ -20,6 +20,8 @@ The four attention requests missed in the model-only benchmark now resolve in th
 
 ## Speech
 
+The four attention questions were spoken by two generated Windows voices at five rates. The packaged English recognizer returned 35 of 40 transcripts verbatim after punctuation and case normalization. On five clips it heard “Doesn't assistant need me” for “Does an assistant need me.” Replaying all 40 transcripts through the command form produced the expected status or provider-enrollment message, with zero model, launch or reopen calls. The 100-trial MSI battery now includes these questions. It retains 50 editor launches for comparison with earlier runs. [Installed speech trials](../../scripts/desk-acceptance/windows_voice_profile.py)
+
 | Measurement | Observation |
 | --- | --- |
 | Windows system recognizer | 31 exact transcripts in 100 generated commands with the system recognizer and its default fixture format |

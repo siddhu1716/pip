@@ -52,6 +52,7 @@ test("ask which sessions need input and open the matching session", async ({
     "Do any of my coding agents need a decision?",
     "Which developer agents have a question for me?",
     "Does an assistant need me to choose between alternatives?",
+    "Doesn't assistant need me to choose between alternatives?",
     "Are any Claude sessions waiting for my approval?",
   ]) {
     await field.fill("show my sessions");
@@ -65,9 +66,13 @@ test("ask which sessions need input and open the matching session", async ({
   await field.fill("Did Codex ask me to confirm anything?");
   await ask.click();
   await expect(page.getByText("No matching recorded sessions.")).toBeVisible();
+  await field.fill("Which Copilot CLI sessions need my input?");
+  await ask.click();
+  await expect(page.getByText("Enable Copilot CLI to see its sessions.")).toBeVisible();
   for (const unrelated of [
     "Why do agents sometimes need permission?",
     "Does my doctor need me to choose between alternatives?",
+    "Don't approve Claude's request for me",
     "Approve Claude's request for me",
   ]) {
     await field.fill(unrelated);

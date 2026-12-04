@@ -69,7 +69,7 @@ function sessionRows(rows: Row[], filter: Filter): Row[] {
 function asksForAttention(words: string) {
   // Require a status question about the user's coding work. Words such as
   // "permission" also occur in instructions and questions about other people.
-  const status = /^(?:who|which|what|is|are|has|have|did|do|does|any|show|list|check|sessions?|open|resume)\b/.test(words);
+  const status = /^(?:who|which|what|is|are|has|have|did|do|does(?:n['’]t)?|any|show|list|check|sessions?|open|resume)\b/.test(words);
   const coding = /\b(?:sessions?|agents?|assistants?|chats?|threads?|codex|claude|copilot)\b/.test(words);
   const unspecified = /^(?:who(?:'s| is)?|what(?:'s| is)?|is (?:anyone|anything))\s+(?:waiting|blocked|needs?)\b/.test(words);
   if (!status || !(coding || unspecified)) return false;
@@ -267,6 +267,11 @@ export function Commands() {
     }
     if (!rows.length) {
       setSelected(null);
+      if (data && next.providers?.length && !next.providers.some(p => data.enabled.includes(p))) {
+        const requested = next.providers.map(p => names[p]).join(" or ");
+        report("Enable " + requested + " to see " + (next.providers.length === 1 ? "its" : "their") + " sessions.");
+        return;
+      }
       report(
         data?.enabled.length
           ? "No matching recorded sessions."
