@@ -167,8 +167,20 @@ def press_button(desk, label):
     try:
         button.iface_invoke.Invoke()
     except NoPatternInterfaceError:
-        # aria-pressed navigation buttons expose TogglePattern in Chromium.
+        pass
+    else:
+        return
+    try:
+        # Chromium exposes aria-expanded disclosure buttons through ExpandCollapse.
+        disclosure = button.iface_expand_collapse
+    except NoPatternInterfaceError:
+        # aria-pressed navigation buttons expose Toggle instead.
         button.iface_toggle.Toggle()
+    else:
+        if disclosure.CurrentExpandCollapseState == 0:
+            disclosure.Expand()
+        else:
+            disclosure.Collapse()
 
 
 def choose_fixture(pid, chosen, title="Choose a screenshot"):
