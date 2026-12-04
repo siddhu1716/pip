@@ -2,6 +2,23 @@
 
 On 4 December 2026, a Windows laptop with a Core i5-1345U and 16 GB RAM ran the local routing and speech tests below. The installed Desk uses deterministic commands for “open VS Code”, “open Downloads” and “which sessions need me?”. Its optional model can choose among read-only session views. Launching an app and producing spoken feedback are independent operations.
 
+## Current installer
+
+Application commit `cac0f7d` passed the four Windows installations (x64 and ARM64, MSI and NSIS) and the Intel Mac installation of the universal DMG. The Windows build also ran the two-conversation VS Code reopen check. The x64 MSI SHA-256 is `dc8b3e9c6d6428877db04a3d6fccc7f643a083d61f312366a8c1c30fc81df283`. [Package and installation checks](https://github.com/siddhu1716/pip/actions/runs/47337596240)
+
+A separate hosted x64 MSI run sent 100 generated utterances through the installed Desk. All 50 requests to open VS Code and all 50 session questions produced the expected outcome, with zero wrong-app launches. Each of five session questions ran ten times. The suite included the case where Codex tracking was disabled. [Full run and per-trial evidence](https://github.com/siddhu1716/pip/actions/runs/47339787528/job/145064434935)
+
+| Installed Windows x64 measurement | Result |
+| --- | ---: |
+| End of speech to Windows accepting the launch, 49 warm trials, p95 | 1,590 ms |
+| End of speech to the VS Code window appearing, same trials, p95 | 2,556 ms |
+| End of speech to the answer to a session question, 50 trials, p95 | 1,860 ms |
+| Typed request to show 200 cached sessions, 25 trials, p95 | 147 ms |
+| Typed request to show sessions needing input, 25 trials, p95 | 65 ms |
+| Desk and child processes with four trackers enabled, over 65 seconds | 0.19% of one core, zero new processes |
+
+On the 16 GB laptop, the speech workers from this MSI transcribed 98 of 100 generated commands exactly. Both alternate transcripts came from “open that Copilot session.” None of 100 comparison utterances transcribed as one of the tested commands. The first transcript took 8.29 s and the warm p95 was 1.43 s. The first synthesized WAV took 4.02 s and the warm p95 was 40 ms. Recognition and synthesis peaked at 284 and 55 MiB respectively. In a shorter, back-to-back repeat on the same machine (20 commands and 20 comparison utterances per build), the previous and current MSIs transcribed every command exactly. Warm recognition p95 was 1.22 s and 1.11 s respectively. The first WAV took 681 ms and 561 ms. These runs show substantial startup variation. Microphone-to-action timing with several people, audible reply onset, a second wake microphone, 8 GB hardware and signed-in Copilot lifecycle transitions still need qualification. [Speech benchmark](../../apps/desktop/provider/benchmark_speech.py)
+
 ## Inference
 
 | Route | Correct on 90 labelled questions | Median | p95 |
