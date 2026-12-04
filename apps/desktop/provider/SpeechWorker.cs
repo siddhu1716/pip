@@ -43,21 +43,37 @@ internal static class SpeechWorker {
             }
         }
     }
-    static SpeechRecognitionEngine Engine(string locale) {
-        foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
-            if (locale=="auto" ? info.Culture.TwoLetterISOLanguageName!="en" : !String.Equals(info.Culture.Name,locale,StringComparison.OrdinalIgnoreCase)) continue;
-            SpeechRecognitionEngine engine;
-            try { engine = new SpeechRecognitionEngine(info); }
-            catch(ArgumentException) { continue; }
-            var names = new Choices("open VS Code", "open Visual Studio Code", "open downloads",
-                "open documents", "open pictures", "open desktop", "check my sessions",
-                "show my sessions", "which of my coding sessions need me",
-                "open that Copilot session", "is Claude done with Pip");
-            var commands = new GrammarBuilder { Culture=info.Culture };
-            commands.Append(names);
-            if(info.Culture.TwoLetterISOLanguageName=="en") engine.LoadGrammar(new Grammar(commands) {Name="commands"});
+    static SpeechRecognitionEngine TryEngine(RecognizerInfo info) {
+        SpeechRecognitionEngine engine = null;
+        try {
+            engine = new SpeechRecognitionEngine(info);
+            if (info.Culture.TwoLetterISOLanguageName == "en") {
+                var commands = new GrammarBuilder { Culture = info.Culture };
+                commands.Append(new Choices("open VS Code", "open V S Code", "open Visual Studio Code",
+                    "open downloads", "open documents", "open pictures", "open desktop", "check my sessions",
+                    "show my sessions", "which of my coding sessions need me",
+                    "open that Copilot session", "is Claude done with Pip"));
+                engine.LoadGrammar(new Grammar(commands) { Name = "commands" });
+            }
             engine.LoadGrammar(new DictationGrammar());
             return engine;
+        } catch (ArgumentException) {
+        } catch (InvalidOperationException) {
+        } catch (System.Runtime.InteropServices.COMException) {
+        }
+        // A Windows language pack can be listed before its SAPI files are usable.
+        if (engine != null) engine.Dispose();
+        return null;
+    }
+
+    static SpeechRecognitionEngine Engine(string locale) {
+        foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
+            bool matches = locale == "auto"
+                ? info.Culture.TwoLetterISOLanguageName == "en"
+                : String.Equals(info.Culture.Name, locale, StringComparison.OrdinalIgnoreCase);
+            if (!matches) continue;
+            var engine = TryEngine(info);
+            if (engine != null) return engine;
         }
         throw new InvalidOperationException("A matching local recognizer is required.");
     }
@@ -69,7 +85,13 @@ internal static class SpeechWorker {
             using(var input = Console.OpenStandardInput())
             using(var output = Console.OpenStandardOutput()) {
                 if(args[0]=="languages") {
-                    foreach(var info in SpeechRecognitionEngine.InstalledRecognizers()) Console.WriteLine(info.Culture.Name);
+                    var found = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var info in SpeechRecognitionEngine.InstalledRecognizers()) {
+                        if (found.Contains(info.Culture.Name)) continue;
+                        using (var engine = TryEngine(info)) {
+                            if (engine != null && found.Add(info.Culture.Name)) Console.WriteLine(info.Culture.Name);
+                        }
+                    }
                 } else if(args[0]=="recognize") {
                     using(var wav=new MemoryStream())
                     using(var engine=Engine(args.Length==2 ? args[1] : "auto")) {

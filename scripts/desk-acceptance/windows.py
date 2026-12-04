@@ -486,9 +486,16 @@ def check(executable, evidence):
             control(desk, "Save screenshot", "Button").invoke()
             visible_text(desk, reason)
             visible_text(desk, "Saved hinge drawing.png to Desk lamp.")
+            press_button(desk, "Commands and sessions")
+            fill(control(desk, "Ask Pip", "Edit"), "save a note Remember the desk test")
+            press_button(desk, "Ask")
+            visible_text(desk, "Note saved.")
 
         chosen.rename(chosen.with_suffix(".moved"))
         with launch(executable, work / "webview-reopened", picker_folder) as (desk, pid, hwnd):
+            press_button(desk, "My day")
+            visible_text(desk, "Remember the desk test")
+            press_button(desk, "Screenshots")
             search = control(desk, "Search saved screenshots", "Edit")
             fill(search, "missing search result")
             visible_text(desk, "No matching screenshots")
