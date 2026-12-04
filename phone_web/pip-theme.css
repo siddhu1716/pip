@@ -1,0 +1,21 @@
+:root {
+  --pip-pine: #163b34;
+  --pip-pear: #d9f493;
+  --pip-paper: #f6f6ef;
+  --pip-ink: #19332c;
+  --pip-muted: #52675e;
+  --pip-line: #cbd6c9;
+  --pip-card: #fffef9;
+  --pip-ring: #508163;
+  --pip-radius: 18px;
+  --pip-on-pine: #fffef9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pip-paper: #111e1a;
+    --pip-card: #1c2c26;
+    --pip-ink: #e8f1e3;
+    --pip-muted: #b0c2b4;
+    --pip-line: #455d50;
+  }
+}

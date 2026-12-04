@@ -2,6 +2,12 @@ package app.pip.companion;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import android.view.WindowInsets;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -16,7 +22,8 @@ public final class PipActivity extends Activity {
     private EditText pairing, message;
     private TextView reply, attachment;
     private LinearLayout layout, home, capture;
-    private TextView overview;
+    private TextView overview, heroTitle, heroSubtitle;
+    private final Button[] tabs = new Button[2];
     private Button dockButton, waveButton;
     private boolean docked;
     private Uri media;
@@ -24,46 +31,137 @@ public final class PipActivity extends Activity {
     private boolean busy;
 
     private int dp(int n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
-    private TextView label(String text, int size) {
+    private GradientDrawable surface(int color, int radius, boolean border) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(getColor(color));
+        shape.setCornerRadius(dp(radius));
+        if (border) shape.setStroke(dp(1), getColor(R.color.pip_line));
+        return shape;
+    }
+    private LinearLayout.LayoutParams spaced(int gap) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(gap);
+        return params;
+    }
+    private LinearLayout column() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        return box;
+    }
+    private TextView text(String value, int size, int color) {
         TextView view = new TextView(this);
-        view.setTextSize(size); view.setTextColor(0xff172139); view.setText(text);
-        layout.addView(view); return view;
+        view.setTextSize(size);
+        view.setTextColor(getColor(color));
+        view.setText(value);
+        return view;
     }
-    private EditText field(String hint) {
+    private TextView label(String value, int size) {
+        TextView view = text(value, size, R.color.pip_ink);
+        if (size >= 21) view.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        layout.addView(view, spaced(6));
+        return view;
+    }
+    private EditText field(String label, String hint) {
+        TextView name = label(label, 15);
+        name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         EditText view = new EditText(this);
-        view.setHint(hint); view.setMinHeight(dp(52)); layout.addView(view); return view;
+        view.setId(View.generateViewId());
+        name.setLabelFor(view.getId());
+        view.setHint(hint);
+        view.setTextColor(getColor(R.color.pip_ink));
+        view.setHintTextColor(getColor(R.color.pip_muted));
+        view.setBackground(surface(R.color.pip_paper, 12, true));
+        view.setPadding(dp(14),dp(10),dp(14),dp(10));
+        view.setMinHeight(dp(52));
+        layout.addView(view,spaced(6));
+        return view;
     }
-    private Button button(String title, View.OnClickListener action) {
+    private void styleButton(Button button, boolean primary, boolean selected) {
+        int fill = primary ? R.color.pip_pine : selected ? R.color.pip_pear : R.color.pip_paper;
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x304f815c),surface(fill,22,!primary && !selected),null));
+        button.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},
+            new int[]{getColor(R.color.pip_muted),getColor(primary ? R.color.pip_on_pine : selected ? R.color.pip_pine : R.color.pip_ink)}));
+        button.setStateListAnimator(null);
+        button.setMinHeight(dp(48)); button.setMinimumHeight(dp(48));
+        button.setTextSize(15); button.setAllCaps(false);
+        button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        button.setPadding(dp(12),dp(6),dp(12),dp(6));
+    }
+    private Button button(String title, boolean primary, View.OnClickListener action) {
         Button button = new Button(this);
-        button.setText(title); button.setAllCaps(false); button.setOnClickListener(action); layout.addView(button); return button;
+        styleButton(button, primary, false);
+        button.setText(title); button.setOnClickListener(action);
+        layout.addView(button,spaced(8)); return button;
+    }
+    private Button button(String title, View.OnClickListener action) { return button(title,false,action); }
+    private LinearLayout card(LinearLayout page) {
+        LinearLayout box=column();
+        box.setBackground(surface(R.color.pip_card,18,true));
+        box.setPadding(dp(18),dp(12),dp(18),dp(18));
+        page.addView(box,spaced(14));
+        return box;
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
-        layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(22), dp(48), dp(22), dp(42)); layout.setBackgroundColor(0xfff0f3ff);
-        scroll.addView(layout); setContentView(scroll);
-        LinearLayout page=layout;
-        LinearLayout nav=new LinearLayout(this);
-        page.addView(nav);
-        for(String title:new String[]{"My Pip","Capture & chat"}){
-            Button tab=new Button(this);tab.setAllCaps(false);tab.setText(title);
-            tab.setOnClickListener(v->showHome(title.equals("My Pip")));
-            nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+        scroll.setBackgroundColor(getColor(R.color.pip_paper));
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            scroll.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
         }
-        home=new LinearLayout(this);home.setOrientation(LinearLayout.VERTICAL);page.addView(home);
-        capture=new LinearLayout(this);capture.setOrientation(LinearLayout.VERTICAL);page.addView(capture);
-        layout=home;
+        boolean dark=(getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(getColor(R.color.pip_paper));
+        getWindow().setNavigationBarColor(getColor(R.color.pip_paper));
+        LinearLayout page=column();
+        int gutter=dp(getResources().getConfiguration().screenWidthDp>=600 ? 32 : 16);
+        page.setPadding(gutter,dp(12),gutter,dp(28));
+        scroll.addView(page); setContentView(scroll);
+        TextView brand=text("Pip",29,R.color.pip_ink);
+        brand.setTypeface(Typeface.SERIF,Typeface.BOLD); page.addView(brand);
+        LinearLayout hero=new LinearLayout(this);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(20),dp(20),dp(12),dp(20));
+        hero.setBackground(surface(R.color.pip_pine,22,false));
+        page.addView(hero,spaced(10));
+        LinearLayout copy=column();
+        hero.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        heroTitle=text("My Pip",36,R.color.pip_on_pine);
+        heroTitle.setTypeface(Typeface.SERIF,Typeface.NORMAL); copy.addView(heroTitle);
+        heroSubtitle=text("",16,R.color.pip_pear); copy.addView(heroSubtitle,spaced(5));
         ImageView portrait=new ImageView(this);
-        portrait.setImageResource(getResources().getIdentifier("pip_sprout","drawable",getPackageName()));
-        portrait.setContentDescription("Sprout, your desktop Pip");
-        layout.addView(portrait,new LinearLayout.LayoutParams(-1,dp(96)));
-        label("My Pip", 32);
-        overview=label("Connect to your laptop on the same private Wi-Fi.", 18);
-        pairing = field("Paste the save URL from Pip’s Phone tab");
+        portrait.setImageResource(R.drawable.pip_sprout);
+        portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        portrait.setBackground(surface(R.color.pip_pear,80,false));
+        portrait.setPadding(dp(5),dp(5),dp(5),dp(5));
+        portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(portrait,new LinearLayout.LayoutParams(dp(88),dp(88)));
+        LinearLayout nav=new LinearLayout(this); page.addView(nav,spaced(12));
+        String[] titles={"My Pip","Capture & chat"};
+        for(int i=0;i<titles.length;i++){
+            final boolean show=i==0;
+            Button tab=new Button(this); tabs[i]=tab; tab.setText(titles[i]);
+            tab.setOnClickListener(v->showHome(show));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+            if(i>0)params.leftMargin=dp(8);
+            nav.addView(tab,params);
+        }
+        home=column();page.addView(home);
+        capture=column();page.addView(capture);
+        layout=card(home);
+        label("Pair your laptop",22);
+        overview=label("Connect on the same private Wi-Fi.",16);
+        pairing=field("Laptop save URL","Paste your private Wi-Fi save URL");
         pairing.setSingleLine(); pairing.setInputType(0x81);
         pairing.setText(getPreferences(0).getString("link", ""));
-        button("Connect / refresh status",v -> send("overview",""));
+        button("Connect / refresh status",true,v -> send("overview",""));
+        label("On your laptop, enable the private Wi-Fi link in Pip and copy its save URL.",15);
+        layout=card(home);
+        label("Desktop companion",22);
         waveButton=button("Wave at me",v -> send("control","wave"));
         dockButton=button("Dock desktop Pip",v -> send("control",docked?"undock":"dock"));
         connected(false);
@@ -72,15 +170,16 @@ public final class PipActivity extends Activity {
             public void onTextChanged(CharSequence s,int start,int before,int count){connected(false);overview.setText("Connect to verify this address.");}
             public void afterTextChanged(android.text.Editable s){}
         });
-        label("On your laptop, open Pip’s desk, choose iPhone, enable the Wi-Fi link and copy the save URL.",16);
-        layout=capture;
-        label("Capture & chat",32);
-        message = field("A question, link, or reason to save this"); message.setMinLines(2);
+        layout=card(capture);
+        label("Send to Pip",22);
+        message=field("Message or link","Add a note, paste a link or ask a question"); message.setMinLines(2);
         attachment=label("",16);
         button("Choose a photo or video",v -> { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/jpeg","video/mp4"}); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i,1); });
-        button("Save to Pip",v -> send("capture"));
+        button("Save to Pip",true,v -> send("capture"));
         button("Ask my laptop",v -> send("ask"));
         button("Find a save",v -> send("search"));
+        layout=card(capture);
+        label("Focus",22);
         button("Start desk focus",v -> send("focus:on"));
         button("Finish desk focus",v -> send("focus:off"));
         layout=page;
@@ -95,6 +194,13 @@ public final class PipActivity extends Activity {
         }
     }
     private void showHome(boolean show) {
+        heroTitle.setText(show ? "My Pip" : "Capture & chat");
+        heroSubtitle.setText(show ? "Your companion on this phone." : "Save something to your laptop.");
+        for(int i=0;i<tabs.length;i++){
+            boolean selected=show==(i==0);
+            tabs[i].setSelected(selected);
+            styleButton(tabs[i],false,selected);
+        }
         home.setVisibility(show?View.VISIBLE:View.GONE);
         capture.setVisibility(show?View.GONE:View.VISIBLE);
     }

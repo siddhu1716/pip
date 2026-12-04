@@ -141,12 +141,14 @@ function sessionProviders(words: string): Source[] {
 }
 
 export function Commands({
+  children,
   expanded,
   setExpanded,
   openDay,
   openFiles,
   openFocus,
 }: {
+  children: React.ReactNode;
   expanded: boolean;
   setExpanded: (open: boolean) => void;
   openDay: (draft?: { kind: Kind; title: string }) => void;
@@ -788,6 +790,8 @@ export function Commands({
       className={"commands-panel" + (expanded ? " expanded" : "")}
       aria-label="Pip assistant"
     >
+      <div className="hero">
+      {children}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -871,6 +875,7 @@ export function Commands({
           </label>
         )}
       </form>
+      </div>
       <AssistantSetup
         cloudDefault={cloudDefault}
         changeDefault={changeCloudDefault}

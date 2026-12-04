@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import {DeskIcon} from "./DeskIcon";
 
 type Recording = {
   stream: MediaStream;
@@ -277,13 +278,13 @@ export function CommandVoice({
         <>
           <button
             type="button"
-            className="choose-button"
+            className={primary?"choose-button talk-primary":"choose-button"}
             onClick={() => {
               if (primary) startConversation();
               void start();
             }}
           >
-            {primary ? "Talk to Pip" : "Talk"}
+            {primary && <DeskIcon name="voice" />}{primary ? "Talk to Pip" : "Talk"}
           </button>
           {!primary && !converse && (
             <button

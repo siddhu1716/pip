@@ -13,7 +13,7 @@ from endpoint_tls import context
 
 WEB=Path(__file__).with_name("phone_web")
 STATIC={"/":("index.html","text/html; charset=utf-8"),"/phone.js":("phone.js","text/javascript"),
-        "/phone.css":("phone.css","text/css"),"/manifest.webmanifest":("manifest.webmanifest","application/manifest+json"),
+        "/phone.css":("phone.css","text/css"),"/pip-theme.css":("pip-theme.css","text/css"),"/manifest.webmanifest":("manifest.webmanifest","application/manifest+json"),
         "/sw.js":("sw.js","text/javascript"),"/sprout.png":("sprout.png","image/png")}
 
 

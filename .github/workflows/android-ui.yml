@@ -1,0 +1,57 @@
+name: Android companion interface
+on:
+  push:
+    branches: [main, codex/s0-unify]
+    paths:
+      - 'mobile/android/**'
+      - '.github/workflows/android-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the debug APK
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-36' 'build-tools;35.0.0'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./mobile/android/build.ps1 -SdkRoot $env:ANDROID_HOME -JdkRoot $env:JAVA_HOME_17_X64 -Output "$env:RUNNER_TEMP/pip-debug.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pip-Android-debug
+          path: ${{ runner.temp }}/pip-debug.apk
+  interface:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pip-Android-debug
+          path: package
+      - name: Allow the emulator to use hardware acceleration
+        run: sudo chmod 666 /dev/kvm
+      - name: Exercise home, capture and the Android share sheet
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: python3 mobile/android/test_ui.py package/pip-debug.apk interface-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pip-Android-interface
+          path: interface-evidence
+          if-no-files-found: warn

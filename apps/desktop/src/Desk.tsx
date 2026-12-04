@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { FormEvent } from "react";
 import { ProjectWork } from "./ProjectWork";
 import { Commands } from "./Commands";
+import { DeskIcon } from "./DeskIcon";
 import { Day, useDay } from "./Day";
 import type {Kind} from "./Day";
 import { Files } from "./Files";
@@ -206,7 +207,7 @@ function SavedLibrary({ query, setQuery, revision }: {
 }
 
 const views = {
-  Screenshots: ["Screenshot desk", "Keep the original and the reason you saved it."],
+  Screenshots: ["My Pip", "Speak to your companion, or find something you saved."],
   "My day": ["My day", "Tasks, reminders, notes and daily habits."],
   Files: ["Find files", "Search the folders you choose."],
   "Phone inbox": ["Phone inbox", "Find what you sent to Pip from your phone."],
@@ -255,18 +256,17 @@ export function Desk() {
           <span className="local-status"><span aria-hidden="true" />Memories on this device</span>
         </div>
       </header>
-      <main className="shell">
+      <div className="app-frame">
+      <main className="desk-main">
         {due.length>0&&<section className="confirmation" aria-label="Due reminders"><strong role="alert">Reminder · {due[0].title}</strong> <button onClick={()=>{setDayDraft(undefined);navigate("My day");}}>View {due.length===1?"reminder":due.length+" reminders"}</button></section>}
         <Commands expanded={assistantOptions} setExpanded={setAssistantOptions} openDay={draft=>{setDayDraft(draft);navigate("My day");}}
-          openFiles={(q,photos)=>{setFileQuery({query:q,photos});navigate("Files");}} openFocus={()=>navigate("Project work")} />
-
-        <div className="hero">
+          openFiles={(q,photos)=>{setFileQuery({query:q,photos});navigate("Files");}} openFocus={()=>navigate("Project work")}>
           <div className="hero-copy">
             <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
             <p>{views[view][1]}</p>
           </div>
-          <div className="sprout" aria-hidden="true"><img src={sprout} alt="" /></div>
-        </div>
+          <div className="sprout" aria-hidden="true"><img src={sprout} alt="" width="350" height="350" /></div>
+        </Commands>
         <div className="workspace" hidden={view !== "Screenshots"}>
           <CaptureForm onSaved={() => { setQuery(""); setRevision(value => value + 1); }} />
           {view === "Screenshots" && <SavedLibrary query={query} setQuery={setQuery} revision={revision} />}
@@ -278,8 +278,9 @@ export function Desk() {
         {view === "Files" && <Files initial={fileQuery.query} onlyPhotos={fileQuery.photos}/>}
       </main>
       <nav className="desk-nav" aria-label="Desk views">
-        {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => {setDayDraft(undefined);setFileQuery({query:"",photos:false});navigate(name);}}>{name}</button>)}
+        {(Object.keys(views) as View[]).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => {setDayDraft(undefined);setFileQuery({query:"",photos:false});navigate(name);}}><DeskIcon name={name} /><span>{name}</span></button>)}
       </nav>
+      </div>
     </>
   );
 }

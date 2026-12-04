@@ -11,6 +11,8 @@ on:
       - 'scripts/desk-acceptance/editor_history.*'
       - 'scripts/desk-acceptance/windows-test-editor.ps1'
       - 'apps/desktop/**'
+      - 'phone_web/**'
+      - 'mobile/android/app/src/main/res/values*/colors.xml'
       - 'phone_memory.py'
       - 'phone_learning.py'
       - 'imessage_inbox.py'

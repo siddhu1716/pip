@@ -56,7 +56,7 @@ jobs:
             [[ "$event" == push || "$event" == workflow_dispatch ]] || continue
             [[ -z "$REQUESTED" || "$REQUESTED" == "$run" ]] || continue
             git merge-base --is-ancestor "$sha" HEAD || continue
-            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop macos/SpeechInput.swift website/dist/assets scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
+            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop macos/SpeechInput.swift website/dist/assets phone_web/pip-theme.css scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
             names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
             grep -qx Pip-Desk-x86_64-pc-windows-msvc <<< "$names" || continue
             grep -qx Pip-Desk-aarch64-pc-windows-msvc <<< "$names" || continue
