@@ -1,5 +1,5 @@
 //! Local provider metadata. No conversation content or executable paths are stored.
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
@@ -62,6 +62,26 @@ pub struct Observation {
     pub at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub editor_scheme: Option<String>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub also_seen_in: Option<Source>,
+}
+
+fn read_observation(r: &rusqlite::Row<'_>) -> rusqlite::Result<Observation> {
+    Ok(Observation {
+        source: Source::parse(&r.get::<_, String>(0)?).ok_or(rusqlite::Error::InvalidQuery)?,
+        id: r.get(1)?,
+        project: r.get(2)?,
+        title: r.get(3)?,
+        status: *STATES
+            .get(usize::from(r.get::<_, u8>(4)?))
+            .ok_or(rusqlite::Error::InvalidQuery)?,
+        at: r.get(5)?,
+        editor_scheme: r.get(6)?,
+        also_seen_in: r
+            .get::<_, Option<String>>(7)?
+            .as_deref()
+            .and_then(Source::parse),
+    })
 }
 pub struct Index {
     path: PathBuf,
@@ -162,7 +182,8 @@ impl Index {
                     || row.project.len() > 32768
                     || row.title.len() > 2048
                     || row.editor_scheme.as_deref().is_some_and(|s| {
-                        source != Source::VsCode || !matches!(s, "copilotcli" | "copilot-cli")
+                        source != Source::VsCode
+                            || !matches!(s, "copilotcli" | "copilot-cli" | "agent-host-copilotcli")
                     })
                 {
                     return Err(rusqlite::Error::InvalidQuery);
@@ -196,23 +217,19 @@ impl Index {
            ranked AS (SELECT *, row_number() OVER (
            PARTITION BY CASE WHEN source='vsCode' THEN 'copilot' ELSE source END,id
            ORDER BY (status!=0) DESC,at DESC,source ASC) AS rank FROM activity)
-           SELECT source,id,project,title,status,at,editor_scheme FROM ranked WHERE rank=1 ORDER BY (status=2) DESC,at DESC,title,id")?;
-        let rows = q
-            .query_map([], |r| {
-                Ok(Observation {
-                    source: Source::parse(&r.get::<_, String>(0)?)
-                        .ok_or(rusqlite::Error::InvalidQuery)?,
-                    id: r.get(1)?,
-                    project: r.get(2)?,
-                    title: r.get(3)?,
-                    status: *STATES
-                        .get(usize::from(r.get::<_, u8>(4)?))
-                        .ok_or(rusqlite::Error::InvalidQuery)?,
-                    at: r.get(5)?,
-                    editor_scheme: r.get(6)?,
-                })
-            })?
-            .collect();
+           SELECT r.source,r.id,r.project,r.title,r.status,r.at,r.editor_scheme,peer.source
+           FROM ranked r LEFT JOIN observations peer ON peer.id=r.id
+             AND peer.source=CASE r.source WHEN 'copilot' THEN 'vsCode' WHEN 'vsCode' THEN 'copilot' END
+           WHERE r.rank=1 ORDER BY (r.status=2) DESC,r.at DESC,r.title,r.id")?;
+        let rows = q.query_map([], read_observation)?.collect();
         rows
+    }
+
+    /// Retrieve the original provider's reopen address even when its peer supplied the latest status.
+    pub fn source_row(&self, source: Source, id: &str) -> rusqlite::Result<Option<Observation>> {
+        self.connect()?.query_row(
+            "SELECT source,id,project,title,status,at,editor_scheme,NULL FROM observations WHERE source=? AND id=?",
+            params![source.name(), id], read_observation,
+        ).optional()
     }
 }

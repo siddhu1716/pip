@@ -175,6 +175,8 @@ def exercise(executable, work, picker_folder, evidence):
                 ("Did Codex ask me to confirm anything?", "No matching recorded sessions."),
                 ("Do any of my coding agents need a decision?", "Shared fix · Needs your input"),
                 ("Which Claude agents have a question for me?", "No matching recorded sessions."),
+                ("Which Copilot in VS Code sessions need me?", "Shared fix · Needs your input"),
+                ("Did Claude ask me to confirm anything?", "No matching recorded sessions."),
                 ("Does an assistant need me to choose between alternatives?", "Shared fix · Needs your input"),
             ]:
                 fill(field, question)

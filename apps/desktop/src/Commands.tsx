@@ -22,6 +22,7 @@ const labels = {
 type Source = keyof typeof names;
 type Row = {
   source: Source;
+  also_seen_in?: Source;
   id: string;
   title: string;
   project: string;
@@ -53,13 +54,16 @@ function observedAt(seconds: number) {
   return "Last observed " + relativeTime.format(-Math.floor(age / 86400), "day");
 }
 
-function matches(row: Row, filter: Filter) {
-  return (
-    (!filter.attention || row.status === "needsInput") &&
-    (!filter.providers?.length || filter.providers.includes(row.source)) &&
-    (!filter.term ||
-      (row.title + " " + row.project).toLowerCase().includes(filter.term))
-  );
+function sessionRows(rows: Row[], filter: Filter): Row[] {
+  return rows.flatMap(row => {
+    if (filter.attention && row.status !== "needsInput") return [];
+    if (filter.term && !(row.title + " " + row.project).toLowerCase().includes(filter.term)) return [];
+    if (!filter.providers?.length || filter.providers.includes(row.source)) return [row];
+    if (row.also_seen_in && filter.providers.includes(row.also_seen_in)) {
+      return [{ ...row, source: row.also_seen_in, also_seen_in: row.source }];
+    }
+    return [];
+  });
 }
 
 function asksForAttention(words: string) {
@@ -108,6 +112,7 @@ export function Commands() {
   const live = useRef(true),
     revision = useRef(0),
     refreshing = useRef(false);
+  const questionVersion = useRef(0);
   const [selected, setSelected] = useState<Row | null>(null);
   const [localModel, setLocalModel] = useState(
     () => localStorage.getItem("pip-session-router") === "on",
@@ -215,6 +220,7 @@ export function Commands() {
     };
   }, [tracking, hooked]);
   async function enable(source: Source, on: boolean) {
+    questionVersion.current++;
     setBusy(true);
     revision.current++;
     try {
@@ -231,6 +237,7 @@ export function Commands() {
     }
   }
   async function reopen(row: Row) {
+    questionVersion.current++;
     try {
       report(
         await invoke<string>("reopen_session", {
@@ -242,7 +249,43 @@ export function Commands() {
       report(errorMessage(e, "Couldn’t reopen this session."));
     }
   }
+  async function showSessions(next: Filter, opening = false, referToSelection = false) {
+    setFilter(next);
+    const rows = sessionRows(data?.rows ?? [], next);
+    if (opening) {
+      let choice = rows.length === 1 ? rows[0] : null;
+      if (referToSelection && selected &&
+          (!next.providers?.length || next.providers.includes(selected.source))) {
+        const stillVisible = rows.some(r => r.id === selected.id &&
+          (r.source === selected.source || r.also_seen_in === selected.source));
+        if (stillVisible) choice = selected;
+      }
+      if (choice) {
+        await reopen(choice);
+        return;
+      }
+    }
+    if (!rows.length) {
+      setSelected(null);
+      report(
+        data?.enabled.length
+          ? "No matching recorded sessions."
+          : "Enable a provider to see its sessions.",
+      );
+      return;
+    }
+    if (rows.length === 1) {
+      setSelected(rows[0]);
+      report(rows[0].title + " · " + labels[rows[0].status]);
+    } else
+      report(
+        opening
+          ? "Which project? Choose a session below."
+          : rows.length + " matching sessions.",
+      );
+  }
   async function ask(input: string) {
+    const version = ++questionVersion.current;
     if (commandField.current) commandField.current.value = input;
     setHasCommand(Boolean(input.trim()));
     let words = input
@@ -301,39 +344,7 @@ export function Commands() {
         term,
         attention,
       };
-      setFilter(next);
-      const rows = (data?.rows ?? []).filter((r) => matches(r, next));
-      if (/^(open|resume)\b/.test(words) && !/sessions$/.test(words)) {
-        const choice =
-          /\bthat\b/.test(words) &&
-          selected &&
-          rows.some((r) => r.id === selected.id && r.source === selected.source)
-            ? selected
-            : rows.length === 1
-              ? rows[0]
-              : null;
-        if (choice) {
-          await reopen(choice);
-          return;
-        }
-      }
-      if (!rows.length) {
-        report(
-          data?.enabled.length
-            ? "No matching recorded sessions."
-            : "Enable a provider to see its sessions.",
-        );
-        return;
-      }
-      if (rows.length === 1) {
-        setSelected(rows[0]);
-        report(rows[0].title + " · " + labels[rows[0].status]);
-      } else
-        report(
-          /^(open|resume)\b/.test(words)
-            ? "Which project? Choose a session below."
-            : rows.length + " matching sessions.",
-        );
+      await showSessions(next, /^(open|resume)\b/.test(words) && !/sessions$/.test(words), /\bthat\b/.test(words));
       return;
     }
     const app = words.match(/^(?:open|launch|start) (?:my |the )?(.+)$/);
@@ -350,23 +361,20 @@ export function Commands() {
         const route = await invoke<string>("classify_session_question", {
           question: input,
         });
+        if (!live.current || version !== questionVersion.current) return;
         if (route === "attention" || route === "sessions") {
-          const next = { attention: route === "attention", providers };
-          setFilter(next);
-          report(
-            (data?.rows ?? []).filter((row) => matches(row, next)).length +
-              " matching sessions.",
-          );
+          await showSessions({ attention: route === "attention", providers });
           return;
         }
       } catch (e) {
-        report(errorMessage(e, "Local model unavailable."));
+        if (live.current && version === questionVersion.current)
+          report(errorMessage(e, "Local model unavailable."));
         return;
       }
     }
     report("Try “open VS Code” or “which sessions need me?”");
   }
-  const rows = (data?.rows ?? []).filter((row) => matches(row, filter));
+  const rows = sessionRows(data?.rows ?? [], filter);
   return (
     <section className="commands-panel">
       <form
@@ -471,6 +479,7 @@ export function Commands() {
             type="checkbox"
             checked={localModel}
             onChange={(e) => {
+              questionVersion.current++;
               setLocalModel(e.target.checked);
               localStorage.setItem(
                 "pip-session-router",
@@ -572,6 +581,7 @@ export function Commands() {
         <button
           className="choose-button"
           onClick={() => {
+            questionVersion.current++;
             setFilter({ attention: false });
             void refresh(true);
           }}

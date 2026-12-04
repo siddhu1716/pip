@@ -129,6 +129,7 @@ impl Sessions {
                         status: pip_core::sessions::Status::Unknown,
                         at: 0,
                         editor_scheme: None,
+                        also_seen_in: None,
                     });
                 }
             }
@@ -346,10 +347,8 @@ pub fn open_session_project(
 ) -> Result<String, String> {
     let row = state
         .index
-        .rows()
+        .source_row(source, &id)
         .map_err(|e| e.to_string())?
-        .into_iter()
-        .find(|r| r.source == source && r.id == id)
         .ok_or("Choose a session first.")?;
     super::windows::open_project(&row.project)
 }
@@ -362,10 +361,8 @@ pub fn reopen_session(
 ) -> Result<String, String> {
     let row = state
         .index
-        .rows()
+        .source_row(source, &id)
         .map_err(|e| e.to_string())?
-        .into_iter()
-        .find(|r| r.source == source && r.id == id)
         .ok_or("Refresh sessions and choose again.")?;
     super::windows::reopen(&row)
 }

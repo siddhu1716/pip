@@ -10,6 +10,7 @@ fn observation(source: Source, id: &str, status: Status, at: i64) -> Observation
         status,
         at,
         editor_scheme: None,
+        also_seen_in: None,
     }
 }
 
@@ -35,6 +36,8 @@ fn opt_in_cache_survives_restart_and_deduplicates_copilot_surfaces() {
     let rows = index.rows().unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].status, Status::NeedsInput);
+    assert_eq!(rows[0].also_seen_in, Some(ide));
+    assert_eq!(index.source_row(ide, id).unwrap().unwrap().source, ide);
     index
         .replace(ide, &[observation(ide, id, Status::Unknown, 32)])
         .unwrap();
@@ -44,6 +47,8 @@ fn opt_in_cache_survives_restart_and_deduplicates_copilot_surfaces() {
         .unwrap();
     assert_eq!(index.rows().unwrap()[0].at, 16);
     index.enable(cli, false).unwrap();
+    assert!(index.source_row(cli, id).unwrap().is_none());
+    assert_eq!(index.rows().unwrap()[0].also_seen_in, None);
     assert_eq!(index.rows().unwrap()[0].status, Status::TurnFinished);
     index.enable(ide, false).unwrap();
     assert!(index.rows().unwrap().is_empty());

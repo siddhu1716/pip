@@ -90,6 +90,14 @@ class Discovery(unittest.TestCase):
                                         "title": "Remote address",
                                         "isExternal": True,
                                     },
+                                    "agent-host-copilotcli:/" + ID: {
+                                        "title": "Editor Copilot harness",
+                                        "isExternal": True,
+                                    },
+                                    "agent-host-copilotcli:/untitled-" + ID: {
+                                        "title": "Unsent editor draft",
+                                        "sessionId": ID,
+                                    },
                                 },
                             }
                         ),
@@ -98,7 +106,8 @@ class Discovery(unittest.TestCase):
             rows, _ = reader.editor(Path(tmp))
             self.assertEqual(
                 [(r["title"], r.get("editor_scheme")) for r in rows],
-                [("Editor session", None), ("External session", "copilotcli")],
+                [("Editor session", None), ("External session", "copilotcli"),
+                 ("Editor Copilot harness", "agent-host-copilotcli")],
             )
             self.assertEqual(
                 (rows[0]["source"], rows[0]["id"], rows[0]["status"]),

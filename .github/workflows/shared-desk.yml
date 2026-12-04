@@ -8,6 +8,8 @@ on:
       - 'scripts/whisper_assets.py'
       - 'scripts/setup_local.py'
       - 'scripts/model_download.py'
+      - 'scripts/desk-acceptance/editor_history.*'
+      - 'scripts/desk-acceptance/windows-test-editor.ps1'
       - 'apps/desktop/**'
       - 'website/dist/assets/sprout-wave.webp'
       - 'website/dist/assets/sprout-icon.png'
@@ -103,6 +105,12 @@ jobs:
       - name: Measure local search across 200 originals
         if: matrix.name == 'Windows x64'
         run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test search_latency -- --ignored --nocapture
+      - name: Verify the original questions and replies in real VS Code
+        if: matrix.name == 'Windows x64'
+        shell: pwsh
+        run: |
+          ./scripts/desk-acceptance/windows-test-editor.ps1
+          cargo test --workspace --locked --release --target x86_64-pc-windows-msvc reopen_two_editor_created_conversations -- --ignored --nocapture
       - name: Build native packages
         working-directory: apps/desktop
         run: npm run tauri -- build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked

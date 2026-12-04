@@ -10,18 +10,27 @@ pub fn open_codex_thread(id: &str) -> Result<(), String> {
 }
 
 pub fn open_editor_session(project: &Path, id: &str, scheme: Option<&str>) -> Result<(), String> {
+    let uri = editor_session_url(project, id, scheme)?;
+    tauri_plugin_opener::open_url(uri.as_str(), None::<&str>)
+        .map_err(|_| "Windows could not open this chat in VS Code.".into())
+}
+
+fn editor_session_url(
+    project: &Path,
+    id: &str,
+    scheme: Option<&str>,
+) -> Result<tauri::Url, String> {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     let file = tauri::Url::from_directory_path(project).map_err(|_| "Invalid workspace.")?;
     let mut uri = tauri::Url::parse(&format!("vscode://file{}", file.path()))
         .map_err(|_| "Invalid workspace.")?;
     let resource = match scheme {
         None => format!("vscode-chat-session://local/{}", URL_SAFE_NO_PAD.encode(id)),
-        Some(s @ ("copilotcli" | "copilot-cli")) => format!("{s}:/{id}"),
+        Some(s @ ("copilotcli" | "copilot-cli" | "agent-host-copilotcli")) => format!("{s}:/{id}"),
         _ => return Err("This session has no supported editor address.".into()),
     };
     uri.query_pairs_mut().append_pair("session", &resource);
-    tauri_plugin_opener::open_url(uri.as_str(), None::<&str>)
-        .map_err(|_| "Windows could not open this chat in VS Code.".into())
+    Ok(uri)
 }
 
 /// The caller runs the modal picker off the webview's event thread.
@@ -112,6 +121,50 @@ fn viewer_path(original: &Path) -> Result<PathBuf, String> {
         .simplified()
         .into_path()
         .map_err(|_| "Pip couldn’t resolve the saved image for your viewer.".to_owned())
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn editor_reopen_preserves_the_indexed_copilot_harness() {
+    let id = "9e07660c-461a-46b3-93e0-6cda16d55b9b";
+    let workspace = Path::new(r"C:\Work\Pip #1");
+    for scheme in ["agent-host-copilotcli", "copilotcli", "copilot-cli"] {
+        let uri = editor_session_url(workspace, id, Some(scheme)).unwrap();
+        assert_eq!(uri.path(), "/C:/Work/Pip%20%231/");
+        let (key, resource) = uri.query_pairs().next().unwrap();
+        assert_eq!(key, "session");
+        assert_eq!(resource, format!("{scheme}:/{id}"));
+    }
+    assert!(editor_session_url(workspace, id, Some("file")).is_err());
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "opens a disposable VS Code profile; requires Windows, VS Code and Python"]
+fn reopen_two_editor_created_conversations() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/desk-acceptance/editor_history.py");
+    let mut verifier = Command::new("python")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start editor acceptance");
+    let mut input = verifier.stdin.take().unwrap();
+    let mut checked = 0;
+    for line in BufReader::new(verifier.stdout.take().unwrap()).lines() {
+        let line = line.unwrap();
+        let (id, workspace) = line.split_once('\t').expect("indexed editor session");
+        let url = editor_session_url(Path::new(workspace), id, None).unwrap();
+        writeln!(input, "{url}").unwrap();
+        input.flush().unwrap();
+        checked += 1;
+    }
+    assert!(verifier.wait().unwrap().success());
+    assert_eq!(checked, 2, "both conversations must reopen");
 }
 
 #[cfg(all(test, windows))]

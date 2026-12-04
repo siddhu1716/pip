@@ -218,6 +218,9 @@ def folder_path(uri):
     return unquote(parts.path).lstrip("/") if os.name == "nt" else unquote(parts.path)
 
 
+EDITOR_COPILOT_SCHEMES = {"copilotcli", "copilot-cli", "agent-host-copilotcli"}
+
+
 def editor(user):
     rows = []
     if not user.is_dir():
@@ -253,20 +256,14 @@ def editor(user):
             )
             for key, m in index["entries"].items():
                 scheme = urlsplit(key).scheme
-                if scheme and scheme not in (
-                    "vscode-chat-session",
-                    "copilotcli",
-                    "copilot-cli",
-                ):
+                external = scheme in EDITOR_COPILOT_SCHEMES
+                if scheme and scheme != "vscode-chat-session" and not external:
                     continue
-                if m.get("isEmpty") or (
-                    m.get("isExternal") and scheme not in ("copilotcli", "copilot-cli")
-                ):
+                if m.get("isEmpty") or (m.get("isExternal") and not external):
                     continue
                 ident = uid(m.get("sessionId")) or uid(urlsplit(key).path.strip("/"))
                 if not ident:
                     continue
-                external = scheme in ("copilotcli", "copilot-cli")
                 if external:
                     link = urlsplit(key)
                     if (
