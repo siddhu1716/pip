@@ -1,5 +1,7 @@
 # Voice and daily briefings in Pip Desk
 
+The [Desk and Android screening report](validation/companion-interface/README.md) includes the installer downloads, screenshots, voice timings and remaining device checks.
+
 ## Set up Pip
 
 **Set up Pip** guides you through checking this computer, choosing how it answers and trying a conversation. The device check reports the OS, processor architecture and installed memory when available. If a local model is running, Pip times one short, fixed question and shows the result. A reply within two seconds suggests trying local answers. This sample measures the running model on this computer. GPU comparisons and choosing a quantization still need hardware benchmarks.
