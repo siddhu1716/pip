@@ -155,8 +155,9 @@ public final class PipActivity extends Activity {
         layout=card(home);
         label("Pair your laptop",22);
         overview=label("Connect on the same private Wi-Fi.",16);
-        pairing=field("Laptop save URL","Paste your private Wi-Fi save URL");
+        pairing=field("Laptop save URL","Paste the link from Pip");
         pairing.setSingleLine(); pairing.setInputType(0x81);
+        pairing.setTypeface(Typeface.DEFAULT);
         pairing.setText(getPreferences(0).getString("link", ""));
         button("Connect / refresh status",true,v -> send("overview",""));
         label("On your laptop, enable the private Wi-Fi link in Pip and copy its save URL.",15);
@@ -204,6 +205,14 @@ public final class PipActivity extends Activity {
         home.setVisibility(show?View.VISIBLE:View.GONE);
         capture.setVisibility(show?View.GONE:View.VISIBLE);
     }
+    private void reportResult(String text) {
+        reply.setText(text);
+        if (android.text.TextUtils.isEmpty(text) || "Contacting Pip…".equals(text)) return;
+        reply.post(() -> {
+            if (!isDestroyed()) reply.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0, reply.getWidth(), reply.getLineHeight()), true);
+        });
+    }
     private void connected(boolean value) {
         waveButton.setEnabled(value); dockButton.setEnabled(value);
     }
@@ -220,7 +229,7 @@ public final class PipActivity extends Activity {
         connected(true); return "";
     }
     private void attach(Uri uri, String type) {
-        if(!"content".equals(uri.getScheme())) {reply.setText("Choose a shared media file.");return;}
+        if(!"content".equals(uri.getScheme())) {reportResult("Choose a shared media file.");return;}
         media=uri; mime=type; attachment.setText("Attached  ·  "+type);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -239,13 +248,13 @@ public final class PipActivity extends Activity {
     private void send(String action) { send(action,message.getText().toString().trim()); }
     private void send(String action, String text) {
         if(busy) return;
-        final URL url; try { url=endpoint(action); } catch(Exception e){ reply.setText(e.getMessage());return; }
+        final URL url; try { url=endpoint(action); } catch(Exception e){ reportResult(e.getMessage());return; }
         String address=pairing.getText().toString().trim();
         Uri file=action.equals("capture") ? media:null;
         String type=file==null?"text/plain":mime;
-        if(file==null && text.isEmpty() && !action.startsWith("focus") && !action.equals("overview")) {reply.setText("Enter some text first.");return;}
-        if(file!=null && !("image/png".equals(type)||"image/jpeg".equals(type)||"video/mp4".equals(type))){reply.setText("Choose a PNG, JPEG or MP4.");return;}
-        busy=true; reply.setText("Contacting Pip…");
+        if(file==null && text.isEmpty() && !action.startsWith("focus") && !action.equals("overview")) {reportResult("Enter some text first.");return;}
+        if(file!=null && !("image/png".equals(type)||"image/jpeg".equals(type)||"video/mp4".equals(type))){reportResult("Choose a PNG, JPEG or MP4.");return;}
+        busy=true; reportResult("Contacting Pip…");
         worker.execute(() -> {
             HttpURLConnection conn=null;
             try {
@@ -277,15 +286,15 @@ public final class PipActivity extends Activity {
                 try(BufferedReader reader=new BufferedReader(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null){result.append(line).append("\n");}}
                 runOnUiThread(()->{
                     try {
-                        if(action.equals("overview")) reply.setText(showOverview(result.toString(),address));
+                        if(action.equals("overview")) reportResult(showOverview(result.toString(),address));
                         else {
-                            reply.setText(result.length()>0?result.toString().trim():action.equals("capture")?"Saved on your laptop.":"Desk focus requested.");
+                            reportResult(result.length()>0?result.toString().trim():action.equals("capture")?"Saved on your laptop.":"Desk focus requested.");
                             if(action.equals("capture")){media=null;attachment.setText("");message.setText("");}
                             if(action.equals("control") || action.startsWith("focus")) overview.postDelayed(()->{if(!isDestroyed() && address.equals(pairing.getText().toString().trim()))send("overview","");},350);
                         }
-                    } catch(Exception ex){connected(false);overview.setText("Couldn’t read laptop status.");reply.setText(ex.getMessage());}
+                    } catch(Exception ex){connected(false);overview.setText("Couldn’t read laptop status.");reportResult(ex.getMessage());}
                 });
-            } catch(Exception e){runOnUiThread(()->{if(action.equals("overview")){connected(false);overview.setText("Laptop unavailable. Check pairing and Wi-Fi.");}reply.setText(e.getMessage());});}
+            } catch(Exception e){runOnUiThread(()->{if(action.equals("overview")){connected(false);overview.setText("Laptop unavailable. Check pairing and Wi-Fi.");}reportResult(e.getMessage());});}
             finally {if(conn!=null)conn.disconnect();runOnUiThread(()->busy=false);}
         });
     }

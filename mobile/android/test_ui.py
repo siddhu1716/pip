@@ -1,10 +1,15 @@
 """Check the installed companion on a disposable emulator and save its rendered screens."""
+import json
 import re
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from queue import Queue
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from devices import phone_bridge
 
 PACKAGE = "app.pip.companion"
 ACTIVITY = PACKAGE + "/.PipActivity"
@@ -20,7 +25,8 @@ def screen(text, widget=None, *, scroll=False):
         adb("shell", "uiautomator", "dump", "/sdcard/pip-interface.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/pip-interface.xml"))
         for node in tree.iter("node"):
-            if node.get("text") == text and (not widget or node.get("class") == "android.widget." + widget):
+            matches_text = text is None or node.get("text", "").split() == text.split()
+            if matches_text and (not widget or node.get("class") == "android.widget." + widget):
                 return node
         if scroll:
             match = re.search(rb"(\d+)x(\d+)", adb("shell", "wm", "size"))
@@ -47,6 +53,35 @@ def start(*args):
     adb("shell", "am", "start", "-W", "-n", ACTIVITY, *args)
 
 
+def verify_paired_share():
+    received = Queue()
+    overview = {"companion": "Pip", "docked": False, "mood": "idle", "saved": 0,
+                "focus": False, "project": "", "next": ""}
+    bridge = phone_bridge(
+        "127.0.0.1", 0, "emulator-test", lambda active: None,
+        capture=lambda path: received.put(path.read_bytes()),
+        companion=lambda action, body: json.dumps(overview),
+    )
+    try:
+        start()
+        tap(screen(None, "EditText"))
+        # The emulator's 10.0.2.2 routes to loopback on the CI host.
+        address = f"http://10.0.2.2:{bridge.server_port}/capture/emulator-test"
+        adb("shell", "input", "text", address)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        tap(screen("Connect / refresh status", "Button", scroll=True))
+        screen("Connected · idle\n0 saved items · Focus off")
+        start("-a", "android.intent.action.SEND", "-t", "text/plain",
+              "--es", "android.intent.extra.TEXT", "Training-notes")
+        screen("Training-notes", "EditText")
+        tap(screen("Save to Pip", "Button", scroll=True))
+        assert received.get(timeout=15) == b"Training-notes"
+        screen("Saved on your laptop.")
+    finally:
+        bridge.shutdown()
+        bridge.server_close()
+
+
 def run(apk, folder):
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Use a disposable Android emulator"
     folder.mkdir(parents=True, exist_ok=True)
@@ -68,8 +103,9 @@ def run(apk, folder):
     start("-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", "Training-notes")
     screen("Training-notes", "EditText")
     tap(screen("Save to Pip", "Button", scroll=True))
-    screen("Paste the private Wi-Fi save URL from the laptop.", scroll=True)
-    print("Installed APK passed home, capture, system share and unpaired recovery checks.")
+    screen("Paste the private Wi-Fi save URL from the laptop.")
+    verify_paired_share()
+    print("Installed APK passed home, capture, unpaired recovery and delivery to the laptop bridge.")
 
 
 if __name__ == "__main__":
