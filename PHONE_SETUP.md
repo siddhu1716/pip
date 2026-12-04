@@ -6,6 +6,8 @@ Pip stores incoming learning material on the paired laptop. **AIML** is the defa
 
 ### One-time setup
 
+Desk 0.3.1 includes the phone receiver. Run `status` to check the laptop's local screenshot OCR and clip transcription dependencies before sending an attachment.
+
 From a checkout with Python 3.12, run `python phone_memory.py setup`. In the Windows installer the equivalent is `.\providers\python.exe -I .\phone\phone_memory.py setup` from the Pip Desk installation folder. In the Mac application use `python3.12 "/Applications/Pip Desk.app/Contents/Resources/phone/phone_memory.py" setup`. The sample commands below use the checkout spelling. Running setup again preserves existing choices. `status` reports the selected engine and pending work. Windows includes the Python runtime. The Mac receiver needs Python 3.12 and the Mac desktop requirements for native screenshot OCR. The Desk itself reads the local index with Rust.
 
 | Phone | Connect and receive |

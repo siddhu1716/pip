@@ -241,6 +241,20 @@ class PhoneLearning(unittest.TestCase):
         self.assertEqual(load.call_count, 2)
         self.assertEqual(len(self.library.search(origin="iMessage")), 1)
 
+    def test_edit_while_classifying_never_attaches_the_old_topic_to_the_new_note(self):
+        from phone_learning import classify
+
+        ident = self.library.message("What happened during the experiment?", "AIML")
+
+        def delayed_reply(*_):
+            self.library.update_note(ident, "gradient descent")
+            return "evaluation"
+
+        with self.assertRaisesRegex(ValueError, "changed"):
+            classify(self.library, ident, "local", ask=delayed_reply)
+        self.assertEqual(self.library.search(topic="evaluation"), [])
+        self.assertEqual(classify(self.library, ident), "training")
+
     def test_rules_local_jev_and_reviewed_api_share_evidence(self):
         from phone_learning import ask_model, classify, model_url
 
@@ -298,4 +312,9 @@ class PhoneLearning(unittest.TestCase):
                 + ["setup", "--engine", "local", "--base", "http://127.0.0.1:8099/v1"]
             )
             self.assertEqual(main(args + ["setup"])["engine"], "local")
-            self.assertFalse(main(args + ["status"])["imessage_configured"])
+            status = main(args + ["status"])
+            self.assertFalse(status["imessage_configured"])
+            self.assertIsInstance(
+                status["clip_transcription_dependencies_available"], bool
+            )
+            self.assertIsInstance(status["screenshot_ocr_dependencies_available"], bool)

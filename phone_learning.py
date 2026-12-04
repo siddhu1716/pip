@@ -167,11 +167,17 @@ def process_pending(library, limit=12):
                 library, ident, engine, base=settings["base"], model=settings["model"]
             )
             with library.connection() as db:
-                db.execute(
-                    "UPDATE phone_work SET done=1,error='',lease='' WHERE save_id=? AND lease=?",
+                finished = db.execute(
+                    """UPDATE phone_work SET done=1,error='',lease='' WHERE save_id=? AND lease=?
+                    AND EXISTS (SELECT 1 FROM phone_topic WHERE save_id=phone_work.save_id)""",
                     (ident, token),
-                )
-            completed += 1
+                ).rowcount
+                if not finished:
+                    db.execute(
+                        "UPDATE phone_work SET ready_at=0,lease='' WHERE save_id=? AND lease=?",
+                        (ident, token),
+                    )
+            completed += finished
         except (
             OSError,
             ValueError,
@@ -300,27 +306,7 @@ def model_url(engine, base):
     return base.rstrip("/") + ("/systemone" if engine == "jev" else "/chat/completions")
 
 
-def ask_model(engine, url, model, evidence):
-    if engine == "jev":
-        reply = request_json(
-            url,
-            payload={
-                "model": model,
-                "state": evidence,
-                "questions": {
-                    "topic": {
-                        "type": "choice",
-                        "instructions": "Choose the learning topic, or unclassified.",
-                        "criteria": TOPICS,
-                    }
-                },
-            },
-        )
-        answer = reply["answers"]["topic"]
-        return (
-            answer["choice"] if answer.get("confidence", 0) >= 0.65 else "unclassified"
-        )
-    key = os.getenv("PIP_LEARNING_API_KEY") if engine == "api" else None
+def chat_messages(evidence):
     messages = [
         {
             "role": "system",
@@ -343,7 +329,36 @@ def ask_model(engine, url, model, evidence):
             )
         )
     messages.append({"role": "user", "content": evidence})
-    payload = {"model": model, "temperature": 0, "max_tokens": 16, "messages": messages}
+    return messages
+
+
+def ask_model(engine, url, model, evidence):
+    if engine == "jev":
+        reply = request_json(
+            url,
+            payload={
+                "model": model,
+                "state": evidence,
+                "questions": {
+                    "topic": {
+                        "type": "choice",
+                        "instructions": "Choose the learning topic, or unclassified.",
+                        "criteria": TOPICS,
+                    }
+                },
+            },
+        )
+        answer = reply["answers"]["topic"]
+        return (
+            answer["choice"] if answer.get("confidence", 0) >= 0.65 else "unclassified"
+        )
+    key = os.getenv("PIP_LEARNING_API_KEY") if engine == "api" else None
+    payload = {
+        "model": model,
+        "temperature": 0,
+        "max_tokens": 16,
+        "messages": chat_messages(evidence),
+    }
     if engine == "local":
         payload.update(
             grammar="root ::= " + " | ".join(json.dumps(t) for t in TOPICS),
@@ -419,8 +434,14 @@ def classify(
         if topic not in TOPICS:
             topic = "unclassified"
     with library.connection() as db:
-        db.execute(
-            "INSERT OR REPLACE INTO phone_topic VALUES(?,?,?,?)",
-            (ident, fingerprint, engine, topic),
-        )
+        written = db.execute(
+            """INSERT OR REPLACE INTO phone_topic(save_id,fingerprint,engine,topic)
+            SELECT id,?,?,? FROM saves WHERE id=? AND kind=? AND source=?
+            AND note=? AND analysis=? AND ocr=?""",
+            (fingerprint, engine, topic, ident, *row),
+        ).rowcount
+        if not written:
+            raise ValueError(
+                "This item changed during classification. Retry with its current text."
+            )
     return topic

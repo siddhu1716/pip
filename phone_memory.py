@@ -1,9 +1,11 @@
 """Pip phone memory command line for Windows and macOS."""
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import sys
 import time
@@ -12,14 +14,24 @@ import time
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from phone_learning import TOPICS, classify, model_url, preferences, process_pending
+from phone_learning import (
+    TOPICS,
+    chat_messages,
+    classify,
+    model_url,
+    preferences,
+    process_pending,
+)
 from saved_items import SavedItems
 
 
 def cloud_review(url, model, evidence):
+    messages = chat_messages(evidence)
+    estimated_tokens = sum((len(msg["content"]) + 3) // 4 + 4 for msg in messages)
     print(
         f"Send this text to {url} using {model}?\n{evidence}\n"
-        f"{len(evidence)} characters plus classification instructions, up to 16 output tokens.",
+        f"Approximately {estimated_tokens} input tokens including instructions, up to 16 output tokens. "
+        "Charges depend on your provider.",
         file=sys.stderr,
     )
     return sys.stdin.isatty() and input("Send this item? [y/N] ").strip().lower() == "y"
@@ -89,6 +101,19 @@ def main(args=None):
             "engine": settings["engine"],
         }
     if opt.command == "status":
+        from local_dictation import installed
+        from reel_audio import ffmpeg_binary
+
+        if sys.platform == "darwin":
+            ocr_ready = all(
+                importlib.util.find_spec(m) for m in ("AppKit", "Quartz", "Vision")
+            )
+        else:
+            ocr_ready = (
+                os.name == "nt"
+                and bool(shutil.which("powershell.exe"))
+                and Path(__file__).with_name("capture.ps1").is_file()
+            )
         with library.connection() as db:
             pending = db.execute(
                 "SELECT count(*) FROM phone_work WHERE done=0"
@@ -97,6 +122,12 @@ def main(args=None):
             "engine": settings["engine"],
             "collection": "AIML",
             "pending": pending,
+            "screenshot_ocr_dependencies_available": ocr_ready,
+            "clip_transcription_dependencies_available": bool(
+                installed()
+                and importlib.util.find_spec("sherpa_onnx")
+                and ffmpeg_binary()
+            ),
             "imessage_configured": bool(
                 settings["sender"]
                 and settings["recipient"]
