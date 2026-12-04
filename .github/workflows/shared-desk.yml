@@ -11,6 +11,24 @@ on:
       - 'scripts/desk-acceptance/editor_history.*'
       - 'scripts/desk-acceptance/windows-test-editor.ps1'
       - 'apps/desktop/**'
+      - 'phone_memory.py'
+      - 'phone_learning.py'
+      - 'imessage_inbox.py'
+      - 'messaging.py'
+      - 'saved_items.py'
+      - 'desktop_paths.py'
+      - 'slide_text.py'
+      - 'reel_audio.py'
+      - 'local_dictation.py'
+      - 'media_context.py'
+      - 'memory_archive.py'
+      - 'memory.py'
+      - 'retrieval.py'
+      - 'brain.py'
+      - 'capture.ps1'
+      - 'macos/desktop.py'
+      - 'scripts/desk-acceptance/phone_memory_test.py'
+      - 'tests/test_phone_learning.py'
       - 'website/dist/assets/sprout-wave.webp'
       - 'website/dist/assets/sprout-icon.png'
       - 'website/dist/assets/*.woff2'
@@ -65,6 +83,10 @@ jobs:
           python -m unittest discover -s apps/desktop/provider
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./apps/desktop/provider/build.ps1
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
       - name: Add Rust targets
         shell: bash
         run: |

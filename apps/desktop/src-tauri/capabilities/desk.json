@@ -11,6 +11,8 @@
     "allow-latest-legacy-import",
     "allow-rollback-legacy-import",
     "allow-search-legacy-items",
+    "allow-search-phone-items",
+    "allow-open-phone-item",
     "allow-open-legacy-original",
     "allow-open-legacy-link",
     "allow-work-state",

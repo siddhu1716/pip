@@ -8,6 +8,8 @@ fn main() {
         "latest_legacy_import",
         "rollback_legacy_import",
         "search_legacy_items",
+        "search_phone_items",
+        "open_phone_item",
         "open_legacy_original",
         "open_legacy_link",
         "work_state",

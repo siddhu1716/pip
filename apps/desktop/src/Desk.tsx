@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ProjectWork } from "./ProjectWork";
 import { Commands } from "./Commands";
-import { ImportedSave, ProfileImport } from "./ProfileImport";
+import { ImportedLibrary, ImportedSave, ProfileImport } from "./ProfileImport";
 import { profile } from "./work";
 import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
@@ -203,6 +203,7 @@ function SavedLibrary({ query, setQuery, revision }: {
 
 const views = {
   Screenshots: ["Screenshot desk", "Keep the original and the reason you saved it."],
+  "Phone inbox": ["Phone inbox", "Find what you sent to Pip from your phone."],
   "Project work": ["Project work", "Leave a next step and pick up where you stopped."],
   "Profile import": ["Profile import", "Bring saved work from an earlier version of Pip."],
   "Commands and sessions": ["Commands and sessions", "Ask Pip to open an app or check your coding sessions."],
@@ -239,6 +240,7 @@ export function Desk() {
           {view === "Screenshots" && <SavedLibrary query={query} setQuery={setQuery} revision={revision} />}
         </div>
         {view === "Project work" && <ProjectWork />}
+        {view === "Phone inbox" && <ImportedLibrary revision={0} fromPhone />}
         {view === "Profile import" && <ProfileImport />}
         {view === "Commands and sessions" && <Commands />}
       </main>

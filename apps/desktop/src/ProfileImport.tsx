@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "./library";
-import { profile } from "./work";
+import { phoneInbox, profile } from "./work";
 import type { ImportSummary, LegacyItem } from "./work";
 
-export function ImportedSave({ item, query }: { item: LegacyItem; query: string }) {
+export function ImportedSave({ item, query, fromPhone = false }: { item: LegacyItem; query: string; fromPhone?: boolean }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const kind = item.kind.toLowerCase();
   const term = query.trim().toLowerCase();
   const fields: [string, string][] = [
     ["title", item.title], [kind === "note" ? "note text" : "source", item.source],
-    ["reason", item.note], ["project", item.project], ["text in image", item.ocr], ["analysis", item.analysis],
+    ["reason", item.note], ["project", item.project], [kind === "presentation" ? "slide text" : kind === "video" ? "clip transcript" : "text in image", item.ocr], ["analysis", item.analysis],
     ...item.origins.map(({ origin }): [string, string] => ["origin", origin]),
   ];
   const matches = term ? [...new Set(fields.filter(([, value]) => value.toLowerCase().includes(term)).map(([name]) => name))] : [];
-  const media = kind === "image" || kind === "video";
+  const media = kind === "image" || kind === "video" || kind === "presentation";
   const link = kind === "link" && /^https?:\/\//i.test(item.source);
   async function open() {
     setOpening(true); setError("");
-    try { await (link ? profile.openLink(item.importId, item.id) : profile.open(item.importId, item.id)); }
+    try {
+      if (fromPhone) await phoneInbox.open(item.id);
+      else await (link ? profile.openLink(item.importId, item.id) : profile.open(item.importId, item.id));
+    }
     catch (cause) { setError(errorMessage(cause, "Couldn’t open this saved item.")); }
     finally { setOpening(false); }
   }
@@ -31,6 +34,7 @@ export function ImportedSave({ item, query }: { item: LegacyItem; query: string 
     {item.source && item.source !== item.title && <p className="source-text">{item.source}</p>}
     {item.note && <p className="item-note">{item.note}</p>}
     <div className="import-origins"><strong>{item.kind}</strong>
+      {item.topic && item.topic !== "unclassified" && <span>{item.topic}</span>}
       {item.origins.map(({ origin, recordedAt }, index) => <span key={index}>
         <span>{origin}</span>{recordedAt && <time>{recordedAt}</time>}
       </span>)}
@@ -46,7 +50,7 @@ export function ImportedSave({ item, query }: { item: LegacyItem; query: string 
   </article>;
 }
 
-function ImportedLibrary({ revision }: { revision: number }) {
+export function ImportedLibrary({ revision, fromPhone = false }: { revision: number; fromPhone?: boolean }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<LegacyItem[] | null>(null);
   const [error, setError] = useState("");
@@ -56,27 +60,28 @@ function ImportedLibrary({ revision }: { revision: number }) {
     setItems(null); setError("");
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await profile.search(query.trim());
+        const rows = await (fromPhone ? phoneInbox : profile).search(query.trim());
         if (current) setItems(rows);
       } catch (cause) {
-        if (current) setError(errorMessage(cause, "Couldn’t search your imported saves."));
+        if (current) setError(errorMessage(cause, "Couldn’t search your saved items."));
       }
     }, query.trim() ? 140 : 0);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [revision, query, retry]);
+  }, [revision, query, retry, fromPhone]);
   return <section className="library" aria-labelledby="imported-title">
-    <div className="section-heading"><h2 id="imported-title">Imported saves</h2>
+    <div className="section-heading"><h2 id="imported-title">{fromPhone ? "Received items" : "Imported saves"}</h2>
       {items && <span className="count" aria-label={items.length + " results"}>{items.length}</span>}
     </div>
     <label htmlFor="imported-search" className="search-field">
-      <span className="search-icon" aria-hidden="true" /><span className="sr-only">Search imported saves</span>
-      <input id="imported-search" type="search" value={query} placeholder="Search your old Pip saves" onChange={e => setQuery(e.target.value)} />
+      <span className="search-icon" aria-hidden="true" /><span className="sr-only">{fromPhone ? "Search phone shares" : "Search imported saves"}</span>
+      <input id="imported-search" type="search" value={query} placeholder={fromPhone ? "Search a slide, screenshot or caption" : "Search your old Pip saves"} onChange={e => setQuery(e.target.value)} />
     </label>
     {error ? <div className="search-error"><p role="alert">{error}</p><button type="button" className="choose-button" onClick={() => setRetry(x => x + 1)}>Try again</button></div>
       : items === null ? <p className="working" role="status">Looking for saves…</p>
-      : items.length ? <div className="results">{items.map(item => <ImportedSave key={item.importId + ":" + item.id} item={item} query={query} />)}</div>
-      : <div className="empty-state" role="status"><h3>No imported saves found</h3>
-        <p>{query.trim() ? "Try another detail from the item." : "Choose an old Pip profile to bring your saves here."}</p></div>}
+      : items.length ? <div className="results">{items.map(item => <ImportedSave key={item.importId + ":" + item.id} item={item} query={query} fromPhone={fromPhone} />)}</div>
+      : <div className="empty-state" role="status"><h3>{fromPhone ? "No matching phone shares" : "No imported saves found"}</h3>
+        <p>{query.trim() ? "Try another detail from the item." : fromPhone ? "Send a file or link to your paired Pip chat." : "Choose an old Pip profile to bring your saves here."}</p></div>}
+    {fromPhone && <button type="button" className="choose-button" onClick={() => setRetry(x => x + 1)}>Refresh inbox</button>}
   </section>;
 }
 

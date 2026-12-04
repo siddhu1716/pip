@@ -30,6 +30,7 @@ export interface ImportSummary {
   backupName: string;
 }
 export interface LegacyItem {
+  topic?: string;
   importId: number;
   id: string;
   kind: string;
@@ -61,4 +62,9 @@ export const profile = {
   search: (query: string) => invoke<LegacyItem[]>("search_legacy_items", { query }),
   open: (importId: number, id: string) => invoke<void>("open_legacy_original", { importId, id }),
   openLink: (importId: number, id: string) => invoke<void>("open_legacy_link", { importId, id }),
+};
+
+export const phoneInbox = {
+  search: (query: string) => invoke<LegacyItem[]>("search_phone_items", {query}),
+  open: (id: string) => invoke<void>("open_phone_item", {id}),
 };

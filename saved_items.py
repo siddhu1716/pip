@@ -12,10 +12,11 @@ import tempfile
 from urllib.parse import urlsplit, urlunsplit
 
 from memory import now
+from slide_text import PRESENTATIONS, slide_text
 
 IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".heic", ".heif"}
 VIDEOS = {".mov", ".mp4", ".m4v", ".webm"}
-SUPPORTED = IMAGES | VIDEOS | {".txt"}
+SUPPORTED = IMAGES | VIDEOS | PRESENTATIONS | {".txt"}
 STOP = set("a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip".split())
 
 
@@ -80,6 +81,8 @@ class SavedItems:
             recover_deletions(self, db)
             from retrieval import setup
             setup(db)
+            from phone_learning import setup as setup_phone_learning
+            setup_phone_learning(db)
 
     @contextmanager
     def connection(self):
@@ -112,12 +115,17 @@ class SavedItems:
                 db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
         db.execute("INSERT OR IGNORE INTO source_event(artefact,origin,recorded_at) VALUES(?,?,?)",
                    (ident, origin, recorded_at))
+        if origin in ("Telegram", "iMessage"):
+            db.execute("INSERT OR IGNORE INTO phone_work(save_id) VALUES(?)", (ident,))
         return ident
 
-    def store(self, *values, origin="Pip"):
+    def store(self, *values, origin="Pip", on_save=None):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            return self.save_row(db,*values,origin=origin)
+            ident = self.save_row(db,*values,origin=origin)
+            if on_save is not None:
+                on_save(db, ident)
+            return ident
 
     def link_info(self, url):
         parts = urlsplit(url)
@@ -131,19 +139,19 @@ class SavedItems:
         ident = hashlib.sha256(canonical.encode()).hexdigest()
         return ident, title
 
-    def link(self, shared, note="", project="", *, origin="Pip"):
+    def link(self, shared, note="", project="", *, origin="Pip", on_save=None):
         url, caption = split_link(shared)
         ident, title = self.link_info(url)
-        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project, origin=origin)
+        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project, origin=origin, on_save=on_save)
 
-    def message(self, text, project="", *, note="", origin="Pip"):
+    def message(self, text, project="", *, note="", origin="Pip", on_save=None):
         text = text.strip()
         if not text or len(text) > 65536:
             raise ValueError("Send a message of 1 to 65,536 characters.")
         if re.search(r"https?://", text, re.I):
-            return self.link(text, note=note, project=project, origin=origin)
+            return self.link(text, note=note, project=project, origin=origin, on_save=on_save)
         ident = hashlib.sha256(("note\0" + text).encode()).hexdigest()
-        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin)
+        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin,on_save=on_save)
 
     def instagram_export(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -172,7 +180,7 @@ class SavedItems:
                 ids.append(self.save_row(db,ident,"Link",url,title,note,"",added=added,origin="Instagram export"))
         return ids,skipped
 
-    def file(self, path, note="", project="", title=None, *, origin="Pip"):
+    def file(self, path, note="", project="", title=None, *, origin="Pip", on_save=None):
         path = Path(path)
         ext = path.suffix.lower()
         if ext not in SUPPORTED:
@@ -180,7 +188,7 @@ class SavedItems:
         if ext == ".txt":
             if path.stat().st_size > 262144:
                 raise ValueError("A shared-link text file must be under 256 KB.")
-            return self.link(path.read_text(encoding="utf-8-sig"), note, project, origin=origin)
+            return self.link(path.read_text(encoding="utf-8-sig"), note, project, origin=origin,on_save=on_save)
         digest = hashlib.sha256()
         # Read a single snapshot. Only publish to the library after the full copy succeeds.
         before = path.stat()
@@ -199,9 +207,12 @@ class SavedItems:
             ident = digest.hexdigest()
             with self.connection() as db:
                 existing = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
-            kind = "Image" if ext in IMAGES else "Video"
+            kind = "Presentation" if ext in PRESENTATIONS else "Image" if ext in IMAGES else "Video"
             ocr = ""
-            if kind == "Image" and not existing:
+            phone_share = origin in ("Telegram", "iMessage")
+            if kind == "Presentation" and not existing and not phone_share:
+                ocr = slide_text(temp, ext)
+            if kind == "Image" and not existing and not phone_share:
                 try:
                     ocr = windows_capture("OCR", temp)
                 except (subprocess.SubprocessError, OSError):
@@ -215,6 +226,8 @@ class SavedItems:
                     raise ValueError("This media ID already belongs to a different kind of save.")
                 dest = self.media / name
                 self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr, origin=origin)
+                if on_save is not None:
+                    on_save(db, ident)
                 install_original(temp, dest, ident, rollback)
                 db.commit()
                 rollback.pop_all()
@@ -252,9 +265,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False):
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False, topic=None, phone_only=False):
         from retrieval import search
-        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only)
+        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only, topic=topic, phone_only=phone_only)
 
     def related(self, query):
         rows = self.search(query, limit=3)
@@ -273,7 +286,8 @@ class SavedItems:
         if item.get("analysis"):
             lines.append("Preview: " + item["analysis"][:text_limit])
         if item["ocr"]:
-            lines.append("Text read from image: " + item["ocr"][:text_limit])
+            label = {"Presentation": "Slide text: ", "Video": "Clip transcript: "}.get(item["kind"], "Text read from image: ")
+            lines.append(label + item["ocr"][:text_limit])
         if item["kind"] != "Note":
             lines.append(item["source"] if item["kind"] == "Link" else str(self.media / item["source"]))
         else:

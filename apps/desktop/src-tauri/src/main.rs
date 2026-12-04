@@ -143,6 +143,8 @@ fn main() {
             continuity::latest_legacy_import,
             continuity::rollback_legacy_import,
             continuity::search_legacy_items,
+            continuity::search_phone_items,
+            continuity::open_phone_item,
             continuity::open_legacy_original,
             continuity::open_legacy_link,
             continuity::work_state,

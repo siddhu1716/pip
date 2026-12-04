@@ -71,6 +71,26 @@ pub async fn search_legacy_items(
 }
 
 #[tauri::command]
+pub async fn search_phone_items(
+    state: DeskState<'_>,
+    query: String,
+) -> Result<Vec<LegacyItem>, String> {
+    with_library(&state, move |library| library.search_phone_items(&query)).await
+}
+
+#[tauri::command]
+pub async fn open_phone_item(state: DeskState<'_>, id: String) -> Result<(), String> {
+    use pip_core::migration::phone::PhoneTarget;
+    with_library(&state, move |library| {
+        match library.phone_target(&id).map_err(|err| err.to_string())? {
+            PhoneTarget::Link(url) => pip_platform::open_saved_link(&url),
+            PhoneTarget::File(file) => pip_platform::open_original(&file),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn open_legacy_original(
     state: DeskState<'_>,
     import_id: i64,

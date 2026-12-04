@@ -54,13 +54,14 @@ def recognize(pcm, cancellation):
     return response.decode("utf-8").strip()
 
 
-def recognizer():
+def recognizer(cpu_config=None):
     import sherpa_onnx
 
     folder = model_dir()
     return sherpa_onnx.OfflineRecognizer.from_whisper(
         encoder=str(folder / ENCODER), decoder=str(folder / DECODER), tokens=str(folder / TOKENS),
-        language="en", task="transcribe", num_threads=min(3, os.cpu_count() or 1), provider="cpu",
+        language="en", task="transcribe", num_threads=min(3, os.cpu_count() or 1),
+        provider=f"cpu:{cpu_config}" if cpu_config is not None else "cpu",
     )
 
 

@@ -15,11 +15,12 @@ DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def media_name(row):
-    from saved_items import IMAGES, VIDEOS
-    if row["kind"] in ("Image", "Video"):
+    from saved_items import IMAGES, VIDEOS, PRESENTATIONS
+    formats = {"Image": IMAGES, "Video": VIDEOS, "Presentation": PRESENTATIONS}
+    if row["kind"] in formats:
         name = row["source"]
         suffix = Path(name).suffix
-        allowed = IMAGES if row["kind"] == "Image" else VIDEOS
+        allowed = formats[row["kind"]]
         if suffix not in allowed or name != row["id"] + suffix:
             raise ValueError("Invalid original media name in saved library.")
         return name
@@ -163,12 +164,15 @@ def restore_library(lib, source):
 
 
 def recover_deletions(lib, db):
-    for path in lib.media.glob(".deleting-*"):
-        name = path.name.removeprefix(".deleting-")
-        if db.execute("SELECT 1 FROM saves WHERE source=? AND kind IN ('Image','Video')", (name,)).fetchone():
-            os.replace(path, lib.media / name)
-        else:
-            path.unlink(missing_ok=True)
+    for folder in (lib.media, lib.dbpath.parent / "phone-view"):
+        if folder.is_symlink() or folder.resolve() != folder.absolute():
+            continue
+        for path in folder.glob(".deleting-*"):
+            name = path.name.removeprefix(".deleting-")
+            if db.execute("SELECT 1 FROM saves WHERE source=? AND kind IN ('Image','Video','Presentation')", (name,)).fetchone():
+                os.replace(path, folder / name)
+            else:
+                path.unlink(missing_ok=True)
 
 
 def delete_save(lib, ident):
@@ -179,17 +183,22 @@ def delete_save(lib, ident):
             return False
         name = media_name(row)
         original = lib.media / name if name else None
-        staged = lib.media / (".deleting-" + name) if name else None
-        if original and original.exists():
-            os.replace(original, staged)
-        try:
+        with ExitStack() as rollback:
+            moved = []
+            view = lib.dbpath.parent / "phone-view"
+            copies = [original] if original else []
+            if name and view.is_dir() and view.resolve() == view.absolute():
+                copies.append(view / name)
+            for copy in copies:
+                if copy.exists():
+                    staged = copy.with_name(".deleting-" + name)
+                    os.replace(copy, staged)
+                    rollback.callback(os.replace, staged, copy)
+                    moved.append(staged)
             db.execute("DELETE FROM media_queue WHERE id=?", (ident,))
             db.execute("DELETE FROM saves WHERE id=?", (ident,))
             db.commit()
-        except BaseException:
-            if staged and staged.exists():
-                os.replace(staged, original)
-            raise
-        if staged:
+            rollback.pop_all()
+        for staged in moved:
             staged.unlink(missing_ok=True)
         return True

@@ -33,6 +33,10 @@ Write-Output "Installed $format on native $architecture at $($app.FullName)"
 $platform = & "$install/providers/python.exe" -I -c 'import sysconfig; import sherpa_onnx; print(sysconfig.get_platform())'
 $expectedPython = if ($architecture -eq 'arm64') { 'win-arm64' } else { 'win-amd64' }
 if ($LASTEXITCODE -ne 0 -or $platform -ne $expectedPython) { throw "Speech runtime architecture $platform, expected $expectedPython." }
+& "$install/providers/python.exe" -I "$install/phone/phone_memory.py" --profile "$env:RUNNER_TEMP/phone-profile" setup
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+& "$install/providers/python.exe" -I "$PSScriptRoot/phone_memory_test.py" "$install/phone"
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
 python -m pip install 'Pillow>=11.2.1,<14' pywinauto==0.6.9
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($format -eq 'msi') {

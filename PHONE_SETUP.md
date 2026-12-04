@@ -1,5 +1,48 @@
 # Send something to Pip
 
+## Learning inbox in Pip Desk
+
+Pip stores incoming learning material on the paired laptop. **AIML** is the default collection. A phone sends a file, caption or link. Open **Phone inbox** in Pip Desk, search for a word from the item, then choose **Open original** or **Open link**. Use **Refresh inbox** to load new arrivals while this view is open.
+
+### One-time setup
+
+From a checkout with Python 3.12, run `python phone_memory.py setup`. In the Windows installer the equivalent is `.\providers\python.exe -I .\phone\phone_memory.py setup` from the Pip Desk installation folder. In the Mac application use `python3.12 "/Applications/Pip Desk.app/Contents/Resources/phone/phone_memory.py" setup`. The sample commands below use the checkout spelling. Running setup again preserves existing choices. `status` reports the selected engine and pending work. Windows includes the Python runtime. The Mac receiver needs Python 3.12 and the Mac desktop requirements for native screenshot OCR. The Desk itself reads the local index with Rust.
+
+| Phone | Connect and receive |
+| --- | --- |
+| Android with Telegram | Set `PIP_TELEGRAM_TOKEN` in the receiver process using your private BotFather token. Run `python phone_memory.py pair-telegram`, then paste the one-use pairing code into the bot's private chat. Run `python phone_memory.py listen telegram`. Use one receiver per bot. |
+| iPhone with iMessage | The Sendblue adapter requires a receiving account, a routed Pip number and an authorized sender. Set `SENDBLUE_API_KEY_ID` and `SENDBLUE_API_SECRET_KEY` in the receiver environment. Run `python phone_memory.py setup --sender YOUR_SENDER --recipient YOUR_PIP_NUMBER`, then `python phone_memory.py listen imessage`. Sendblue documents an account contact-verification step for shared lines. [Inbound messages](https://docs.sendblue.com/getting-started/receiving-messages/) · [Polling API](https://docs.sendblue.com/api/resources/messages/methods/list/) |
+
+Use `sync telegram` or `sync imessage` for a single pass. Closing a listener stops receiving. Setup starts no service and writes no API keys. An interrupted iMessage poll retries the same time window, including its boundary. The first poll looks back one day. Sendblue describes 30-day expiry for inbound attachment URLs. Telegram documents up to 24 hours for pending bot updates. A failed attachment can be retried while later messages are saved. [Sendblue media](https://docs.sendblue.com/getting-started/receiving-messages/) · [Telegram updates](https://core.telegram.org/bots/api#getting-updates)
+
+### What becomes searchable
+
+| Sent item | Available evidence |
+| --- | --- |
+| Screenshot | Original delivered bytes, any caption and local OCR. Send a Telegram image as a file for full resolution. |
+| PowerPoint | The original file and text from supported DrawingML slides in a `.pptx` package. Binary `.ppt` files, image-only slides and decks above extraction limits retain the original. |
+| Reel link | Original URL and shared caption. `setup --previews on` allows the laptop to request public page descriptions. A private or unavailable page remains a link. |
+| Video attachment | Original clip and up to the first 90 seconds of English audio when FFmpeg and the local Whisper pack are available. `read-media ITEM_ID` can analyze an explicitly selected item, including sampled video frames with the local vision server. Audio and visual coverage depend on installed engines. |
+
+Receivers share one content-addressed store. The receipt, save metadata and work queue commit together. Text extraction can retry independently. Repeated deliveries reuse the original and search opens a verified viewer copy. Full-text search works offline. The default folder is `phone-inbox` under the Desk's application-data directory. A custom `--profile` is useful for tests and has its own inbox. Existing users of the older desktop pet keep its separate journal.
+
+### Choose the classifier
+
+| Setup option | When it runs |
+| --- | --- |
+| `setup --engine rules` | Offline default. Clear evidence can suggest training, inference, retrieval or evaluation. A bare URL stays unclassified. |
+| `setup --engine local --base http://127.0.0.1:8099/v1 --model pip-router` | Use an already running llama.cpp-compatible local model for ambiguous material. The server chooses the quantization and GPU settings. |
+| `setup --engine jev --base http://127.0.0.1:8000/v1 --model laya` | Call a local System One endpoint. Pip accepts an allowed label above its confidence threshold. Colibri handles expert paging when the served model and engine support it. |
+| `setup --engine api --base https://YOUR_PROVIDER/v1 --model YOUR_MODEL` | Keep ingestion local. For an ambiguous item, run `classify ITEM_ID` to review the destination, model and exact item text before sending. Supply a bearer token through `PIP_LEARNING_API_KEY` when required. |
+
+Run `find gradient` or `find --topic training` to see IDs locally. Original data stays searchable if no model can classify it. Topic suggestions stay separate from the user's caption. Repeated calls with the same evidence, model and settings reuse the cached decision. [Shared pipeline](phone_learning.py) · [Indexed phone search](messaging.py)
+
+### Performance measured on Windows
+
+Fifty selective queries went through the same Telegram recall entry point with a fresh SQLite connection for each request. On 1,000 synthetic messages p95 fell from **11.14 to 1.50 ms**. Across three alternating 10,000-message runs p95 ranged from **94–106 ms before** and **2.26–4.34 ms after**. At 100,000 messages p95 fell from **702.16 to 2.79 ms**, about **252×**. All queries returned the expected original message. These figures measure selective chat recall. Phone delivery, OCR, video decoding and model time are separate. Repeat with `python scripts/benchmark_phone_recall.py --messages 100000`. [Benchmark](scripts/benchmark_phone_recall.py)
+
+Windows OCR read “Gradient descent” from a generated screenshot and the local Whisper model found “Open VS Code” in a generated video. Whisper repeated part of the short clip. In a four-phrase check of ambiguous study topics, local Qwen returned three expected labels and abstained once. Colibri/Laya abstained on all four at the configured threshold. Both transports have synthetic retry and isolation tests. Live iPhone and Android delivery, M5 speed and battery use, and classification accuracy on real study material remain unqualified.
+
 After setup, the Windows pet can stay on the desktop. Received items go straight into the same SQLite library as desktop saves. Save a note such as “magnetic clip for the collar” with a link or photo so Pip can recall it during that project.
 
 ## Forward from anywhere with Telegram

@@ -105,7 +105,7 @@ class PhoneInbox:
         if self.bot is None or self.worker or time.monotonic()<self.next_poll:
             return
         self.worker=True
-        bot, project=self.bot,self.app.j.get("project")
+        bot, project=self.bot,self.app.j.get("phone_learning_project") or "AIML"
         def receive():
             try:
                 result=(*bot.poll(project),False)

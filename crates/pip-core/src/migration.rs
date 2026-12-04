@@ -15,6 +15,7 @@ use std::{
 use tempfile::{Builder, NamedTempFile};
 
 mod checkpoints;
+pub mod phone;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +46,8 @@ pub struct LegacyItem {
     pub visited: String,
     pub analysis: String,
     pub origins: Vec<SourceEvent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topic: Option<String>,
 }
 fn summary(r: &Row<'_>) -> rusqlite::Result<ImportSummary> {
     Ok(ImportSummary {
@@ -68,6 +71,7 @@ fn item(r: &Row<'_>) -> rusqlite::Result<LegacyItem> {
         visited: r.get(8)?,
         analysis: r.get(9)?,
         origins: vec![],
+        topic: None,
     })
 }
 fn error(message: impl Into<String>) -> LibraryError {
@@ -150,6 +154,7 @@ fn media_name(data: &LegacyItem) -> Result<&str> {
             ".png" | ".jpg" | ".jpeg" | ".bmp" | ".gif" | ".webp" | ".heic" | ".heif"
         ),
         "Video" => matches!(ext, ".mov" | ".mp4" | ".m4v" | ".webm"),
+        "Presentation" => matches!(ext, ".ppt" | ".pptx"),
         _ => false,
     };
     if !digest_ok(&data.id) || !valid {
@@ -390,7 +395,7 @@ impl Library {
     pub fn legacy_original(&self, import_id: i64, id: &str) -> Result<PathBuf> {
         let db = self.connect(false)?;
         let (data,batch)=db.query_row("SELECT i.id,kind,source,title,note,project,ocr,added,visited,analysis,backup_name
-            FROM legacy_items i JOIN legacy_imports b ON b.id=i.import_id WHERE i.id=?1 AND i.import_id=?2 AND kind IN ('Image','Video')",
+            FROM legacy_items i JOIN legacy_imports b ON b.id=i.import_id WHERE i.id=?1 AND i.import_id=?2 AND kind IN ('Image','Video','Presentation')",
             params![id,import_id],|r|Ok((item(r)?,r.get::<_,String>(10)?))).optional()?.ok_or_else(||error("This saved original is unavailable."))?;
         let name = media_name(&data)?;
         let backups = safe_child(&self.root, "legacy-media")?;
@@ -398,20 +403,26 @@ impl Library {
         let view = directory(&dir, "view")?;
         let original = safe_child(&safe_child(&dir, "saved-media")?, name)
             .map_err(|_| error(format!("Cannot find the managed original {}.", data.title)))?;
-        let output = view.join(name);
-        if fs::symlink_metadata(&output).is_ok() {
-            let local = safe_child(&view, name)?;
-            if copy_verified(&local, io::sink(), id).is_ok() {
-                return Ok(local);
-            }
-        }
-        let mut tmp = NamedTempFile::new_in(&view)?;
-        copy_verified(&original, &mut tmp, id)
-            .map_err(|e| error(format!("Could not open {} ({e}).", data.title)))?;
-        tmp.as_file().sync_all()?;
-        tmp.persist(&output).map_err(|e| e.error)?;
-        Ok(output)
+        viewer_copy(&view, &original, name, id)
     }
+}
+
+fn viewer_copy(view: &Path, original: &Path, name: &str, id: &str) -> Result<PathBuf> {
+    let output = view.join(name);
+    if fs::symlink_metadata(&output).is_ok() {
+        let local = safe_child(&view, name)?;
+        if copy_verified(&local, io::sink(), id).is_ok() {
+            return Ok(local);
+        }
+    }
+    let mut tmp = NamedTempFile::new_in(&view)?;
+    copy_verified(original, &mut tmp, id)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(&output).map_err(|e| e.error)?;
+    Ok(output)
+}
+
+impl Library {
     pub fn rollback_legacy_import(&self, id: i64) -> Result<()> {
         let mut db = self.connect(false)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -459,7 +470,7 @@ fn import_items(
             return Err(error(format!("Invalid saved identity for {}.", data.title)));
         }
         match data.kind.as_str() {
-            "Image" | "Video" => {
+            "Image" | "Video" | "Presentation" => {
                 let name = media_name(&data)?;
                 let attempt = (|| -> Result<()> {
                     let media = safe_child(source, "saved-media")?;

@@ -4,6 +4,10 @@ Pip helps a developer recover something they deliberately saved and resume their
 
 ## Send a memory to Pip
 
+The learning inbox now has two receiving adapters in the shared backend. Android can send to a paired private Telegram bot. The experimental iMessage adapter polls a configured Sendblue account for one sender and Pip number. Both store the original on the laptop, use AIML as the default collection, keep captions optional and queue extraction after the database commit. The **Phone inbox** in the shared Desk searches this library in place. Confirm delivery, redelivery and offline recovery with real accounts before selecting an iMessage service for release. [Setup and measured coverage](../PHONE_SETUP.md#learning-inbox-in-pip-desk)
+
+Use the same setup on lower-memory Windows and Apple Silicon. Basic capture and search use SQLite. When local rules have insufficient evidence, the optional classifier can call a quantized chat model, a Jev-compatible decision endpoint or an individually approved HTTPS API. A self-hosted Mac can use a Metal-capable model server. Mixture-of-experts paging belongs to the chosen engine and supported weights. Physical M5 performance, classification quality on real study material, and the cost of the remote route remain to be measured. [llama.cpp](https://github.com/ggml-org/llama.cpp) · [Colibri evaluation](borrowed/colibri.md)
+
 The [Word handoff](Pip%20phone%20capture%20and%20desktop%20memory.docx) opens with the tested revision and a prompt for the next session. It records the interaction, verified baseline, platform owners and remaining acceptance tests.
 
 The owner clarified the capture flow on 4 December 2026. Send a screenshot or forward an Instagram reel link in an iMessage conversation with **Pip**. Pressing Send completes the user's part. The user can add a message such as “for my desk” if they wish. A screenshot is stored as the attachment Pip received. A shared reel URL is stored as a link with any supplied caption or preview. If the reel becomes private, the link and original message remain searchable. [Kami interaction reference](https://kami.so/)
