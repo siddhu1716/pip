@@ -1,44 +1,38 @@
-const examples = {
-  window: [
-    "What does this circled part of the sketch show?",
-    "A hinge joins the lamp arm to its base. That joint lets the arm tilt.",
-    "Press Ctrl+Shift+F9 and circle a detail. The local model sees only the crop. Cloud requests open a review first.",
-  ],
-  memory: [
-    "Find the folding lamp I saved.",
-    "Your workbench note mentions the brass hinge. The saved link opens the original design.",
-    "Paste a link into Pip or save a screenshot with a note about why you kept it. Search the library by its contents or your note.",
-  ],
-  voice: [
-    "Where did I leave off?",
-    "Desk lamp · Measure the hinge before printing the stand.",
-    "Hold Ctrl+Shift+F8 until Listening appears, speak, then release F8. Tap the same shortcut to type. Windows speech is the default, with local English Whisper available in Memory controls.",
-  ],
-  focus: [
-    "What was the next step on my lamp?",
-    "Measure the hinge. That’s the next step saved for your desk lamp.",
-    "Click Sprout → Focus → 25 min to work on that step. The timer survives a restart. Click Finish focus to end early.",
-  ],
-};
-for (const button of document.querySelectorAll("[data-example]")) {
-  button.addEventListener("click", () => {
-    for (const other of document.querySelectorAll("[data-example]"))
-      other.setAttribute("aria-pressed", String(other === button));
-    const sample = examples[button.dataset.example];
-    ["question", "answer", "how"].forEach(
-      (id, i) => (document.getElementById(id).textContent = sample[i]),
-    );
-  });
+const choices = document.querySelector(".choices");
+const buttons = Array.from(choices.querySelectorAll("button[data-example]"));
+const examples = Array.from(document.querySelectorAll(".conversation"));
+
+function selectExample(button) {
+  const selectedId = button.getAttribute("aria-controls");
+  for (const example of examples) example.hidden = example.id !== selectedId;
+  for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
 }
-const pet = document.querySelector(".pet");
+
+for (const button of buttons) button.addEventListener("click", () => selectExample(button));
+selectExample(buttons[0]);
+choices.hidden = false;
+
+const specimen = document.querySelector(".specimen");
+const wave = specimen.querySelector(".wave");
 const caption = document.getElementById("stage-caption");
-let timeout;
-pet.addEventListener("click", () => {
-  clearTimeout(timeout);
-  pet.classList.add("wave");
+let waveTimer;
+
+// GitHub expires workflow artifacts. The HTML always links to the build history.
+for (const link of document.querySelectorAll("a[data-artifact]")) {
+  if (Date.now() < Date.parse(link.dataset.until)) {
+    link.href = link.dataset.artifact;
+    link.textContent = link.dataset.label;
+    link.hidden = false;
+  }
+}
+
+wave.hidden = false;
+wave.addEventListener("click", () => {
+  clearTimeout(waveTimer);
+  specimen.classList.add("waving");
   caption.textContent = "Sprout waves back.";
-  timeout = setTimeout(() => {
-    pet.classList.remove("wave");
-    caption.textContent = "Tap Sprout to say hello.";
-  }, 1800);
+  waveTimer = setTimeout(() => {
+    specimen.classList.remove("waving");
+    caption.textContent = "Pip’s desktop pet";
+  }, 2000);
 });
