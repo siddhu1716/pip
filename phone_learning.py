@@ -22,6 +22,9 @@ TOPICS = {
 
 
 def setup(db):
+    # Reverse traversal includes rowid for tied timestamps, so the newest page
+    # can stop at its limit without sorting every share.
+    db.execute("CREATE INDEX IF NOT EXISTS saves_by_added ON saves(added)")
     db.execute("""CREATE TABLE IF NOT EXISTS imessage_receipt(
         sender TEXT NOT NULL, recipient TEXT NOT NULL, handle TEXT NOT NULL,
         save_id TEXT REFERENCES saves(id) ON DELETE SET NULL, sent_at TEXT NOT NULL, body TEXT NOT NULL,

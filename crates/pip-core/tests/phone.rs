@@ -3,6 +3,66 @@ use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 
 #[test]
+#[ignore = "100,000-share inbox benchmark, run with --ignored --nocapture"]
+fn time_opening_a_large_phone_inbox() {
+    use rusqlite::Connection;
+    use std::time::Instant;
+
+    let dir = tempdir().unwrap();
+    let library = Library::open(dir.path()).unwrap();
+    let phone = dir.path().join("phone-inbox");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let seeded = Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .args(["phone_memory.py", "--profile"])
+        .arg(&phone)
+        .arg("setup")
+        .current_dir(repo)
+        .output()
+        .unwrap();
+    assert!(
+        seeded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&seeded.stderr)
+    );
+    let db = Connection::open(phone.join("journal.sqlite")).unwrap();
+    db.execute_batch(
+        "
+        BEGIN;
+        WITH RECURSIVE records(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM records WHERE n<100000)
+        INSERT INTO saves(id,kind,source,title,note,project,ocr,added)
+        SELECT printf('%064x',n),'Note',printf('Seminar %d',n),printf('Lecture %d',n),
+            '','AIML','',printf('%09d',n/20) FROM records;
+        INSERT INTO phone_work(save_id,done) SELECT id,1 FROM saves;
+        INSERT INTO source_event SELECT id,'Telegram',added FROM saves;
+        COMMIT;",
+    )
+    .unwrap();
+    for version in ["indexed", "unindexed"] {
+        if version == "unindexed" {
+            db.execute("DROP INDEX saves_by_added", []).unwrap();
+        }
+        let mut times = Vec::new();
+        for _ in 0..25 {
+            let start = Instant::now();
+            let rows = library.search_phone_items("").unwrap();
+            times.push(start.elapsed());
+            assert_eq!(rows.len(), 100);
+            assert_eq!(rows[0].title, "Lecture 100000");
+            assert_eq!(rows[99].title, "Lecture 99901");
+        }
+        times.sort();
+        let p95 = times[23];
+        println!(
+            "{version} newest 100 of 100000 shares, 25 trials: median {:?}, p95 {p95:?}",
+            times[12]
+        );
+        if version == "indexed" {
+            assert!(p95.as_millis() < 500, "opening the inbox took {p95:?}");
+        }
+    }
+}
+
+#[test]
 fn search_a_live_phone_receipt_and_recover_the_original_after_restart() {
     let dir = tempdir().unwrap();
     let library = Library::open(dir.path()).unwrap();

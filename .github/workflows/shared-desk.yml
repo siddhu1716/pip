@@ -127,6 +127,9 @@ jobs:
       - name: Measure local search across 200 originals
         if: matrix.name == 'Windows x64'
         run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test search_latency -- --ignored --nocapture
+      - name: Measure the newest 100 of 100000 phone shares through the Rust Desk library
+        if: matrix.name == 'Windows x64'
+        run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test phone time_opening_a_large_phone_inbox -- --ignored --nocapture
       - name: Verify the original questions and replies in real VS Code
         if: matrix.name == 'Windows x64'
         shell: pwsh

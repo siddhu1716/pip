@@ -41,11 +41,15 @@ For clip audio, install FFmpeg on the laptop's path and the local English Whispe
 
 Run `find gradient` or `find --topic training` to see IDs locally. Original data stays searchable if no model can classify it. Topic suggestions stay separate from the user's caption. Repeated calls with the same evidence, model and settings reuse the cached decision. [Shared pipeline](phone_learning.py) · [Indexed phone search](messaging.py)
 
+**Self-hosting on an Apple Silicon Mac.** From the checkout, run `python3.12 scripts/setup_local.py --start` to install and start Pip's pinned llama.cpp server with the Q4 Qwen model and vision projector. The download is about 2 GB. Then run `python3.12 phone_memory.py setup --engine local --base http://127.0.0.1:8097/v1 --model pip-local`. This uses the same model process for learning topics and visual descriptions. Once installed, `--start-installed` starts it offline. An existing compatible model server can also be selected explicitly. Rules-only and API setups skip the model download. Physical M5 latency has yet to be measured. [Pinned model and Metal setup](scripts/setup_local.py)
+
 ### Performance measured on Windows
 
 Fifty selective queries went through the same Telegram recall entry point with a fresh SQLite connection for each request. On 1,000 synthetic messages p95 fell from **11.14 to 1.50 ms**. Across three alternating 10,000-message runs p95 ranged from **94–106 ms before** and **2.26–4.34 ms after**. At 100,000 messages p95 fell from **702.16 to 2.79 ms**, about **252×**. All queries returned the expected original message. These figures measure selective chat recall. Phone delivery, OCR, video decoding and model time are separate. Repeat with `python scripts/benchmark_phone_recall.py --messages 100000`. [Benchmark](scripts/benchmark_phone_recall.py)
 
 Windows OCR read “Gradient descent” from a generated screenshot and the local Whisper model found “Open VS Code” in a generated video. Whisper repeated part of the short clip. In a four-phrase check of ambiguous study topics, local Qwen returned three expected labels and abstained once. Colibri/Laya abstained on all four at the configured threshold. Both transports have synthetic retry and isolation tests. Live iPhone and Android delivery, M5 speed and battery use, and classification accuracy on real study material remain unqualified.
+
+Opening the newest 100 of **100,000 distinct shares** through the Rust Desk library took **2.23 ms at p95** with the date index and **844.91 ms** without it. Each of 25 local Windows debug-build trials checked the order, including tied timestamps. The release Windows CI workflow repeats this benchmark. A separate Open XML check found a phrase in a table on the second PowerPoint slide and recovered the complete 29 KB original. [Desk benchmark](crates/pip-core/tests/phone.rs)
 
 After setup, the Windows pet can stay on the desktop. Received items go straight into the same SQLite library as desktop saves. Save a note such as “magnetic clip for the collar” with a link or photo so Pip can recall it during that project.
 
