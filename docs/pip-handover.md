@@ -88,3 +88,5 @@ For Sprint 0, the two chats can consult the same pinned Tauri development skills
 Both chats use the same GitHub PR and native acceptance suites. Consult the UI/UX accessibility and Apple HIG skills for interaction checks and the reverse-engineering skill for a specific unresolved reference question. Use the Multica Karpathy guidelines to keep each change small and its outcome verifiable. [Shared tools and plugins](product-plan.md#development-skills-and-plugins) · [Karpathy skills](https://github.com/multica-ai/andrej-karpathy-skills)
 
 Atticus informs how Pip should remember a person's corrections and the shortcuts they explicitly teach. Use it to guide later continuity work. The immediate milestone remains iMessage capture and laptop recall. [Atticus source review](borrowed/atticus.md)
+
+EricTechPro’s Jarvis provides a separate reference for streaming spoken replies, adapting context to local hardware and linking answers to original notes. Its proposed first experiment measures time to first audible reply on the existing voice path. [Jarvis source review](borrowed/erictech-jarvis.md)
