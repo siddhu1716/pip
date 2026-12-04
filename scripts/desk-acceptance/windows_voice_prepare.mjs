@@ -37,9 +37,17 @@ await withDesk(port, async read => {
     if (!input.checked) input.click();
     return true;
   }, 10000);
-  await until("display the synthetic Copilot request with the speech pack available", async sessionId => {
-    if (![...document.querySelectorAll("h3")].some(el => el.textContent === "Shared fix")) return false;
+  await until("index the synthetic Copilot request with the speech pack available", async sessionId => {
     const state = await window.__TAURI_INTERNALS__.invoke("session_state");
     return state.whisper_available && state.rows.some(row => row.id === sessionId);
   }, 35000);
+  // The Desk displays session titles only after a request. Exercise the same
+  // keyboard alternative that an owner can use to check provider discovery.
+  await evaluate(() => {
+    const input = document.querySelector("#pip-command");
+    input.value = "show my sessions";
+    input.form.requestSubmit();
+  });
+  await until("show the indexed conversation", () =>
+    [...document.querySelectorAll("h3")].some(el => el.textContent === "Shared fix"), 10000);
 });
