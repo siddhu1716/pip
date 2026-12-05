@@ -1,0 +1,22 @@
+[package]
+name = "pip-link"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Pip Desk's HTTPS receiver for phones paired on the local network."
+
+[dependencies]
+base64 = "0.23"
+httparse = "1"
+pip-core = { path = "../pip-core" }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+rusqlite = "0.43"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+time = "0.3"
+
+[dev-dependencies]
+native-tls = "0.2"
+tempfile = "3"

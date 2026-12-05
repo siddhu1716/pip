@@ -16,16 +16,14 @@ WEB=Path(__file__).with_name("phone_web")
 STATIC={"/":("index.html","text/html; charset=utf-8"),"/phone.js":("phone.js","text/javascript"),
         "/phone.css":("phone.css","text/css"),"/pip-theme.css":("pip-theme.css","text/css"),"/manifest.webmanifest":("manifest.webmanifest","application/manifest+json"),
         "/sw.js":("sw.js","text/javascript"),"/sprout.png":("sprout.png","image/png")}
-# What a paired phone can ask of a laptop. Pip Desk offers a subset.
+# What a paired phone can ask of the full desktop.
 PHONE_FEATURES=("capture","search","ask","focus","state","voice","approvals")
-ROUTES={"/v1/capture":"capture","/v1/save":"capture","/v1/image":"capture","/v1/search":"search","/v1/ask":"ask",
-        "/v1/focus":"focus","/v1/state":"state","/v1/voice":"voice","/v1/approvals":"approvals","/v1/review":"approvals"}
 # The phone apps' share formats, with the original phone receiver's size limits.
 CAPTURE_TYPES={"text/plain":(".txt",262144),"text/uri-list":(".txt",262144),"image/png":(".png",16*1024*1024),
                "image/jpeg":(".jpg",16*1024*1024),"video/mp4":(".mp4",64*1024*1024),"video/quicktime":(".mov",64*1024*1024)}
 
 
-def serve(home,host,port,store,inbox,focus_changed,features=None):
+def serve(home,host,port,store,inbox,focus_changed):
     tls,certificate=context(home,host)
     inference=threading.BoundedSemaphore(1)
     display_waiters = threading.BoundedSemaphore(8)
@@ -72,7 +70,7 @@ def serve(home,host,port,store,inbox,focus_changed,features=None):
 
         def do_GET(self):
             resource=STATIC.get(self.path)
-            if not resource or features is not None:return self.respond(404,{"error":"Unknown page."})
+            if not resource:return self.respond(404,{"error":"Unknown page."})
             name,kind=resource
             return self.respond(200,(WEB/name).read_bytes(),kind)
 
@@ -89,8 +87,6 @@ def serve(home,host,port,store,inbox,focus_changed,features=None):
                 if "pip_peer" in jar:token=jar["pip_peer"].value
             peer=None if route=="/v1/pair" else store.authenticate(token)
             if route!="/v1/pair" and not peer:return self.respond(401,{"error":"Please pair this device."})
-            if features is not None and route not in ("/v1/pair","/v1/unpair") and ROUTES.get(route) not in features:
-                return self.respond(404,{"error":"This laptop doesn't offer that yet."})
             try:
                 n=int(self.headers.get("Content-Length","0"))
                 maximum=(2097152 if route=="/v1/voice" else 16*1024*1024 if route=="/v1/image"
@@ -106,7 +102,7 @@ def serve(home,host,port,store,inbox,focus_changed,features=None):
                     if not isinstance(code,str):raise ValueError("Enter the pairing code.")
                     try:identity=store.pair(code,required_role="phone" if data.get("delivery")=="cookie" else None)
                     except DeviceLimit as full:return self.respond(409,{"error":str(full)})
-                    if identity and identity["role"]=="phone":identity["features"]=list(features or PHONE_FEATURES)
+                    if identity and identity["role"]=="phone":identity["features"]=list(PHONE_FEATURES)
                     if identity and data.get("delivery")=="cookie":
                         key=identity.pop("token")
                         return self.respond(201,identity,cookie=key)

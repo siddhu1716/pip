@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
       async invoke(command: string, args: Record<string, unknown> = {}) {
         if (sessionStorage.getItem("fixture.fail") === command) {
           sessionStorage.removeItem("fixture.fail");
-          throw "Install Python 3.12 from python.org to receive from phones on this Mac.";
+          throw "Pip couldn't receive on 192.168.1.20:47634. Another app may be using that port.";
         }
         if (command === "phone_link_state") return structuredClone(link);
         if (command === "set_phone_link") {
@@ -63,7 +63,7 @@ test("a receiver that can't start explains why and can be tried again", async ({
   const panel = page.getByRole("region", { name: "Send from your phone" });
   await page.evaluate(() => sessionStorage.setItem("fixture.fail", "set_phone_link"));
   await panel.getByRole("button", { name: "Receive from phones" }).click();
-  await expect(panel.getByRole("alert")).toHaveText("Install Python 3.12 from python.org to receive from phones on this Mac.");
+  await expect(panel.getByRole("alert")).toHaveText("Pip couldn't receive on 192.168.1.20:47634. Another app may be using that port.");
   await panel.getByRole("button", { name: "Receive from phones" }).click();
   await expect(panel.getByRole("button", { name: "Pair a phone" })).toBeVisible();
   await expect(panel.getByRole("alert")).toHaveCount(0);

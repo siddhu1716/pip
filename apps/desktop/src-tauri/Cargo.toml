@@ -9,6 +9,7 @@ tauri-build = "2"
 
 [dependencies]
 pip-core = { path = "../../../crates/pip-core" }
+pip-link = { path = "../../../crates/pip-link" }
 pip-platform = { path = "../../../crates/pip-platform" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

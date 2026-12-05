@@ -98,6 +98,21 @@ jobs:
           else
             rustup target add "${{ matrix.target }}"
           fi
+      - name: Give ring the clang it needs for Windows ARM64
+        if: matrix.name == 'Windows ARM64'
+        shell: pwsh
+        run: |
+          if (Get-Command clang -ErrorAction SilentlyContinue) { exit 0 }
+          $candidates = @()
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            $vs = & $vswhere -latest -products * -property installationPath
+            if ($vs) { $candidates += "$vs\VC\Tools\Llvm\ARM64\bin", "$vs\VC\Tools\Llvm\x64\bin", "$vs\VC\Tools\Llvm\bin" }
+          }
+          $candidates += "$env:ProgramFiles\LLVM\bin"
+          $found = $candidates | Where-Object { Test-Path (Join-Path $_ 'clang.exe') } | Select-Object -First 1
+          if (-not $found) { throw "ring needs clang to build for Windows ARM64. Install Visual Studio's C++ Clang tools." }
+          Add-Content -Path $env:GITHUB_PATH -Value $found
       - uses: actions/cache@v4
         with:
           path: |

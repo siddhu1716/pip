@@ -1,104 +1,33 @@
-//! Runs the phone receiver (phone_link.py) while receiving from phones is on, and relays
-//! pairing requests to it, one JSON object per line.
-use serde::{Deserialize, Serialize};
+//! Receives from paired phones while receiving is on. Pip Desk serves the phones itself and
+//! keeps its certificate key in Credential Manager or Keychain. The words in new phone
+//! screenshots are read here; the Python transports then suggest topics where Python is present.
+use keyring::{Entry, Error};
+use pip_core::migration::phone::PhoneInbox;
+use pip_link::{Invite, KeyStore, Options, Phone, Receiver, Saved, PORT};
+use serde::Serialize;
 use serde_json::{json, Value};
-use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{mpsc, Mutex};
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{
+        mpsc::{self, RecvTimeoutError},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager, State};
 
 const STOPPED: &str = "Pip's phone receiver stopped. Turn receiving off and on again.";
-const REPLY: Duration = Duration::from_secs(30);
-
-struct Receiver {
-    child: Child,
-    input: Option<ChildStdin>,
-    replies: mpsc::Receiver<String>,
-    address: String,
-}
-
-impl Receiver {
-    fn spawn(mut command: Command) -> Result<(Self, Value), String> {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x08000000);
-        }
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| "Pip couldn't start receiving from phones on this computer.".to_owned())?;
-        let input = child.stdin.take();
-        let output = child.stdout.take().ok_or(STOPPED)?;
-        let (lines, replies) = mpsc::channel();
-        std::thread::spawn(move || {
-            for line in BufReader::new(output).lines() {
-                let Ok(line) = line else { break };
-                if lines.send(line).is_err() {
-                    break;
-                }
-            }
-        });
-        let mut receiver = Self {
-            child,
-            input,
-            replies,
-            address: String::new(),
-        };
-        let ready = receiver.reply()?;
-        receiver.address = ready["url"].as_str().unwrap_or_default().to_owned();
-        Ok((receiver, ready))
-    }
-
-    fn reply(&mut self) -> Result<Value, String> {
-        let line = self.replies.recv_timeout(REPLY).map_err(|_| STOPPED)?;
-        let reply: Value = serde_json::from_str(&line).map_err(|_| STOPPED)?;
-        match reply["error"].as_str() {
-            Some(error) => Err(error.to_owned()),
-            None => Ok(reply),
-        }
-    }
-
-    fn ask(&mut self, request: Value) -> Result<Value, String> {
-        let input = self.input.as_mut().ok_or(STOPPED)?;
-        writeln!(input, "{request}")
-            .and_then(|_| input.flush())
-            .map_err(|_| STOPPED)?;
-        self.reply()
-    }
-
-    fn running(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
-    }
-}
-
-impl Drop for Receiver {
-    /// Closing its input stops the receiver. Stop it forcibly only if it doesn't exit.
-    fn drop(&mut self) {
-        self.input.take();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while self.running() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
+const VAULT: &str = "Pip could not access your system credential store.";
+/// Failed reading and topic suggestions are retried this often, as the Python receiver did.
+const RETRY: Duration = Duration::from_secs(300);
+/// A stuck topic suggestion mustn't hold back the next one.
+const LEARNING_LIMIT: Duration = Duration::from_secs(600);
 
 #[derive(Default)]
 pub struct PhoneLink(Mutex<Option<Receiver>>);
-
-#[derive(Serialize, Deserialize)]
-pub struct Phone {
-    id: String,
-    name: String,
-    paired: i64,
-}
 
 #[derive(Serialize)]
 pub struct LinkState {
@@ -107,18 +36,12 @@ pub struct LinkState {
     phones: Vec<Phone>,
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct Invite {
-    link: String,
-    expires: i64,
-}
-
-fn state(receiver: &Receiver, reply: &Value) -> LinkState {
-    LinkState {
+fn state(receiver: &Receiver) -> Result<LinkState, String> {
+    Ok(LinkState {
         receiving: true,
-        address: receiver.address.clone(),
-        phones: serde_json::from_value(reply["devices"].clone()).unwrap_or_default(),
-    }
+        address: receiver.url().to_owned(),
+        phones: receiver.phones()?,
+    })
 }
 
 fn off() -> LinkState {
@@ -129,67 +52,186 @@ fn off() -> LinkState {
     }
 }
 
-/// Runs a request on the receiver and forgets a receiver that has stopped.
-fn with_receiver<T>(
-    link: &PhoneLink,
-    request: impl FnOnce(&mut Receiver) -> Result<T, String>,
-) -> Result<T, String> {
-    let mut current = link.0.lock().map_err(|_| STOPPED)?;
-    let receiver = current
-        .as_mut()
-        .ok_or("Turn on receiving from phones first.")?;
-    let result = request(receiver);
-    if result.is_err() && !receiver.running() {
-        *current = None;
-    }
-    result
+/// The certificate's private key, in Credential Manager on Windows and Keychain on a Mac.
+struct Credentials;
+
+fn entry() -> Result<Entry, String> {
+    Entry::new("Pip Desk", "phone-link-certificate").map_err(|_| VAULT.to_owned())
 }
 
-fn command(app: &AppHandle) -> Result<Command, String> {
-    let unavailable = "Pip's phone receiver isn't installed with this copy of Pip Desk.";
-    let resources = app.path().resource_dir().map_err(|_| unavailable)?;
+impl KeyStore for Credentials {
+    fn load(&self) -> Result<Option<String>, String> {
+        match entry()?.get_password() {
+            Ok(saved) => Ok(Some(saved)),
+            Err(Error::NoEntry) => Ok(None),
+            Err(_) => Err(VAULT.into()),
+        }
+    }
+
+    fn save(&self, secret: &str) -> Result<(), String> {
+        entry()?.set_password(secret).map_err(|_| VAULT.into())
+    }
+}
+
+/// How this computer runs the Python transports' topic suggestions, if it has Python.
+struct Learning {
+    python: PathBuf,
+    isolated: bool,
+    folder: PathBuf,
+    profile: PathBuf,
+}
+
+impl Learning {
+    fn find(app: &AppHandle, profile: &Path) -> Option<Self> {
+        let resources = app.path().resource_dir().ok()?;
+        let folder = resources.join("phone");
+        if !folder.join("phone_memory.py").is_file() {
+            return None;
+        }
+        // The Windows installer bundles Python. A Mac uses Python 3.12 from python.org or Homebrew.
+        let bundled = resources.join("providers").join("python.exe");
+        let (python, isolated) = if bundled.is_file() {
+            (bundled, true)
+        } else if cfg!(target_os = "macos") {
+            let python = [
+                "/opt/homebrew/bin/python3.12",
+                "/usr/local/bin/python3.12",
+                "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+            ]
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|path| path.is_file())?;
+            (python, false)
+        } else {
+            (
+                PathBuf::from(if cfg!(windows) { "python" } else { "python3" }),
+                false,
+            )
+        };
+        Some(Self {
+            python,
+            isolated,
+            folder,
+            profile: profile.to_owned(),
+        })
+    }
+
+    fn run(&self) {
+        let mut command = Command::new(&self.python);
+        if self.isolated {
+            command.arg("-I");
+        }
+        command
+            .current_dir(&self.folder)
+            .arg(self.folder.join("phone_memory.py"))
+            .arg("--profile")
+            .arg(&self.profile)
+            .arg("process")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        let Ok(mut child) = command.spawn() else {
+            return;
+        };
+        let deadline = Instant::now() + LEARNING_LIMIT;
+        while matches!(child.try_wait(), Ok(None)) {
+            if Instant::now() > deadline {
+                let _ = child.kill();
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        let _ = child.wait();
+    }
+}
+
+/// Reads the words in phone screenshots that have none yet. A picture without words is tried
+/// once per session. Returns how many it read.
+fn read_text(
+    inbox: &PhoneInbox,
+    unreadable: &mut HashSet<String>,
+    read: impl Fn(&[u8]) -> Result<String, String>,
+) -> usize {
+    let limit = 50 + unreadable.len() as u32;
+    let Ok(waiting) = inbox.images_without_text(limit) else {
+        return 0;
+    };
+    let mut count = 0;
+    for (id, original) in waiting {
+        if unreadable.contains(&id) {
+            continue;
+        }
+        let Ok(image) = fs::read(&original) else {
+            continue;
+        };
+        match read(&image) {
+            Ok(text) if inbox.set_text(&id, &text).unwrap_or(false) => count += 1,
+            Ok(_) => {
+                unreadable.insert(id);
+            }
+            // No reader on this computer, such as a Mac or Windows without an OCR language.
+            Err(_) => break,
+        }
+    }
+    count
+}
+
+/// One pass at a time: read new screenshots, then suggest topics and transcribe clips.
+fn read_captures(profile: &Path, learning: Option<Learning>, waiting: mpsc::Receiver<()>) {
+    let mut unreadable = HashSet::new();
+    loop {
+        if let Err(RecvTimeoutError::Disconnected) = waiting.recv_timeout(RETRY) {
+            break;
+        }
+        // Captures that arrived together need one pass.
+        while waiting.try_recv().is_ok() {}
+        let Ok(inbox) = PhoneInbox::open(profile) else {
+            continue;
+        };
+        read_text(&inbox, &mut unreadable, pip_platform::screenshot_text);
+        if let Some(learning) = &learning {
+            if inbox.learning_due().unwrap_or(false) {
+                learning.run();
+            }
+        }
+    }
+}
+
+fn start(app: &AppHandle) -> Result<Receiver, String> {
+    let host = pip_link::lan_address().ok_or(
+        "Connect this laptop to a home or office Wi-Fi or wired network to receive from your phone.",
+    )?;
     let profile = app
         .path()
         .app_data_dir()
-        .map_err(|_| unavailable)?
+        .map_err(|_| STOPPED)?
         .join("phone-inbox");
-    let folder = resources.join("phone");
-    let bundled = resources.join("providers").join("python.exe");
-    let mut command = if bundled.is_file() {
-        let mut command = Command::new(bundled);
-        command.arg("-I");
-        command
-    } else {
-        Command::new(python()?)
-    };
-    command
-        .current_dir(&folder)
-        .arg(folder.join("phone_link.py"))
-        .arg("--profile")
-        .arg(profile);
-    Ok(command)
-}
-
-/// The Windows installer bundles Python. A Mac needs Python 3.12 from python.org or Homebrew.
-fn python() -> Result<PathBuf, String> {
-    if cfg!(target_os = "macos") {
-        return [
-            "/opt/homebrew/bin/python3.12",
-            "/usr/local/bin/python3.12",
-            "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
-        ]
-        .into_iter()
-        .map(PathBuf::from)
-        .find(|path| path.is_file())
-        .ok_or_else(|| {
-            "Install Python 3.12 from python.org to receive from phones on this Mac.".to_owned()
-        });
-    }
-    Ok(PathBuf::from(if cfg!(windows) {
-        "python"
-    } else {
-        "python3"
-    }))
+    let (wake, waiting) = mpsc::channel();
+    let saved = wake.clone();
+    let receiver = Receiver::start(Options {
+        profile: profile.clone(),
+        host,
+        port: PORT,
+        name: pip_link::laptop_name(),
+        keys: Arc::new(Credentials),
+        saved: Arc::new(move |_: Saved| {
+            let _ = saved.send(());
+        }),
+    })?;
+    let learning = Learning::find(app, &profile);
+    // The reader stops when the receiver, which holds the other sender, is gone.
+    std::thread::Builder::new()
+        .name("Pip phone text".into())
+        .spawn(move || read_captures(&profile, learning, waiting))
+        .map_err(|_| STOPPED)?;
+    // Earlier captures may still be waiting for their text.
+    let _ = wake.send(());
+    Ok(receiver)
 }
 
 fn preference(app: &AppHandle) -> Option<PathBuf> {
@@ -216,7 +258,7 @@ pub fn resume(app: AppHandle) {
         return;
     }
     std::thread::spawn(move || {
-        let Ok((receiver, _)) = command(&app).and_then(Receiver::spawn) else {
+        let Ok(receiver) = start(&app) else {
             return;
         };
         let link = app.state::<PhoneLink>();
@@ -230,18 +272,8 @@ pub fn resume(app: AppHandle) {
 
 #[tauri::command(async)]
 pub fn phone_link_state(link: State<'_, PhoneLink>) -> Result<LinkState, String> {
-    let mut current = link.0.lock().map_err(|_| STOPPED)?;
-    let Some(receiver) = current.as_mut() else {
-        return Ok(off());
-    };
-    match receiver.ask(json!({ "devices": true })) {
-        Ok(reply) => Ok(state(receiver, &reply)),
-        Err(_) if !receiver.running() => {
-            *current = None;
-            Ok(off())
-        }
-        Err(error) => Err(error),
-    }
+    let current = link.0.lock().map_err(|_| STOPPED)?;
+    current.as_ref().map_or(Ok(off()), state)
 }
 
 #[tauri::command(async)]
@@ -251,13 +283,14 @@ pub fn set_phone_link(
     receiving: bool,
 ) -> Result<LinkState, String> {
     let mut current = link.0.lock().map_err(|_| STOPPED)?;
+    // Stop the previous receiver before listening again on the same port.
     *current = None;
     if !receiving {
         remember(&app, false);
         return Ok(off());
     }
-    let (receiver, ready) = Receiver::spawn(command(&app)?)?;
-    let started = state(&receiver, &ready);
+    let receiver = start(&app)?;
+    let started = state(&receiver)?;
     *current = Some(receiver);
     remember(&app, true);
     Ok(started)
@@ -265,70 +298,57 @@ pub fn set_phone_link(
 
 #[tauri::command(async)]
 pub fn pair_phone(link: State<'_, PhoneLink>) -> Result<Invite, String> {
-    with_receiver(&link, |receiver| {
-        let reply = receiver.ask(json!({ "invite": "Phone" }))?;
-        serde_json::from_value(reply["invite"].clone()).map_err(|_| STOPPED.to_owned())
-    })
+    let current = link.0.lock().map_err(|_| STOPPED)?;
+    let receiver = current
+        .as_ref()
+        .ok_or("Turn on receiving from phones first.")?;
+    receiver.invite("Phone")
 }
 
 #[tauri::command(async)]
 pub fn remove_phone(link: State<'_, PhoneLink>, id: String) -> Result<LinkState, String> {
-    with_receiver(&link, |receiver| {
-        let reply = receiver.ask(json!({ "revoke": id }))?;
-        Ok(state(receiver, &reply))
-    })
+    let current = link.0.lock().map_err(|_| STOPPED)?;
+    let receiver = current
+        .as_ref()
+        .ok_or("Turn on receiving from phones first.")?;
+    receiver.revoke(&id)?;
+    state(receiver)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pip_core::migration::phone::Capture;
 
-    fn fake(script: &str) -> Command {
-        let mut command = Command::new(if cfg!(windows) { "python" } else { "python3" });
-        command.arg("-c").arg(script);
-        command
-    }
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR phone screenshot";
 
     #[test]
-    fn the_desk_relays_requests_and_closing_the_input_stops_the_receiver() {
-        let (mut receiver, ready) = Receiver::spawn(fake(
-            r#"
-import json, sys
-print(json.dumps({"ready": True, "url": "https://192.168.1.20:47634", "devices": []}), flush=True)
-for line in sys.stdin:
-    request = json.loads(line)
-    if "invite" in request:
-        print(json.dumps({"invite": {"link": "pip://pair?c=one", "expires": 1}}), flush=True)
-    else:
-        print(json.dumps({"error": "This laptop already has three paired phones."}), flush=True)
-"#,
-        ))
-        .unwrap();
-        assert_eq!(receiver.address, "https://192.168.1.20:47634");
-        assert!(state(&receiver, &ready).phones.is_empty());
-        let invite = receiver.ask(json!({ "invite": "Phone" })).unwrap();
-        assert_eq!(invite["invite"]["link"], "pip://pair?c=one");
-        assert_eq!(
-            receiver.ask(json!({ "revoke": "x" })).unwrap_err(),
-            "This laptop already has three paired phones."
-        );
-        assert!(receiver.running());
-        let started = Instant::now();
-        drop(receiver);
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "the receiver kept running after its input closed"
-        );
-    }
+    fn the_desk_reads_each_new_phone_screenshot_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = PhoneInbox::open(dir.path()).unwrap();
+        let mut unreadable = HashSet::new();
+        let screenshot = |bytes: &'static [u8]| Capture::Media {
+            bytes,
+            extension: ".png",
+        };
+        inbox.save(screenshot(PNG), "", "Phone app").unwrap();
 
-    #[test]
-    fn a_receiver_that_cannot_start_reports_why() {
-        let failed = Receiver::spawn(fake(
-            r#"print('{"error": "Pip couldn\'t receive on 192.168.1.20:47634."}', flush=True)"#,
-        ));
+        // Without a reader on this computer the screenshot waits for the next pass.
         assert_eq!(
-            failed.err().unwrap(),
-            "Pip couldn't receive on 192.168.1.20:47634."
+            read_text(&inbox, &mut unreadable, |_| Err("no OCR".into())),
+            0
         );
+        assert_eq!(inbox.images_without_text(10).unwrap().len(), 1);
+
+        // A picture without words isn't read again in this session.
+        assert_eq!(read_text(&inbox, &mut unreadable, |_| Ok(String::new())), 0);
+        let read = |_: &[u8]| -> Result<String, String> { panic!("read twice") };
+        assert_eq!(read_text(&inbox, &mut unreadable, read), 0);
+
+        let words = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR import error";
+        inbox.save(screenshot(words), "", "Phone app").unwrap();
+        let read = |image: &[u8]| Ok(String::from_utf8_lossy(&image[16..]).into_owned());
+        assert_eq!(read_text(&inbox, &mut unreadable, read), 1);
+        assert_eq!(inbox.search("import error", 4).unwrap().len(), 1);
     }
 }

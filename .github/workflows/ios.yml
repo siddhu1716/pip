@@ -3,10 +3,10 @@ on:
   push:
     paths:
       - "mobile/ios/**"
-      - "phone_link.py"
-      - "endpoint_server.py"
-      - "endpoint_store.py"
-      - "endpoint_tls.py"
+      - "crates/pip-core/**"
+      - "crates/pip-link/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 permissions:
@@ -35,17 +35,10 @@ jobs:
         with:
           python-version: '3.12'
       - name: Pair the shared Swift client with a real Pip Desk receiver over pinned TLS
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           set -euo pipefail
-          # 46.0.3 matches the Desk bundle and has a universal2 wheel, so the Intel runner skips a source build.
-          python3 -m pip install "cryptography==46.0.3" "keyring>=25,<26"
-          # On a Mac the receiver protects its certificate key with a Keychain item. Use a disposable keychain.
-          export KEYCHAIN_PATH="$RUNNER_TEMP/pip-pairing.keychain-db"
-          password="$(openssl rand -hex 24)"
-          security create-keychain -p "$password" "$KEYCHAIN_PATH"
-          trap 'security delete-keychain "$KEYCHAIN_PATH"' EXIT
-          security unlock-keychain -p "$password" "$KEYCHAIN_PATH"
+          cargo build -p pip-link --release --locked
           swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx13.0" \
             mobile/ios/Shared/DockFocus.swift mobile/ios/Shared/Pairing.swift mobile/ios/Shared/Bridge.swift \
             mobile/ios/Shared/CaptureQueue.swift mobile/ios/Checks/ReceiverClient.swift -o "$RUNNER_TEMP/pairing-client"

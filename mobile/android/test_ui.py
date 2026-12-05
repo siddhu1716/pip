@@ -1,4 +1,6 @@
 """Check the installed companion on a disposable emulator and save its rendered screens."""
+import json
+import os
 import re
 import subprocess
 import sys
@@ -8,7 +10,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 PACKAGE = "app.pip.companion"
 ACTIVITY = PACKAGE + "/.PipActivity"
@@ -55,21 +58,40 @@ def start(*args):
     adb("shell", "am", "start", "-W", "-n", ACTIVITY, *args)
 
 
-def laptop(home):
-    """Pip Desk's phone receiver, run in this process."""
-    if sys.platform not in ("win32", "darwin"):
-        import phone_inbox
-        # The laptop keeps its TLS key's password in DPAPI or the Keychain. The Linux runner has neither.
-        phone_inbox.protect = lambda value, decrypt=False: value
-    from phone_link import PhoneLink
-    return PhoneLink(home, "127.0.0.1", 0)
+class Laptop:
+    """Pip Desk's phone receiver, the pip-link command built from crates/pip-link."""
+
+    def __init__(self, home):
+        binary = os.environ.get("PIP_LINK") or str(ROOT / "target" / "release" / "pip-link")
+        self.process = subprocess.Popen(
+            [binary, "--profile", str(home), "--host", "127.0.0.1", "--port", "0"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        ready = json.loads(self.process.stdout.readline() or "{}")
+        if not ready.get("ready"):
+            self.process.kill()
+            raise AssertionError(f"Pip Desk's receiver didn't start: {ready}")
+        self.port = urlsplit(ready["url"]).port
+
+    def invite(self, name):
+        self.process.stdin.write(json.dumps({"invite": name}) + "\n")
+        self.process.stdin.flush()
+        return json.loads(self.process.stdout.readline())["invite"]
+
+    def stop(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=30)
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
 
 
 def verify_paired_share(folder):
     from saved_items import SavedItems
 
     with tempfile.TemporaryDirectory() as tmp:
-        link = laptop(Path(tmp))
+        link = Laptop(Path(tmp))
         try:
             invite = dict(parse_qsl(urlsplit(link.invite("Emulator")["link"]).query))
             # The emulator's 10.0.2.2 routes to loopback on the CI host. The pin doesn't depend on the address.

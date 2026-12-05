@@ -5,10 +5,10 @@ on:
     paths:
       - 'mobile/android/**'
       - '.github/workflows/android-ui.yml'
-      - 'phone_link.py'
-      - 'endpoint_server.py'
-      - 'endpoint_store.py'
-      - 'endpoint_tls.py'
+      - 'crates/pip-core/**'
+      - 'crates/pip-link/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,8 +45,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install the laptop receiver's TLS dependency
-        run: python3 -m pip install "cryptography>=44,<50"
+      - name: Build Pip Desk's phone receiver
+        run: cargo build -p pip-link --release --locked
       - name: Allow the emulator to use hardware acceleration
         run: sudo chmod 666 /dev/kvm
       - name: Exercise home, capture and the Android share sheet

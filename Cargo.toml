@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pip-core", "crates/pip-platform", "apps/desktop/src-tauri"]
+members = ["crates/pip-core", "crates/pip-link", "crates/pip-platform", "apps/desktop/src-tauri"]
 resolver = "2"
 
 [workspace.dependencies]

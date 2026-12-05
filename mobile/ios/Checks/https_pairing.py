@@ -1,13 +1,16 @@
 """Pair the iPhone's Swift networking code with a real Pip Desk receiver over pinned TLS.
 
+    cargo build -p pip-link --release
     python3 mobile/ios/Checks/https_pairing.py WORKDIR CLIENT [CLIENT...]
 
-CLIENT runs mobile/ios/Checks/ReceiverClient.swift compiled with the shared iPhone sources. The receiver listens
-on this Mac's private address, as Pip Desk does. It needs cryptography and, on a Mac, keyring with an unlocked
-Keychain. The client gets a scratch folder and the pairing link as its last two arguments.
+CLIENT runs mobile/ios/Checks/ReceiverClient.swift compiled with the shared iPhone sources. The receiver is Pip
+Desk's own, built from crates/pip-link, and listens on this Mac's private address as Pip Desk does. Set PIP_LINK
+to use a receiver built elsewhere. The client gets a scratch folder and the pairing link as its last two arguments.
 """
 import ipaddress
 import json
+import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -15,8 +18,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from phone_link import PRIVATE, lan_address  # noqa: E402
 from saved_items import SavedItems  # noqa: E402
+
+PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+
+
+def lan_address():
+    """The address this Mac uses on its network. Connecting a UDP socket sends nothing."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return ""
 
 
 def private_address():
@@ -25,7 +39,7 @@ def private_address():
         address = found.stdout.strip() if found.returncode == 0 else ""
     except OSError:
         address = ""
-    address = address or lan_address() or ""
+    address = address or lan_address()
     try:
         private = any(ipaddress.ip_address(address) in network for network in PRIVATE)
     except ValueError:
@@ -38,8 +52,9 @@ def private_address():
 def main(work, client):
     work = Path(work)
     profile = work / "phone"
+    binary = os.environ.get("PIP_LINK") or str(ROOT / "target" / "release" / "pip-link")
     receiver = subprocess.Popen(
-        [sys.executable, str(ROOT / "phone_link.py"), "--profile", str(profile), "--host", private_address(), "--port", "0"],
+        [binary, "--profile", str(profile), "--host", private_address(), "--port", "0"],
         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
     )
     try:
