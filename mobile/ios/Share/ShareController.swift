@@ -46,6 +46,14 @@ final class ShareController: SLComposeServiceViewController {
             return (try Data(contentsOf:url, options:.mappedIfSafe), url.pathExtension.lowercased()=="mov" ? "video/quicktime" : "video/mp4")
         }
         if p.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            // Like Android, send a PNG or JPEG as shared so the laptop keeps and reads the original pixels.
+            for (kind, mime, signature) in [(UTType.png, "image/png", Data([0x89, 0x50, 0x4e, 0x47])),
+                                            (UTType.jpeg, "image/jpeg", Data([0xff, 0xd8, 0xff]))]
+            where p.hasItemConformingToTypeIdentifier(kind.identifier) {
+                if let data = try? await original(p, kind), data.starts(with: signature), data.count <= 16*1024*1024 {
+                    return (data, mime)
+                }
+            }
             let item = try await p.loadItem(forTypeIdentifier:UTType.image.identifier,options:nil)
             let image: UIImage?
             if let value = item as? UIImage {image=value}
@@ -60,6 +68,14 @@ final class ShareController: SLComposeServiceViewController {
             return (Data(text.utf8),"text/plain")
         }
         throw issue("Share one link, photo, or MP4/MOV.")
+    }
+    private func original(_ p: NSItemProvider, _ kind: UTType) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = p.loadDataRepresentation(forTypeIdentifier: kind.identifier) { data, error in
+                if let data { continuation.resume(returning: data) }
+                else { continuation.resume(throwing: error ?? URLError(.cannotDecodeContentData)) }
+            }
+        }
     }
     private func movieFile(_ p:NSItemProvider) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
