@@ -5,10 +5,12 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import queue
 import re
 import sqlite3
 import subprocess
 import tempfile
+import threading
 from urllib.parse import urlsplit, urlunsplit
 
 from memory import now
@@ -32,10 +34,87 @@ def split_link(shared):
     return url, remainder
 
 
+class OcrWorker:
+    """Reads screenshot text through one PowerShell process instead of starting one per image.
+
+    Most of a one-shot read was PowerShell start-up and loading Windows OCR. The worker
+    exits after a minute without requests or when this Python process closes its input.
+    """
+
+    def __init__(self, idle=60, timeout=35):
+        self.idle, self.timeout = idle, timeout
+        self.lock = threading.Lock()
+        self.proc = self.replies = None
+        self.generation = 0
+
+    def read(self, path):
+        with self.lock:
+            self.generation += 1
+            if self.proc is None or self.proc.poll() is not None:
+                self.start()
+            try:
+                self.proc.stdin.write(json.dumps(str(path)) + "\n")
+                self.proc.stdin.flush()
+                line = self.replies.get(timeout=self.timeout)
+            except queue.Empty:
+                self.stop(kill=True)
+                raise subprocess.TimeoutExpired("capture.ps1 Serve", self.timeout) from None
+            except OSError:
+                self.stop(kill=True)
+                raise
+            if line is None:
+                self.stop(kill=True)
+                raise subprocess.SubprocessError("Windows OCR stopped unexpectedly.")
+            idle = threading.Timer(self.idle, self.close_if_idle, (self.generation,))
+            idle.daemon = True
+            idle.start()
+        reply = json.loads(line)
+        if "error" in reply:
+            raise subprocess.SubprocessError(reply["error"])
+        return reply["text"].strip()
+
+    def start(self):
+        args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+                "-File", str(Path(__file__).with_name("capture.ps1")), "Serve"]
+        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
+        self.replies = queue.Queue()
+        threading.Thread(target=self.forward, args=(self.proc.stdout, self.replies), daemon=True).start()
+
+    @staticmethod
+    def forward(stream, replies):
+        for line in stream:
+            replies.put(line)
+        replies.put(None)
+
+    def close_if_idle(self, generation):
+        with self.lock:
+            if generation == self.generation:
+                self.stop()
+
+    def stop(self, kill=False):
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        try:
+            if kill:
+                proc.kill()
+            else:
+                proc.stdin.close()
+            proc.wait(timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            proc.kill()
+
+
+OCR = OcrWorker()
+
+
 def windows_capture(mode, path):
     if sys.platform == "darwin":
         from macos.desktop import capture
         return capture(mode, path)
+    if mode == "OCR":
+        return OCR.read(path)
     args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
             "-File", str(Path(__file__).with_name("capture.ps1")), mode, str(path)]
     return subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=35,

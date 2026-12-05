@@ -2,6 +2,7 @@ from pathlib import Path
 from queue import Queue
 from tempfile import TemporaryDirectory
 import base64
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -25,6 +26,38 @@ class PhoneCaptureTest(unittest.TestCase):
         self.lib=SavedItems(self.j.home)
         self.app=SimpleNamespace(j=self.j,library=self.lib,events=Queue())
         self.j.checkpoint("Pip","choose a spring clip")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows OCR")
+    def test_windows_ocr_reuses_one_reader_and_recovers_after_it_stops(self):
+        import subprocess
+        from PIL import Image, ImageDraw, ImageFont
+        from saved_items import OCR, windows_capture
+        OCR.stop()
+        self.addCleanup(OCR.stop)
+        started = []
+        launch = subprocess.Popen
+        def counted(*args, **kwargs):
+            started.append(launch(*args, **kwargs))
+            return started[-1]
+        folder = Path(self.tmp.name)
+        def screenshot(words):
+            image = Image.new("RGB", (900, 200), "white")
+            ImageDraw.Draw(image).text((30, 60), words, fill="black", font=ImageFont.truetype("arial.ttf", 48))
+            path = folder / (words.replace(" ", "-") + ".png")
+            image.save(path)
+            return path
+        with patch("subprocess.Popen", side_effect=counted):
+            try:
+                first = windows_capture("OCR", screenshot("brass hinge"))
+            except subprocess.SubprocessError as error:
+                self.skipTest(f"Windows OCR is unavailable here: {error}")
+            self.assertIn("hinge", first.lower())
+            self.assertIn("collar", windows_capture("OCR", screenshot("copper collar")).lower())
+            self.assertEqual(len(started), 1, "Each screenshot started a new PowerShell process")
+            started[0].kill()
+            started[0].wait()
+            self.assertIn("spring", windows_capture("OCR", screenshot("spring clip")).lower())
+            self.assertEqual(len(started), 2)
 
     def test_nfc_private_capture_focus_and_retry(self):
         focus=[]
