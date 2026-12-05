@@ -34,7 +34,7 @@ The portable interface uses React, TypeScript and Tailwind. Tauri 2 hosts one Ru
 
 Preserve the working desktop references and the original release tags. Review the feature and performance evidence for both platforms, the SQLite layouts, credential boundaries and licences. Report contradictions and stop for the owner's audit acceptance. [Repository audit](repo-audit.md) · [Memory migration](memory-schema.md) · [Threat model](threat-model.md)
 
-The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. Both platforms use `main` as their permanent base and `codex/s0-unify` as their shared working branch for PR #6. Five merged development branches were renamed under `old/` at their original commits. `legacy/` preserves the two release baselines. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
+The owner accepted Phase 0 on 3 December 2026 after PR #5 merged at `64eb41c`. Both platforms use `main` as their permanent base and `codex/s0-unify` as their shared working branch for PR #6. Five merged development branches were renamed under `old/` at their original commits. On 6 December 2026 they became `old/` tags at the same commits, so the branch list holds only `main`, `codex/s0-unify` and the baselines. `legacy/` preserves the two release baselines. [Shared acceptance case and implementation](https://github.com/siddhu1716/pip/pull/6)
 
 The original screenshot release at `c4bf579` passed its installed Windows and Mac tests. The Mac chat also recorded successful physical M1 recovery on PR #6. The Windows chat continues on the shared branch with migration, checkpoints, focus and installer qualification. [Windows work loop](windows-work-loop.md)
 
