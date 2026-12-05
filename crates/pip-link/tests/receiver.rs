@@ -1,6 +1,6 @@
 //! Acceptance: a phone pairs with Pip Desk on the local network and its captures reach the Desk's phone inbox.
 use base64::{engine::general_purpose::STANDARD, Engine};
-use pip_link::{MemoryKeys, Options, Receiver, Saved};
+use pip_link::{KeyStore, MemoryKeys, Options, Receiver, Saved};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -328,6 +328,28 @@ fn the_laptop_keeps_its_certificate_and_a_new_one_ends_old_pairings() {
     let receiver = start(&profile, Arc::new(MemoryKeys::default()));
     assert_ne!(receiver.fingerprint(), phone.fingerprint);
     assert!(receiver.phones().unwrap().is_empty());
+}
+
+#[test]
+fn the_certificate_fits_in_windows_credential_manager() {
+    let dir = tempdir().unwrap();
+    let keys = Arc::new(MemoryKeys::default());
+    Receiver::start(Options {
+        profile: dir.path().join("phone-inbox"),
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        port: 0,
+        name: "N".repeat(64),
+        keys: keys.clone(),
+        saved: Arc::new(|_: Saved| {}),
+    })
+    .unwrap();
+    // Credential Manager keeps 2,560 bytes, 1,280 UTF-16 characters. A LAN address adds 8.
+    let stored = keys.load().unwrap().unwrap();
+    assert!(
+        stored.encode_utf16().count() + 8 <= 1280,
+        "{} characters",
+        stored.len()
+    );
 }
 
 #[test]
