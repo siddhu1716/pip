@@ -29,6 +29,11 @@ def screen(text, widget=None, *, scroll=False):
     while time.monotonic() < deadline:
         adb("shell", "uiautomator", "dump", "/sdcard/pip-interface.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/pip-interface.xml"))
+        # A freshly booted emulator can show a system "isn't responding" dialog over Pip.
+        busy = next((n for n in tree.iter("node") if n.get("resource-id") == "android:id/aerr_wait"), None)
+        if busy is not None:
+            tap(busy)
+            continue
         for node in tree.iter("node"):
             matches_text = text is None or node.get("text", "").split() == text.split()
             if matches_text and (not widget or node.get("class") == "android.widget." + widget):
