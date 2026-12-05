@@ -53,29 +53,35 @@ impl Library {
         let Some((_, db)) = self.phone_db()? else {
             return Ok(vec![]);
         };
-        let terms: Vec<_> = query
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|s| !s.is_empty())
-            .take(32)
-            .map(|s| format!("\"{}\"", s.chars().take(100).collect::<String>()))
-            .collect();
-        if !query.trim().is_empty() && terms.is_empty() {
-            return Ok(vec![]);
-        }
-        let mut sql = format!(
-            "SELECT {FIELDS},t.topic,
+        search(&db, query, 100)
+    }
+}
+
+/// Phone shares that match a query, best text match first. An empty query lists the newest.
+fn search(db: &Connection, query: &str, limit: u32) -> Result<Vec<LegacyItem>> {
+    let terms: Vec<_> = query
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .take(32)
+        .map(|s| format!("\"{}\"", s.chars().take(100).collect::<String>()))
+        .collect();
+    if !query.trim().is_empty() && terms.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut sql = format!(
+        "SELECT {FIELDS},t.topic,
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='Telegram'),
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='iMessage'),
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='Phone app')
             FROM "
-        );
-        let mut bindings = vec![];
-        if terms.is_empty() {
-            sql.push_str("saves s");
-        } else {
-            // Start from the best matches, ranked with the receiver's own field weights.
-            // A topic-only match follows the text matches.
-            sql.push_str("(SELECT hit,min(score) AS score FROM (
+    );
+    let mut bindings = vec![];
+    if terms.is_empty() {
+        sql.push_str("saves s");
+    } else {
+        // Start from the best matches, ranked with the receiver's own field weights.
+        // A topic-only match follows the text matches.
+        sql.push_str("(SELECT hit,min(score) AS score FROM (
                 SELECT * FROM (SELECT saves_fts.rowid AS hit,bm25(saves_fts,4,5,2,2,3,1) AS score
                     FROM saves_fts CROSS JOIN saves s2 ON s2.rowid=saves_fts.rowid
                     CROSS JOIN phone_work w2 ON w2.save_id=s2.id
@@ -84,33 +90,36 @@ impl Library {
                     JOIN phone_work w2 ON w2.save_id=s2.id
                     WHERE t2.topic=?2 ORDER BY s2.added DESC,s2.rowid DESC LIMIT 100)
                 ) GROUP BY hit) m CROSS JOIN saves s ON s.rowid=m.hit");
-            bindings.extend([terms.join(" OR "), query.trim().to_lowercase()]);
-        }
-        sql.push_str(" JOIN phone_work w ON w.save_id=s.id LEFT JOIN phone_topic t ON t.save_id=s.id ORDER BY ");
-        if !terms.is_empty() {
-            sql.push_str("m.score IS NULL,m.score,");
-        }
-        sql.push_str("s.added DESC,s.rowid DESC LIMIT 100");
-        let mut stmt = db.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params_from_iter(bindings), |r| {
-            let mut row = item(r)?;
-            row.topic = r.get(10)?;
-            for (index, origin) in [(11, "Telegram"), (12, "iMessage"), (13, "Phone app")] {
-                if let Some(recorded_at) = r.get::<_, Option<String>>(index)? {
-                    row.origins.push(SourceEvent {
-                        origin: origin.into(),
-                        recorded_at,
-                    });
-                }
-            }
-            if !matches!(row.kind.as_str(), "Link" | "Note") {
-                row.source.clear();
-            }
-            Ok(row)
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        bindings.extend([terms.join(" OR "), query.trim().to_lowercase()]);
     }
+    sql.push_str(
+        " JOIN phone_work w ON w.save_id=s.id LEFT JOIN phone_topic t ON t.save_id=s.id ORDER BY ",
+    );
+    if !terms.is_empty() {
+        sql.push_str("m.score IS NULL,m.score,");
+    }
+    sql.push_str(&format!("s.added DESC,s.rowid DESC LIMIT {limit}"));
+    let mut stmt = db.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(bindings), |r| {
+        let mut row = item(r)?;
+        row.topic = r.get(10)?;
+        for (index, origin) in [(11, "Telegram"), (12, "iMessage"), (13, "Phone app")] {
+            if let Some(recorded_at) = r.get::<_, Option<String>>(index)? {
+                row.origins.push(SourceEvent {
+                    origin: origin.into(),
+                    recorded_at,
+                });
+            }
+        }
+        if !matches!(row.kind.as_str(), "Link" | "Note") {
+            row.source.clear();
+        }
+        Ok(row)
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
 
+impl Library {
     pub fn phone_target(&self, id: &str) -> Result<PhoneTarget> {
         let missing = || error("This phone share is unavailable.");
         if !digest_ok(id) {
