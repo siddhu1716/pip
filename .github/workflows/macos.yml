@@ -7,8 +7,8 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, 'codex/macos-ios']
-    paths: ['macos/**', '*.py', 'scripts/**', 'phone_web/**', 'requirements-desktop.txt', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
+    branches: [main, codex/s0-unify]
+    paths: ['macos/**', '*.py', 'scripts/**', '!scripts/desk-acceptance/**', 'phone_web/**', 'requirements-desktop.txt', 'mobile/ios/Shared/CopiedCheckpoint.swift', 'mobile/ios/App/Assets.xcassets/PipPortrait.imageset/**', 'mobile/ios/App/Assets.xcassets/AppIcon.appiconset/**', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:

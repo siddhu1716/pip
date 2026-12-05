@@ -1,0 +1,5 @@
+# Alfred and Jev as a classification reference
+
+Reviewed `zisshh/computer-use` at `d291f322579e5f442048f3f6f0b195789f7bff8b`. Alfred is an MIT-licensed Mac assistant. Its published routing design supplies candidate actions and arguments to a hosted Jev request and uses application code to execute the choice. OpenJarvis separately informs Pip's desktop packaging. [Alfred readme](https://github.com/zisshh/computer-use/blob/d291f322579e5f442048f3f6f0b195789f7bff8b/README.md) · [Routing code](https://github.com/zisshh/computer-use/blob/d291f322579e5f442048f3f6f0b195789f7bff8b/alfred_computer_use/routing.py) · [OpenJarvis review](openjarvis.md)
+
+For Pip, the candidate list can hold existing projects plus “Unassigned.” Put the original in the local Inbox before requesting a suggestion. Test a local decision model and store the model version, evidence and suggestion separately from the user's own words. This preserves a useful memory if the model is unavailable or guesses incorrectly. Hosted inference would require a separate item-specific privacy decision. [Local decision candidate](colibri.md)

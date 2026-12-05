@@ -4,6 +4,10 @@ import UIKit
 import AVFoundation
 
 final class ShareController: SLComposeServiceViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.tintColor = UIColor(named: "PipAccent")
+    }
     override func isContentValid() -> Bool { true }
     override func didSelectPost() {
         guard let provider = (extensionContext?.inputItems.first as? NSExtensionItem)?.attachments?.first else {
@@ -16,12 +20,18 @@ final class ShareController: SLComposeServiceViewController {
                 let (data,mime) = try await payload(provider)
                 let content = mime=="text/plain" ? data + Data(("\n"+note).utf8) : data
                 let queue = try CaptureQueue.shared()
-                let pairing = Bridge.defaults.string(forKey: "pair") ?? ""
-                let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
-                try? await queue.sendPending(pairing: pairing)
-                let pending = queue.contains(id)
-                let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Delivered to your laptop",
-                    message: pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
+                let pairing = Bridge.pairing
+                let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: pairing?.destination)
+                var removed = false
+                if let pairing {
+                    do { try await queue.sendPending(pairing: pairing) } catch { removed = error is PairingRemoved }
+                }
+                let refused = queue.refused(id), pending = queue.contains(id)
+                let retry = removed ? PairingRemoved().localizedDescription : "Open Pip when the laptop is reachable. Your capture will retry."
+                let notice = UIAlertController(title: refused ? "Your laptop couldn’t save this" : pending ? "Saved on this iPhone" : "Saved on your laptop",
+                    message: refused ? "Share a PNG or JPEG photo, an MP4 or MOV video, or a link." :
+                        pending ? retry : nil, preferredStyle: .alert)
+                notice.view.tintColor = UIColor(named: "PipAccent")
                 notice.addAction(UIAlertAction(title: "Done", style: .default) { _ in self.extensionContext?.completeRequest(returningItems: nil) })
                 view.isUserInteractionEnabled = true
                 present(notice, animated: true)
@@ -41,6 +51,14 @@ final class ShareController: SLComposeServiceViewController {
             return (try Data(contentsOf:url, options:.mappedIfSafe), url.pathExtension.lowercased()=="mov" ? "video/quicktime" : "video/mp4")
         }
         if p.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            // Like Android, send a PNG or JPEG as shared so the laptop keeps and reads the original pixels.
+            for (kind, mime, signature) in [(UTType.png, "image/png", Data([0x89, 0x50, 0x4e, 0x47])),
+                                            (UTType.jpeg, "image/jpeg", Data([0xff, 0xd8, 0xff]))]
+            where p.hasItemConformingToTypeIdentifier(kind.identifier) {
+                if let data = try? await original(p, kind), data.starts(with: signature), data.count <= 16*1024*1024 {
+                    return (data, mime)
+                }
+            }
             let item = try await p.loadItem(forTypeIdentifier:UTType.image.identifier,options:nil)
             let image: UIImage?
             if let value = item as? UIImage {image=value}
@@ -56,6 +74,14 @@ final class ShareController: SLComposeServiceViewController {
         }
         throw issue("Share one link, photo, or MP4/MOV.")
     }
+    private func original(_ p: NSItemProvider, _ kind: UTType) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = p.loadDataRepresentation(forTypeIdentifier: kind.identifier) { data, error in
+                if let data { continuation.resume(returning: data) }
+                else { continuation.resume(throwing: error ?? URLError(.cannotDecodeContentData)) }
+            }
+        }
+    }
     private func movieFile(_ p:NSItemProvider) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
             p.loadFileRepresentation(forTypeIdentifier:UTType.movie.identifier) { original,error in
@@ -70,6 +96,7 @@ final class ShareController: SLComposeServiceViewController {
     private func fail(_ message:String) {
         view.isUserInteractionEnabled=true
         let alert=UIAlertController(title:"Couldn’t save to Pip",message:message,preferredStyle:.alert)
+        alert.view.tintColor = UIColor(named: "PipAccent")
         alert.addAction(UIAlertAction(title:"OK",style:.default))
         present(alert,animated:true)
     }

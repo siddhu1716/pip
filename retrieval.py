@@ -134,13 +134,17 @@ def query_vector(query, model):
     return embed([instruction + query], model)[0]
 
 
-def search(lib, query, limit, project="", kind="", since="", semantic=False, origin="", *, unassigned_only=False):
-    from saved_items import IMAGES, VIDEOS, tokens
+def search(lib, query, limit, project="", kind="", since="", semantic=False, origin="", *, unassigned_only=False, topic=None, phone_only=False):
+    from saved_items import IMAGES, VIDEOS, PRESENTATIONS, tokens
     terms=sorted(tokens(query))[:32]
     filters=[];params=[]
     if project: filters.append("s.project=?");params.append(project)
     if unassigned_only: filters.append("s.project=''")
     if kind: filters.append("s.kind=?");params.append(kind)
+    if topic:
+        filters.append("s.id IN (SELECT save_id FROM phone_topic WHERE topic=?)");params.append(topic)
+    if phone_only:
+        filters.append("s.id IN (SELECT save_id FROM phone_work)")
     if origin:
         filters.append("EXISTS (SELECT 1 FROM source_event e WHERE e.artefact=s.id AND e.origin=?)")
         params.append(origin)
@@ -153,8 +157,8 @@ def search(lib, query, limit, project="", kind="", since="", semantic=False, ori
         exact = []
         if lookup.lower().startswith(("https://","http://")):
             selector = "s.kind='Link' AND s.source=?"
-        elif lookup.lower().endswith(tuple(IMAGES | VIDEOS)):
-            selector = "s.kind IN ('Image','Video') AND s.title=? COLLATE NOCASE"
+        elif lookup.lower().endswith(tuple(IMAGES | VIDEOS | PRESENTATIONS)):
+            selector = "s.kind IN ('Image','Video','Presentation') AND s.title=? COLLATE NOCASE"
         else:
             selector = ""
         if selector:

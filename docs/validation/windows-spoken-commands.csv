@@ -1,0 +1,101 @@
+trial,voice,sapi_rate,request,baseline_transcript,baseline_acknowledged,final_transcript,final_correct,fixture_tail_ms,finish_to_ack_ms,speech_end_to_ack_ms,speech_end_to_visible_editor_ms,unintended_app_windows,msi_heard,msi_correct,msi_finish_to_ack_ms,msi_speech_end_to_ack_ms,msi_speech_end_to_visible_editor_ms
+1,Microsoft David,-2,open VS Code,open vs code,1,open vs code,1,952,2054,3006,6365,0,open vs code,1,1780,2732,6126
+2,Microsoft David,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,953,321,1274,,0,which of my coding sessions need me.,1,438,1391,
+3,Microsoft David,-1,open VS Code,open vs code,1,open vs code,1,845,442,1287,1786,0,open vs code,1,579,1424,1930
+4,Microsoft David,-1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,867,365,1232,,0,which of my coding sessions need me.,1,412,1279,
+5,Microsoft David,0,open VS Code,Open VS Code,1,open vs code,1,770,443,1213,1648,0,open vs code,1,599,1369,1838
+6,Microsoft David,0,which of my coding sessions need me,by coding sessions need me.,1,which of my coding sessions need me.,1,773,378,1151,,0,which of my coding sessions need me.,1,401,1174,
+7,Microsoft David,1,open VS Code,B&VS code,0,open vs code,1,692,349,1041,1530,0,open vs code,1,404,1096,1470
+8,Microsoft David,1,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,696,329,1025,,0,which of my coding sessions need me.,1,424,1120,
+9,Microsoft David,2,open VS Code,Open VS Code,1,open vs code,1,611,409,1020,1538,0,open vs code,1,459,1070,1634
+10,Microsoft David,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,625,324,949,,0,which of my coding sessions need me.,1,433,1058,
+11,Microsoft Zira,-2,open VS Code,Open VS Code.,1,open vs code,1,931,533,1464,2006,0,open vs code,1,673,1604,2020
+12,Microsoft Zira,-2,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,921,368,1289,,0,which of my coding sessions need me.,1,444,1365,
+13,Microsoft Zira,-1,open VS Code,Open VS Code,1,open vs code,1,836,314,1150,1615,0,open vs code,1,422,1258,1696
+14,Microsoft Zira,-1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me,1,820,286,1106,,0,which of my coding sessions need me.,1,466,1286,
+15,Microsoft Zira,0,open VS Code,and VS Code.,0,Open VS Code,1,750,208,958,1352,0,Open VS Code,1,268,1018,1421
+16,Microsoft Zira,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,736,333,1069,,0,which of my coding sessions need me.,1,417,1153,
+17,Microsoft Zira,1,open VS Code,Open VS Code.,1,open vs code,1,665,348,1013,1416,0,open vs code,1,400,1065,1483
+18,Microsoft Zira,1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,661,228,889,,0,which of my coding sessions need me.,1,506,1167,
+19,Microsoft Zira,2,open VS Code,In VS Code,0,Open VS Code,1,598,160,758,1163,0,open vs code,1,365,963,1352
+20,Microsoft Zira,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,589,222,811,,0,which of my coding sessions need me.,1,366,955,
+21,Microsoft David,-2,open Visual Studio Code,Open Visual Studio Code,1,Open Visual Studio Code,1,949,253,1202,1597,0,Open Visual Studio Code,1,292,1241,1659
+22,Microsoft David,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,953,260,1213,,0,which of my coding sessions need me.,1,416,1369,
+23,Microsoft David,-1,open Visual Studio Code,Open Visual Studio Code,1,open visual studio code,1,845,302,1147,1563,0,open visual studio code,1,655,1500,2062
+24,Microsoft David,-1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,867,305,1172,,0,which of my coding sessions need me.,1,484,1351,
+25,Microsoft David,0,open Visual Studio Code,then Visual Studio Code.,0,open visual studio code,1,771,544,1315,2252,0,open visual studio code,1,451,1222,1671
+26,Microsoft David,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,773,335,1108,,0,which of my coding sessions need me.,1,453,1226,
+27,Microsoft David,1,open Visual Studio Code,Open Visual Studio Code.,1,open visual studio code,1,692,470,1162,1747,0,open visual studio code,1,499,1191,1665
+28,Microsoft David,1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,696,407,1103,,0,which of my coding sessions need me.,1,440,1136,
+29,Microsoft David,2,open Visual Studio Code,and Visual Studio Code.,0,Open Visual Studio Code.,1,611,295,906,1415,0,Open Visual Studio Code.,1,309,920,1288
+30,Microsoft David,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,625,348,973,,0,which of my coding sessions need me.,1,365,990,
+31,Microsoft Zira,-2,open Visual Studio Code,Open Visual Studio Code.,1,Open Visual Studio Code.,1,930,719,1649,2310,0,open visual studio code,1,456,1386,1829
+32,Microsoft Zira,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,921,750,1671,,0,which of my coding sessions need me.,1,416,1337,
+33,Microsoft Zira,-1,open Visual Studio Code,Open Visual Studio Code.,1,Open Visual Studio Code.,1,836,305,1141,1643,0,open visual studio code,1,423,1259,1644
+34,Microsoft Zira,-1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,820,322,1142,,0,which of my coding sessions need me,1,355,1175,
+35,Microsoft Zira,0,open Visual Studio Code,and Visual Studio Code.,0,open visual studio code,1,747,384,1131,1589,0,open visual studio code,1,396,1143,1575
+36,Microsoft Zira,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,736,393,1129,,0,which of my coding sessions need me.,1,438,1174,
+37,Microsoft Zira,1,open Visual Studio Code,Open Visual Studio Code.,1,open visual studio code,1,669,422,1091,1649,0,Open Visual Studio Code.,1,291,960,1401
+38,Microsoft Zira,1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,661,333,994,,0,which of my coding sessions need me.,1,477,1138,
+39,Microsoft Zira,2,open Visual Studio Code,and Visual Studio Code.,0,Open Visual Studio Code.,1,597,322,919,1320,0,Open Visual Studio Code,1,275,872,1236
+40,Microsoft Zira,2,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,589,275,864,,0,which of my coding sessions need me.,1,311,900,
+41,Microsoft David,-2,open VS Code,open vs code,1,open vs code,1,952,464,1416,1854,0,open vs code,1,498,1450,1839
+42,Microsoft David,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,953,273,1226,,0,which of my coding sessions need me.,1,515,1468,
+43,Microsoft David,-1,open VS Code,open vs code,1,open vs code,1,845,487,1332,1915,0,open vs code,1,498,1343,1855
+44,Microsoft David,-1,which of my coding sessions need me,by coding sessions need me.,1,which of my coding sessions need me.,1,867,265,1132,,0,which of my coding sessions need me.,1,479,1346,
+45,Microsoft David,0,open VS Code,Code.,0,open vs code,1,770,388,1158,1722,0,open vs code,1,419,1189,1611
+46,Microsoft David,0,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,773,320,1093,,0,which of my coding sessions need me.,1,485,1258,
+47,Microsoft David,1,open VS Code,Open VS Code,1,open vs code,1,692,394,1086,1503,0,open vs code,1,395,1087,1476
+48,Microsoft David,1,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,696,511,1207,,0,which of my coding sessions need me.,1,448,1144,
+49,Microsoft David,2,open VS Code,VS Code,0,open vs code,1,611,349,960,1455,0,open vs code,1,527,1138,1681
+50,Microsoft David,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,625,310,935,,0,which of my coding sessions need me.,1,360,985,
+51,Microsoft Zira,-2,open VS Code,open vs code,1,open vs code,1,931,428,1359,1750,0,open vs code,1,552,1483,1892
+52,Microsoft Zira,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,921,286,1207,,0,which of my coding sessions need me,1,376,1297,
+53,Microsoft Zira,-1,open VS Code,Then VS Code,0,open vs code,1,836,266,1102,1540,0,open vs code,1,302,1138,1546
+54,Microsoft Zira,-1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,820,324,1144,,0,which of my coding sessions need me.,1,347,1167,
+55,Microsoft Zira,0,open VS Code,In VS Code,0,Open VS Code,1,750,189,939,1357,0,open vs code,1,351,1101,1467
+56,Microsoft Zira,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,736,304,1040,,0,which of my coding sessions need me.,1,427,1163,
+57,Microsoft Zira,1,open VS Code,VSCode,0,open vs code,1,665,417,1082,1631,0,open vs code,1,551,1216,1666
+58,Microsoft Zira,1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,661,290,951,,0,which of my coding sessions need me.,1,490,1151,
+59,Microsoft Zira,2,open VS Code,Open VS Code,1,Open VS Code,1,598,219,817,1319,0,open vs code,1,501,1099,1791
+60,Microsoft Zira,2,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,589,202,791,,0,which of my coding sessions need me.,1,342,931,
+61,Microsoft David,-2,open Visual Studio Code,Open Visual Studio Code,1,Open Visual Studio Code,1,949,216,1165,1518,0,Open Visual Studio Code,1,282,1231,1637
+62,Microsoft David,-2,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,953,312,1265,,0,which of my coding sessions need me.,1,463,1416,
+63,Microsoft David,-1,open Visual Studio Code,visual studio code.,0,open visual studio code,1,845,282,1127,1508,0,open visual studio code,1,588,1433,1876
+64,Microsoft David,-1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,867,266,1133,,0,which of my coding sessions need me.,1,373,1240,
+65,Microsoft David,0,open Visual Studio Code,Open Visual Studio Code.,1,Open Visual Studio Code,1,771,213,984,1423,0,Open Visual Studio Code,1,318,1089,1465
+66,Microsoft David,0,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,773,305,1078,,0,which of my coding sessions need me.,1,433,1206,
+67,Microsoft David,1,open Visual Studio Code,Open Visual Studio Code.,1,open visual studio code,1,692,322,1014,1371,0,Open Visual Studio Code.,1,480,1172,1817
+68,Microsoft David,1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,696,283,979,,0,which of my coding sessions need me.,1,480,1176,
+69,Microsoft David,2,open Visual Studio Code,and Visual Studio Code.,0,Open Visual Studio Code.,1,611,215,826,1210,0,Open Visual Studio Code.,1,360,971,1391
+70,Microsoft David,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,625,217,842,,0,which of my coding sessions need me.,1,390,1015,
+71,Microsoft Zira,-2,open Visual Studio Code,Open Visual Studio Code.,1,open visual studio code,1,930,414,1344,1826,0,Open Visual Studio Code.,1,323,1253,1655
+72,Microsoft Zira,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,921,310,1231,,0,which of my coding sessions need me.,1,379,1300,
+73,Microsoft Zira,-1,open Visual Studio Code,open visual studio code,1,Open Visual Studio Code.,1,836,241,1077,1530,0,Open Visual Studio Code.,1,429,1265,1869
+74,Microsoft Zira,-1,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,820,270,1090,,0,which of my coding sessions need me.,1,451,1271,
+75,Microsoft Zira,0,open Visual Studio Code,Open Visual Studio Code.,1,open visual studio code,1,747,342,1089,1483,0,open visual studio code,1,700,1447,2058
+76,Microsoft Zira,0,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,736,354,1090,,0,which of my coding sessions need me.,1,457,1193,
+77,Microsoft Zira,1,open Visual Studio Code,and Visual Studio Code.,0,Open Visual Studio Code.,1,669,243,912,1283,0,open visual studio code,1,450,1119,1712
+78,Microsoft Zira,1,which of my coding sessions need me,My coding sessions need me.,1,which of my coding sessions need me.,1,661,262,923,,0,which of my coding sessions need me.,1,533,1194,
+79,Microsoft Zira,2,open Visual Studio Code,and Visual Studio Code.,0,Open Visual Studio Code,1,597,213,810,1175,0,open visual studio code,1,438,1035,1678
+80,Microsoft Zira,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,589,227,816,,0,which of my coding sessions need me.,1,412,1001,
+81,Microsoft David,-2,open VS Code,open vs code,1,open vs code,1,952,341,1293,1725,0,open vs code,1,625,1577,2128
+82,Microsoft David,-2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,953,269,1222,,0,which of my coding sessions need me.,1,432,1385,
+83,Microsoft David,-1,open VS Code,open vs code,1,open vs code,1,845,469,1314,1763,0,open vs code,1,599,1444,1950
+84,Microsoft David,-1,which of my coding sessions need me,But my coding sessions need me.,1,which of my coding sessions need me.,1,867,260,1127,,0,which of my coding sessions need me.,1,505,1372,
+85,Microsoft David,0,open VS Code,Open VS Code,1,open vs code,1,770,352,1122,1532,0,open vs code,1,454,1224,1684
+86,Microsoft David,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,773,296,1069,,0,which of my coding sessions need me.,1,364,1137,
+87,Microsoft David,1,open VS Code,B&VS code,0,open vs code,1,692,272,964,1316,0,open vs code,1,477,1169,1644
+88,Microsoft David,1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,696,285,981,,0,which of my coding sessions need me.,1,406,1102,
+89,Microsoft David,2,open VS Code,Open VS Code,1,Open VS Code,1,611,191,802,1195,0,open vs code,1,456,1067,1537
+90,Microsoft David,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,625,304,929,,0,which of my coding sessions need me.,1,435,1060,
+91,Microsoft Zira,-2,open VS Code,Open VS Code.,1,open vs code,1,931,407,1338,1717,0,open vs code,1,642,1573,1985
+92,Microsoft Zira,-2,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,921,322,1243,,0,which of my coding sessions need me.,1,459,1380,
+93,Microsoft Zira,-1,open VS Code,open vs code,1,open vs code,1,836,491,1327,1827,0,open vs code,1,453,1289,1729
+94,Microsoft Zira,-1,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,820,357,1177,,0,which of my coding sessions need me.,1,481,1301,
+95,Microsoft Zira,0,open VS Code,Then VS Code,0,open vs code,1,750,432,1182,1700,0,Open VS Code,1,264,1014,1488
+96,Microsoft Zira,0,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,736,362,1098,,0,which of my coding sessions need me.,1,415,1151,
+97,Microsoft Zira,1,open VS Code,open vs code,1,open vs code,1,665,319,984,1437,0,open vs code,1,440,1105,1503
+98,Microsoft Zira,1,which of my coding sessions need me,of my coding sessions need me.,1,which of my coding sessions need me.,1,661,239,900,,0,which of my coding sessions need me.,1,437,1098,
+99,Microsoft Zira,2,open VS Code,VS Code,0,open vs code,1,598,272,870,1376,0,Open VS Code,1,254,852,1294
+100,Microsoft Zira,2,which of my coding sessions need me,which of my coding sessions need me.,1,which of my coding sessions need me.,1,589,216,805,,0,which of my coding sessions need me.,1,343,932,

@@ -27,6 +27,15 @@ class EndpointControlsTest(unittest.TestCase):
                 self.assertFalse(panel.lan.get())
                 open_button.invoke()
                 self.assertEqual([child for child in app.root.winfo_children() if isinstance(child, EndpointPanel)], [panel])
+                from urllib.parse import parse_qs, urlsplit
+                from endpoint_tls import fingerprint
+                panel.name.insert(0, "Desk phone")
+                panel.invite()
+                self.assertTrue(panel.app_link.startswith("pip://pair?"))
+                query = {key: value[0] for key, value in parse_qs(urlsplit(panel.app_link).query).items()}
+                self.assertEqual(query["u"], f"https://127.0.0.1:{server.server_port}")
+                self.assertEqual(query["f"], fingerprint(app.endpoint_service[1]))
+                self.assertEqual(app.endpoints.pair(query["c"])["name"], "Desk phone")
                 panel.stop()
                 self.assertIsNone(app.endpoint_service)
                 self.assertFalse(scope.instate(["disabled"]))

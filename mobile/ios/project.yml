@@ -31,6 +31,9 @@ targets:
         PipAppGroup: $(PIP_GROUP)
         NSLocalNetworkUsageDescription: Send your captures and questions to your paired Pip laptop.
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [pip]
     dependencies:
       - target: PipIsland
       - target: SendToPip
@@ -49,7 +52,7 @@ targets:
   SendToPip:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/Bridge.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift]
+    sources: [Share, Shared/Bridge.swift, Shared/Pairing.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift, Shared/Palette.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).share

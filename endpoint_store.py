@@ -11,6 +11,18 @@ def digest(secret):
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
+PHONE_LIMIT = 3
+
+
+class DeviceLimit(ValueError):
+    def __init__(self):
+        super().__init__("This laptop already has three paired phones. Remove one on the laptop, then pair again.")
+
+
+def phones(db):
+    return db.execute("SELECT count(*) FROM paired_device WHERE role='phone'").fetchone()[0]
+
+
 class Endpoints:
     def __init__(self,home):
         self.path=home/"journal.sqlite"
@@ -54,6 +66,8 @@ class Endpoints:
             db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT * FROM device_invite WHERE hash=? AND expires>?",(digest(code),time.time())).fetchone()
             if not row or (required_role and row["role"]!=required_role):return None
+            # The invite stays usable if a phone is removed before it expires.
+            if row["role"]=="phone" and phones(db)>=PHONE_LIMIT:raise DeviceLimit()
             key=secrets.token_urlsafe(32);ident=uuid.uuid4().hex
             db.execute("DELETE FROM device_invite WHERE hash=?",(row["hash"],))
             db.execute("INSERT INTO paired_device(id,credential,label,role,paired) VALUES(?,?,?,?,?)",

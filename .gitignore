@@ -16,3 +16,6 @@ pip_wifi.h
 *.apk
 mobile/ios/*.xcodeproj/
 mobile/ios/**/Info.plist
+/target/
+apps/desktop/src-tauri/generated/
+graphify-out/

@@ -1,0 +1,192 @@
+name: Shared screenshot workflow
+on:
+  push:
+    branches: [main, codex/s0-unify]
+    paths:
+      - 'Cargo.*'
+      - 'crates/**'
+      - 'scripts/whisper_assets.py'
+      - 'scripts/setup_local.py'
+      - 'scripts/model_download.py'
+      - 'scripts/desk-acceptance/editor_history.*'
+      - 'scripts/desk-acceptance/windows-test-editor.ps1'
+      - 'apps/desktop/**'
+      - 'phone_web/**'
+      - 'mobile/android/app/src/main/res/values*/colors.xml'
+      - 'phone_memory.py'
+      - 'phone_learning.py'
+      - 'imessage_inbox.py'
+      - 'messaging.py'
+      - 'saved_items.py'
+      - 'desktop_paths.py'
+      - 'slide_text.py'
+      - 'reel_audio.py'
+      - 'local_dictation.py'
+      - 'media_context.py'
+      - 'memory_archive.py'
+      - 'memory.py'
+      - 'retrieval.py'
+      - 'brain.py'
+      - 'capture.ps1'
+      - 'macos/desktop.py'
+      - 'macos/SpeechInput.swift'
+      - 'scripts/desk-acceptance/phone_memory_test.py'
+      - 'tests/test_phone_learning.py'
+      - 'website/dist/assets/sprout-wave.webp'
+      - 'website/dist/assets/sprout-icon.png'
+      - 'website/dist/assets/*.woff2'
+      - '.github/workflows/shared-desk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: shared-desk-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows x64, os: windows-latest, arch: x64, target: x86_64-pc-windows-msvc, bundle: 'nsis,msi'}
+          - {name: Windows ARM64, os: windows-11-arm, arch: arm64, target: aarch64-pc-windows-msvc, bundle: 'nsis,msi'}
+          - {name: Universal Mac, os: macos-latest, target: universal-apple-darwin, bundle: dmg}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Test and bundle local session discovery
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The SDK's public session-list API is Python. Its source distribution
+          # avoids downloading the bundled agent executable and supports native ARM.
+          python -m pip install --no-binary claude-agent-sdk -r apps/desktop/provider/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s apps/desktop/provider
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./apps/desktop/provider/build.ps1
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Add Rust targets
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == macOS ]]; then
+            rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          else
+            rustup target add "${{ matrix.target }}"
+          fi
+      - name: Give ring the clang it needs for Windows ARM64
+        if: matrix.name == 'Windows ARM64'
+        shell: pwsh
+        run: |
+          if (Get-Command clang -ErrorAction SilentlyContinue) { exit 0 }
+          $candidates = @()
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            $vs = & $vswhere -latest -products * -property installationPath
+            if ($vs) { $candidates += "$vs\VC\Tools\Llvm\ARM64\bin", "$vs\VC\Tools\Llvm\x64\bin", "$vs\VC\Tools\Llvm\bin" }
+          }
+          $candidates += "$env:ProgramFiles\LLVM\bin"
+          $found = $candidates | Where-Object { Test-Path (Join-Path $_ 'clang.exe') } | Select-Object -First 1
+          if (-not $found) { throw "ring needs clang to build for Windows ARM64. Install Visual Studio's C++ Clang tools." }
+          Add-Content -Path $env:GITHUB_PATH -Value $found
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-pip-desk-registry-${{ hashFiles('Cargo.lock') }}
+      - name: Build and test the shared interface
+        working-directory: apps/desktop
+        if: matrix.name != 'Windows ARM64'
+        env:
+          PIP_DESK_EVIDENCE: ${{ runner.temp }}/desk-interface
+        run: |
+          npm run build
+          npx playwright install chromium
+          npm test
+      - name: Save shared interface screenshots
+        if: matrix.name != 'Windows ARM64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Desk-interface-${{ matrix.target }}
+          path: ${{ runner.temp }}/desk-interface/*.png
+          if-no-files-found: error
+          retention-days: 14
+      - name: Test the Rust library and native command boundary
+        if: matrix.name != 'Windows ARM64'
+        shell: bash
+        run: |
+          host=$(rustc -vV | awk '/^host: / {print $2}')
+          cargo test --workspace --locked --release --target "$host"
+      - name: Measure local search across 200 originals
+        if: matrix.name == 'Windows x64'
+        run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test search_latency -- --ignored --nocapture
+      - name: Measure the newest 100 of 100000 phone shares through the Rust Desk library
+        if: matrix.name == 'Windows x64'
+        run: cargo test -p pip-core --locked --release --target x86_64-pc-windows-msvc --test phone time_opening_a_large_phone_inbox -- --ignored --nocapture
+      - name: Verify the original questions and replies in real VS Code
+        if: matrix.name == 'Windows x64'
+        shell: pwsh
+        run: |
+          ./scripts/desk-acceptance/windows-test-editor.ps1
+          cargo test --workspace --locked --release --target x86_64-pc-windows-msvc reopen_two_editor_created_conversations -- --ignored --nocapture
+      - name: Build native packages
+        working-directory: apps/desktop
+        run: npm run tauri -- build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
+      - name: Verify the installer formats for this target
+        shell: bash
+        working-directory: target/${{ matrix.target }}/release/bundle
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          if [[ "${{ runner.os }}" == macOS ]]; then
+            disks=(dmg/*.dmg)
+            test "${#disks[@]}" -eq 1
+            test -s "${disks[0]}"
+          else
+            installers=(nsis/*.exe)
+            packages=(msi/*.msi)
+            test "${#installers[@]}" -eq 1
+            test "${#packages[@]}" -eq 1
+            test -s "${installers[0]}"
+            test -s "${packages[0]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pip-Desk-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            target/${{ matrix.target }}/release/bundle/msi/*.msi
+            target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  installed:
+    needs: desktop
+    uses: ./.github/workflows/installed-desk.yml
+    with:
+      package_run: ${{ format('{0}', github.run_id) }}

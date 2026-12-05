@@ -1,4 +1,4 @@
-param([ValidateSet('OCR','Clipboard')][string]$Mode, [string]$File)
+param([ValidateSet('OCR','Clipboard','Serve')][string]$Mode, [string]$File)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 if ($Mode -eq 'Clipboard') {
@@ -26,14 +26,26 @@ function Receive-Result($operation, $type) {
     $task.Result
 }
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if (!$engine) { throw 'Install a Windows OCR language to read screenshot text.' }
-$item = Receive-Result ([Windows.Storage.StorageFile]::GetFileFromPathAsync($File)) ([Windows.Storage.StorageFile])
-$stream = Receive-Result ($item.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-try {
-    $decoder = Receive-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-    $bitmap = Receive-Result ($decoder.GetSoftwareBitmapAsync([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,[Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied)) ([Windows.Graphics.Imaging.SoftwareBitmap])
+function Read-Text($path) {
+    if (!$engine) { throw 'Install a Windows OCR language to read screenshot text.' }
+    $item = Receive-Result ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
+    $stream = Receive-Result ($item.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
     try {
-        $result = Receive-Result ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-        [Console]::Write($result.Text)
-    } finally { $bitmap.Dispose() }
-} finally { $stream.Dispose() }
+        $decoder = Receive-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $bitmap = Receive-Result ($decoder.GetSoftwareBitmapAsync([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,[Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied)) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        try {
+            (Receive-Result ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])).Text
+        } finally { $bitmap.Dispose() }
+    } finally { $stream.Dispose() }
+}
+if ($Mode -eq 'OCR') {
+    [Console]::Write((Read-Text $File))
+    return
+}
+# Serve keeps the engine loaded. Each input line is a JSON-quoted image path and each reply is one JSON line.
+while ($null -ne ($request = [Console]::In.ReadLine())) {
+    try { $reply = @{ text = [string](Read-Text (ConvertFrom-Json $request)) } }
+    catch { $reply = @{ error = $_.Exception.GetBaseException().Message } }
+    [Console]::Out.WriteLine((ConvertTo-Json -Compress $reply))
+    [Console]::Out.Flush()
+}

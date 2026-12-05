@@ -1,5 +1,6 @@
 """Index an explicitly selected save with local vision or public page metadata."""
 
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from io import BytesIO
 import http.client
@@ -35,11 +36,12 @@ class PageSummary(HTMLParser):
             self.title.append(text)
 
 
-def public_summary(address):
+@contextmanager
+def public_response(address, *, accept, https_only=False):
     for _ in range(5):
         url = urlsplit(address)
         if (
-            url.scheme not in ("https", "http")
+            url.scheme not in (("https",) if https_only else ("https", "http"))
             or not url.hostname
             or url.username
             or url.password
@@ -65,40 +67,52 @@ def public_summary(address):
                 (url.path or "/") + ("?" + url.query if url.query else ""),
                 headers={
                     "User-Agent": "Pip desktop link preview",
-                    "Accept": "text/html",
+                    "Accept": accept,
                 },
             )
             with conn.getresponse() as response:
                 if response.status in (301, 302, 303, 307, 308):
                     address = urljoin(address, response.getheader("Location") or "")
                     continue
-                if response.status != 200 or "text/html" not in (
-                    response.getheader("Content-Type") or ""
-                ):
-                    raise ValueError(
-                        "This site does not offer a public page preview. Add a note or share the video file."
+                if response.status != 200:
+                    # A busy host can recover. Other statuses describe the content itself.
+                    retry = response.status == 429 or response.status >= 500
+                    raise (OSError if retry else ValueError)(
+                        "The remote service could not supply the requested content."
                     )
-                parser = PageSummary()
-                parser.feed(response.read(400000).decode("utf-8", "replace"))
-                summary = "\n".join(
-                    filter(
-                        None,
-                        (
-                            parser.meta.get("og:title")
-                            or "".join(parser.title).strip(),
-                            parser.meta.get("og:description")
-                            or parser.meta.get("description"),
-                        ),
-                    )
-                )
-                if not summary:
-                    raise ValueError(
-                        "No public description. Add your own note or share the file."
-                    )
-                return summary[:1800]
+                yield response
+                return
         finally:
             conn.close()
     raise ValueError("Too many page redirects.")
+
+
+def public_summary(address):
+    with public_response(address, accept="text/html") as response:
+        if "text/html" not in (
+            response.getheader("Content-Type") or ""
+        ):
+            raise ValueError(
+                "This site does not offer a public page preview. Add a note or share the video file."
+            )
+        parser = PageSummary()
+        parser.feed(response.read(400000).decode("utf-8", "replace"))
+        summary = "\n".join(
+            filter(
+                None,
+                (
+                    parser.meta.get("og:title")
+                    or "".join(parser.title).strip(),
+                    parser.meta.get("og:description")
+                    or parser.meta.get("description"),
+                ),
+            )
+        )
+        if not summary:
+            raise ValueError(
+                "No public description. Add your own note or share the file."
+            )
+        return summary[:1800]
 
 
 def visual(path, video):
