@@ -30,6 +30,7 @@ class PhoneCaptureTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows OCR")
     def test_windows_ocr_reuses_one_reader_and_recovers_after_it_stops(self):
         import subprocess
+        import time
         from PIL import Image, ImageDraw, ImageFont
         from saved_items import OCR, windows_capture
         OCR.stop()
@@ -58,6 +59,13 @@ class PhoneCaptureTest(unittest.TestCase):
             started[0].wait()
             self.assertIn("spring", windows_capture("OCR", screenshot("spring clip")).lower())
             self.assertEqual(len(started), 2)
+        OCR.stop()
+        for proc in started:
+            # The reader thread closes stdout once the process has gone.
+            deadline = time.monotonic() + 5
+            while not proc.stdout.closed and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(proc.stdin.closed and proc.stdout.closed, "Windows OCR left a pipe open")
 
     def test_nfc_private_capture_focus_and_retry(self):
         focus=[]

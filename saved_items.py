@@ -51,6 +51,7 @@ class OcrWorker:
         with self.lock:
             self.generation += 1
             if self.proc is None or self.proc.poll() is not None:
+                self.stop()
                 self.start()
             try:
                 self.proc.stdin.write(json.dumps(str(path)) + "\n")
@@ -83,8 +84,9 @@ class OcrWorker:
 
     @staticmethod
     def forward(stream, replies):
-        for line in stream:
-            replies.put(line)
+        with stream:
+            for line in stream:
+                replies.put(line)
         replies.put(None)
 
     def close_if_idle(self, generation):
@@ -99,8 +101,7 @@ class OcrWorker:
         try:
             if kill:
                 proc.kill()
-            else:
-                proc.stdin.close()
+            proc.stdin.close()
             proc.wait(timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             proc.kill()
