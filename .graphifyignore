@@ -1,0 +1,18 @@
+# Third-party submodules are references, not Pip code.
+upstream/
+wearable/board-check/
+
+# Binary media: validation screenshots, art and wake clips.
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.ico
+*.wav
+*.mp3
+*.mp4
+*.docx
+
+# Generated output and caches.
+graphify-out/
+.ruff_cache/
