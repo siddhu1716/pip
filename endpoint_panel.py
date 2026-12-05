@@ -1,5 +1,6 @@
 """Desktop controls for pairing, inspecting and revoking thin devices."""
 from ipaddress import ip_address
+import socket
 import tkinter as tk
 from tkinter import ttk, messagebox
 from urllib.parse import urlencode
@@ -39,9 +40,10 @@ class EndpointPanel(tk.Toplevel):
         self.role=ttk.Combobox(row,values=["phone","robot"],state="readonly",width=10);self.role.set("phone");self.role.pack(side="left")
         self.role.accessibility_label="Device role"
         ttk.Button(row,text="Create 5-minute pairing code",command=self.invite).pack(side="left",padx=4)
-        self.code=tk.StringVar();self.link=""
+        self.code=tk.StringVar();self.link="";self.app_link=""
         ttk.Entry(content,textvariable=self.code,state="readonly").pack(fill="x")
         ttk.Button(content,text="Copy pairing link",command=self.copy_link).pack(anchor="w",pady=3)
+        ttk.Button(content,text="Copy phone app link",command=self.copy_app_link).pack(anchor="w")
         self.devices=ttk.Treeview(content,columns=("role","mic","camera"),show="tree headings",height=5,selectmode="browse")
         self.devices.heading("#0",text="Device");self.devices.column("#0",width=150)
         for col,heading in (("role","Role"),("mic","Microphone"),("camera","Camera")):
@@ -65,7 +67,7 @@ class EndpointPanel(tk.Toplevel):
 
     def stop(self):
         self.app.stop_endpoint()
-        self.code.set("");self.link="";self.refresh()
+        self.code.set("");self.link="";self.app_link="";self.refresh()
 
     def refresh(self):
         pair=self.app.endpoint_service
@@ -96,12 +98,18 @@ class EndpointPanel(tk.Toplevel):
         if not self.app.endpoint_service:return self.status.set("Start the secure link first.")
         try:code=self.store.invite(self.name.get(),self.role.get())
         except ValueError as err:return self.status.set(str(err))
-        server,_=self.app.endpoint_service;host,port=server.server_address
+        server,cert=self.app.endpoint_service;host,port=server.server_address
         self.code.set(code);self.link=f"https://{host}:{port}/#"+urlencode({"code":code})
+        # The iPhone and Android apps pair from this link and trust only this certificate.
+        self.app_link=("pip://pair?"+urlencode({"u":f"https://{host}:{port}","c":code,"f":fingerprint(cert),
+                                               "n":socket.gethostname()})) if self.role.get()=="phone" else ""
         self.status.set("This code works once and expires in five minutes.")
 
     def copy_link(self):
         if self.link:self.app.copy(self.link);self.status.set("Pairing link copied.")
+
+    def copy_app_link(self):
+        if self.app_link:self.app.copy(self.app_link);self.status.set("Phone app link copied. Open it on the phone to pair.")
 
     def revoke(self):
         ids=self.devices.selection()
