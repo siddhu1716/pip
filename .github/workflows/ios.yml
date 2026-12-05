@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - "mobile/ios/**"
+      - "phone_link.py"
+      - "endpoint_server.py"
+      - "endpoint_store.py"
+      - "endpoint_tls.py"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 permissions:
@@ -27,6 +31,25 @@ jobs:
           set -euo pipefail
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
           xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-test" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pair the shared Swift client with a real Pip Desk receiver over pinned TLS
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 -m pip install "cryptography>=44,<50" "keyring>=25,<26"
+          # On a Mac the receiver protects its certificate key with a Keychain item. Use a disposable keychain.
+          export KEYCHAIN_PATH="$RUNNER_TEMP/pip-pairing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$KEYCHAIN_PATH"
+          trap 'security delete-keychain "$KEYCHAIN_PATH"' EXIT
+          security unlock-keychain -p "$password" "$KEYCHAIN_PATH"
+          swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx13.0" \
+            mobile/ios/Shared/DockFocus.swift mobile/ios/Shared/Pairing.swift mobile/ios/Shared/Bridge.swift \
+            mobile/ios/Shared/CaptureQueue.swift mobile/ios/Checks/ReceiverClient.swift -o "$RUNNER_TEMP/pairing-client"
+          # macOS 15 grants local network access to root. Hosted runners can't grant it to other processes (actions/runner-images#10924).
+          python3 mobile/ios/Checks/https_pairing.py "$RUNNER_TEMP/pairing" sudo -n "$RUNNER_TEMP/pairing-client"
       - name: Package simulator app
         run: ditto -c -k --keepParent "$RUNNER_TEMP/pip-sim/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/Pip-Simulator.zip"
       - uses: actions/upload-artifact@v4

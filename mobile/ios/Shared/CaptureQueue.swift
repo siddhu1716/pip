@@ -118,10 +118,9 @@ struct CaptureQueue {
         }
     }
 
-    func sendPending(pairing: String) async throws {
-        guard let destination = Bridge.destination(pairing) else { return }
-        try await deliver(to: destination) { item, data in
-            _ = try await Bridge.send("capture", data: data, type: item.type, note: item.reason, pairing: pairing, timeout: 8)
+    func sendPending(pairing: Pairing) async throws {
+        try await deliver(to: pairing.destination) { item, data in
+            try await Bridge.capture(data, type: item.type, note: item.reason, pairing: pairing, timeout: 8)
         }
     }
 }

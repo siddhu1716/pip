@@ -7,6 +7,9 @@ import Foundation
         try await checkPhoneOwners(at: root)
         try await checkCaptureRetry(at: root)
         try await checkRefusedCapture(at: root)
-        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect, capture retry and refused captures.")
+        try checkPairingLinks()
+        try checkPinnedCertificate()
+        try await checkPairing(at: root)
+        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect, capture retry, refused captures, pairing links, the certificate pin and paired requests.")
     }
 }

@@ -9,4 +9,12 @@ final class PhoneTests: XCTestCase {
         try await checkCaptureRetry(at: root)
         try await checkRefusedCapture(at: root)
     }
+
+    @MainActor func testPairingWithPipDeskOverPinnedHTTPS() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try checkPairingLinks()
+        try checkPinnedCertificate()
+        try await checkPairing(at: root)
+    }
 }

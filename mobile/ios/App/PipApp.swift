@@ -5,15 +5,22 @@ import AppIntents
 @main struct PipApp: App {
     @StateObject private var focus = PhoneFocus.shared
     @Environment(\.scenePhase) private var phase
+    @State private var tab = "focus"
+    @State private var opened: String?
     var body: some Scene {
         WindowGroup {
-            TabView {
-                DockView().tabItem { Label("Phone focus", systemImage: "moon.fill") }
-                MyPip().tabItem { Label("My Pip", systemImage: "eyes") }
-                Companion().tabItem { Label("Capture & chat", systemImage: "bubble.left.and.bubble.right") }
+            TabView(selection: $tab) {
+                DockView().tabItem { Label("Phone focus", systemImage: "moon.fill") }.tag("focus")
+                MyPip(incoming: $opened).tabItem { Label("My Pip", systemImage: "eyes") }.tag("pip")
+                Companion().tabItem { Label("Capture & chat", systemImage: "bubble.left.and.bubble.right") }.tag("chat")
             }
             .tint(Color("PipAccent"))
             .environmentObject(focus)
+            // Scanning Pip Desk's pairing code with the Camera opens its pip://pair link here.
+            .onOpenURL { url in
+                opened = url.absoluteString
+                tab = "pip"
+            }
             .task(id: phase) {
                 guard phase == .active else { return }
                 focus.reconcile()
@@ -53,6 +60,11 @@ struct DockView: View {
     var active: Bool { focus.record.session != nil }
     var approved: Bool { authorization.authorizationStatus == .approved }
     var count: Int { selection.applicationTokens.count + selection.categoryTokens.count + selection.webDomainTokens.count }
+    var syncStatus: String {
+        if focus.laptop == nil { return "Phone focus works offline. Pair your laptop in My Pip to sync." }
+        if focus.syncDestination == nil { return "This laptop doesn’t sync phone focus yet." }
+        return focus.record.pending != nil ? "Waiting to reach your paired laptop." : "No pending focus update."
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -80,9 +92,10 @@ struct DockView: View {
                 }
                 .listRowBackground(Color("PipCard"))
                 Section("Laptop sync") {
-                    Text(focus.record.pending != nil ? "Waiting to reach your paired laptop." :
-                            Bridge.destination() == nil ? "Phone focus works offline. Pair your laptop in My Pip to sync." : "No pending focus update.")
-                    if focus.record.pending != nil { Button("Retry laptop sync") { Task { await focus.sync() } } }
+                    Text(syncStatus)
+                    if focus.syncDestination != nil && focus.record.pending != nil {
+                        Button("Retry laptop sync") { Task { await focus.sync() } }
+                    }
                 }
                 .listRowBackground(Color("PipCard"))
                 if active || focus.storageFailed || focus.record.dock != nil {
@@ -109,6 +122,7 @@ struct DockView: View {
 }
 
 struct Companion: View {
+    @EnvironmentObject var focus: PhoneFocus
     @ObservedObject var delivery = CaptureDelivery.shared
     @State private var text = ""
     @State private var response = ""
@@ -119,10 +133,11 @@ struct Companion: View {
                 Section("Send to Pip") {
                     TextField("A question, link, or thought",text:$text,axis:.vertical).lineLimit(2...5)
                     Group {
-                    Button("Ask my laptop") { send("ask") }
-                    Button("Save to Pip") { send("capture") }
-                    Button("Find a save") { send("search") }
+                    if offers("ask") { Button("Ask my laptop") { send("ask") } }
+                    if offers("capture") { Button("Save to Pip") { send("capture") } }
+                    if offers("search") { Button("Find a save") { send("search") } }
                     }.disabled(busy || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    if !offers("ask") { Text("This laptop doesn’t answer questions yet.").foregroundStyle(.secondary) }
                 }
                 .listRowBackground(Color("PipCard"))
                 Section("Capture delivery") {
@@ -145,6 +160,8 @@ struct Companion: View {
             .navigationTitle("Capture & chat")
         }
     }
+    /// Before pairing every action shows, and each one explains that pairing comes first.
+    func offers(_ feature: String) -> Bool { focus.laptop?.offers(feature) ?? true }
     func send(_ action: String) {
         busy = true
         Task {
@@ -152,13 +169,16 @@ struct Companion: View {
             do {
                 if action == "capture" {
                     let queue = try CaptureQueue.shared()
-                    let id = try queue.enqueue(Data(text.utf8), type: "text/plain", reason: "", destination: Bridge.destination())
+                    let id = try queue.enqueue(Data(text.utf8), type: "text/plain", reason: "", destination: Bridge.pairing?.destination)
                     text = ""
                     response = "Capture queued on this iPhone."
                     await delivery.refresh()
                     if queue.refused(id) { response = "Your laptop couldn’t save this." }
                     else if !queue.contains(id) { response = "Saved on your laptop." }
-                } else { response = try await Bridge.send(action, data: Data(text.utf8)) }
+                } else {
+                    guard let pairing = Bridge.pairing else { throw PhoneError.message("Pair your laptop in My Pip first.") }
+                    response = try await Bridge.answer(action, text, pairing: pairing)
+                }
             } catch { response = error.localizedDescription }
         }
     }

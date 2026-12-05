@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor final class PhoneFocus: ObservableObject {
     static let shared = PhoneFocus()
     @Published private(set) var record = DockFocus()
+    /// The paired laptop. My Pip changes the pairing, then calls `paired()`.
+    @Published private(set) var laptop = Bridge.pairing
     @Published var message = ""
     @Published private(set) var selectionUnavailable = false
     @Published private(set) var scanning = false
@@ -36,6 +38,9 @@ import SwiftUI
         record = next
     }
 
+    /// Phone focus syncs only with a laptop that offers it. Otherwise it stays on this iPhone.
+    var syncDestination: String? { laptop?.offers("focus") == true ? laptop?.destination : nil }
+
     func scan(selection: FamilyActivitySelection) {
         guard !scanning, !storageFailed else { return }
         scanning = true
@@ -47,7 +52,7 @@ import SwiftUI
                 let choice = empty ? nil : try JSONEncoder().encode(selection)
                 var next = self.record
                 try next.tap(tag, choice: choice, approved: AuthorizationCenter.shared.authorizationStatus == .approved,
-                             destination: Bridge.destination())
+                             destination: self.syncDestination)
                 try self.commit(next)
                 self.message = next.session == nil ? "Phone focus finished." : "Phone focus started."
                 self.reconcile()
@@ -92,8 +97,8 @@ import SwiftUI
         do {
             let authenticated = try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Reset your Pip dock on this iPhone.")
             var next = record
-            try next.recover(expected: expected, authenticated: authenticated, destination: Bridge.destination())
-            if storageFailed { next.queue(Bridge.destination()) }
+            try next.recover(expected: expected, authenticated: authenticated, destination: syncDestination)
+            if storageFailed { next.queue(syncDestination) }
             try commit(next)
             storageFailed = false
             reconcile()
@@ -102,12 +107,14 @@ import SwiftUI
         } catch { message = error.localizedDescription }
     }
 
-    func paired(previous: String?) async {
-        let destination = Bridge.destination()
-        if previous != destination {
+    /// After pairing or forgetting a laptop, offer the current phone focus only to the new laptop.
+    func paired() async {
+        let previous = syncDestination
+        laptop = Bridge.pairing
+        if previous != syncDestination {
             var next = record
             next.pending = nil
-            if next.session != nil { next.queue(destination) }
+            if next.session != nil { next.queue(syncDestination) }
             do { if !storageFailed { try commit(next) } } catch { message = error.localizedDescription }
         }
         await sync()
@@ -117,11 +124,11 @@ import SwiftUI
         guard !syncing, !storageFailed else { return }
         syncing = true
         defer { syncing = false }
-        await deliverFocus(current: { record.pending }, destination: { Bridge.destination() }, send: { update in
-            guard let pairing = Bridge.defaults.string(forKey: "pair"), update.destination == Bridge.destination(pairing) else {
+        await deliverFocus(current: { record.pending }, destination: { syncDestination }, send: { update in
+            guard let paired = laptop, update.destination == syncDestination else {
                 throw PhoneError.message("The paired laptop changed.")
             }
-            _ = try await Bridge.send(update.active ? "focus:on" : "focus:off", data: Data(), pairing: pairing, timeout: 5)
+            try await Bridge.focus(update, pairing: paired)
         }, acknowledge: { update in
             var next = record
             next.acknowledge(update)

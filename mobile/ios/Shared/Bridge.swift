@@ -1,46 +1,127 @@
-import Foundation
 import CryptoKit
+import Foundation
+import Security
 
 enum Bridge {
-    static var defaults: UserDefaults {
-        UserDefaults(suiteName: Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String ?? "group.app.pip.personal")!
-    }
-    static func endpoint(_ pairing: String, _ action: String) throws -> URL {
-        guard var parts = URLComponents(string: pairing.trimmingCharacters(in: .whitespacesAndNewlines)),
-              parts.scheme == "http", parts.user == nil, parts.password == nil,
-              let host = parts.host, host.range(of: #"^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$"#, options: .regularExpression) != nil,
-              parts.path.range(of: #"^/capture/[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil else {
-            throw NSError(domain: "Pip", code: 1, userInfo: [NSLocalizedDescriptionKey:"Paste the private save URL from the laptop’s Phone tab."])
+    static var group: String { Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String ?? "group.app.pip.personal" }
+    static var defaults: UserDefaults { UserDefaults(suiteName: group)! }
+    static let store: any PairingStore = KeychainPairingStore()
+    /// The laptop this iPhone sends to, if it is paired.
+    static var pairing: Pairing? { try? store.load() }
+    /// Checks answer requests in place of a laptop by adding a URLProtocol to this configuration.
+    static var configuration = URLSessionConfiguration.ephemeral
+
+    /// Exchanges the link's one-time code for this phone's credential and keeps the pairing in `store`.
+    static func pair(_ text: String, store: any PairingStore = Bridge.store, timeout: TimeInterval = 20) async throws -> Pairing {
+        let link = try PairingLink.read(text)
+        let body = try JSONSerialization.data(withJSONObject: ["code": link.code])
+        let (reply, status) = try await post("pair", to: link.url, fingerprint: link.fingerprint, body: body, timeout: timeout)
+        switch status {
+        case 201: break
+        case 401: throw PhoneError.message("This code expired or was already used. Show a new code on your laptop.")
+        case 409: throw PhoneError.message((try? JSONDecoder().decode([String: String].self, from: reply))?["error"]
+                                           ?? "This laptop already has three paired phones. Remove one on the laptop, then pair again.")
+        default: throw PhoneError.message("Your laptop couldn’t use this code. Show a new code on your laptop.")
         }
-        let key = parts.path.split(separator: "/")[1]
-        let segments = action.split(separator: ":")
-        parts.path = "/\(segments[0])/\(key)" + (segments.count == 2 ? "/\(segments[1])" : "")
-        parts.query = nil; parts.fragment = nil
-        guard let url = parts.url else { throw URLError(.badURL) }
-        return url
+        struct Device: Decodable { let id, token: String; let features: [String] }
+        let device = try JSONDecoder().decode(Device.self, from: reply)
+        let pairing = Pairing(url: link.url, fingerprint: link.fingerprint, id: device.id, token: device.token,
+                              name: link.name, features: device.features)
+        try store.save(pairing)
+        // Older builds kept a plain-HTTP save URL with its secret here.
+        defaults.removeObject(forKey: "pair")
+        return pairing
     }
-    static func destination(_ pairing: String? = defaults.string(forKey: "pair")) -> String? {
-        guard let pairing, let url = try? endpoint(pairing, "capture") else { return nil }
-        return SHA256.hash(data: Data(url.lastPathComponent.utf8)).map { String(format: "%02x", $0) }.joined()
+
+    /// A JSON request from this paired phone. Returns the laptop's reply.
+    @discardableResult
+    static func send(_ route: String, _ fields: [String: Any] = [:], pairing: Pairing, timeout: TimeInterval = 145) async throws -> Data {
+        let body = try JSONSerialization.data(withJSONObject: fields)
+        let (reply, status) = try await post(route, to: pairing.url, fingerprint: pairing.fingerprint, body: body,
+                                             headers: credentials(pairing), timeout: timeout)
+        try check(status)
+        return reply
     }
-    static func send(_ action: String, data: Data, type: String = "text/plain", note: String = "", pairing: String? = nil, timeout: TimeInterval = 145) async throws -> String {
-        let url = try endpoint(pairing ?? defaults.string(forKey: "pair") ?? "", action)
-        var req = URLRequest(url: url, timeoutInterval: timeout)
-        req.httpMethod = "POST"; req.setValue(type, forHTTPHeaderField: "Content-Type")
-        if !note.isEmpty { req.setValue(Data(note.utf8).base64EncodedString(), forHTTPHeaderField:"X-Pip-Note") }
-        let (output, response) = try await URLSession.shared.upload(for: req, from: data, delegate: LocalOnly())
-        let expected = action.hasPrefix("focus:") ? 202 : action == "capture" ? 201 : 200
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == expected else {
-            if action == "capture" && [400, 411, 413, 415].contains(status) { throw CaptureRefused(status: status) }
-            throw URLError(.badServerResponse)
+
+    /// Pip Desk answers "search". The full Pip desktop also answers "ask".
+    static func answer(_ route: String, _ query: String, pairing: Pairing) async throws -> String {
+        struct Answer: Decodable { let result: String }
+        let reply = try await send(route, ["query": query], pairing: pairing)
+        return try JSONDecoder().decode(Answer.self, from: reply).result
+    }
+
+    /// The update's ID lets the laptop recognise a resend.
+    static func focus(_ update: FocusUpdate, pairing: Pairing, timeout: TimeInterval = 5) async throws {
+        try await send("focus", ["request_id": update.id.uuidString, "active": update.active], pairing: pairing, timeout: timeout)
+    }
+
+    /// Sends one original as it was captured. The note travels base64-encoded in a header.
+    static func capture(_ data: Data, type: String, note: String, pairing: Pairing, timeout: TimeInterval = 145) async throws {
+        var headers = credentials(pairing)
+        if !note.isEmpty { headers["X-Pip-Note"] = Data(note.utf8).base64EncodedString() }
+        let (_, status) = try await post("capture", to: pairing.url, fingerprint: pairing.fingerprint, body: data, type: type,
+                                         headers: headers, timeout: timeout)
+        if [400, 411, 413, 415].contains(status) { throw CaptureRefused(status: status) }
+        try check(status)
+    }
+
+    /// Lowercase hex SHA-256 of a certificate's DER bytes, as Pip Desk writes it in the pairing link.
+    static func fingerprint(of certificate: SecCertificate) -> String {
+        SHA256.hash(data: SecCertificateCopyData(certificate) as Data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The laptop's certificate is self-signed for an address, so only the one named in the pairing link is trusted.
+    static func trusts(_ trust: SecTrust, fingerprint: String) -> Bool {
+        guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else { return false }
+        return Bridge.fingerprint(of: leaf) == fingerprint.lowercased()
+    }
+
+    private static func credentials(_ pairing: Pairing) -> [String: String] {
+        ["Authorization": "Bearer " + pairing.token, "X-Pip-Device": pairing.id]
+    }
+
+    private static func check(_ status: Int) throws {
+        switch status {
+        case 200..<300: return
+        case 401: throw PairingRemoved()
+        case 404: throw PhoneError.message("Your laptop doesn’t offer this yet.")
+        default: throw URLError(.badServerResponse)
         }
-        return String(decoding: output, as: UTF8.self)
+    }
+
+    private static func post(_ route: String, to laptop: URL, fingerprint: String, body: Data, type: String = "application/json",
+                             headers: [String: String] = [:], timeout: TimeInterval) async throws -> (Data, Int) {
+        var request = URLRequest(url: laptop.appendingPathComponent("v1/" + route), timeoutInterval: timeout)
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        let session = URLSession(configuration: configuration, delegate: LocalOnly(fingerprint: fingerprint), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (reply, response) = try await session.data(for: request)
+        return (reply, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }
 /// The laptop answered that it cannot accept this capture, so sending it again would fail the same way.
 struct CaptureRefused: Error { let status: Int }
+/// The laptop no longer accepts this phone's credential. Captures stay queued until the phone pairs again.
+struct PairingRemoved: LocalizedError {
+    var errorDescription: String? { "Your laptop removed this phone. Pair again in My Pip." }
+}
+/// Trusts only the certificate named in the pairing link and never follows a redirect away from the paired laptop.
 private final class LocalOnly: NSObject, URLSessionTaskDelegate {
+    private let fingerprint: String
+    init(fingerprint: String) { self.fingerprint = fingerprint }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+           let trust = challenge.protectionSpace.serverTrust, Bridge.trusts(trust, fingerprint: fingerprint) {
+            completionHandler(.useCredential, URLCredential(trust: trust))
+        } else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+    }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 }
