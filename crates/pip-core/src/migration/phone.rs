@@ -41,7 +41,7 @@ impl Library {
         };
         let mut stmt = db.prepare("SELECT substr(COALESCE(NULLIF(trim(s.title),''),s.kind),1,100)
             FROM source_event e JOIN phone_work w ON w.save_id=e.artefact JOIN saves s ON s.id=w.save_id
-            WHERE e.origin IN ('iMessage','Telegram')
+            WHERE e.origin IN ('iMessage','Telegram','Phone app')
             AND julianday(e.recorded_at)>=julianday(?1,'utc')
             AND julianday(e.recorded_at)<julianday(?1,'+1 day','utc')
             GROUP BY s.id ORDER BY max(julianday(e.recorded_at)) DESC,s.id LIMIT 3")?;
@@ -65,7 +65,8 @@ impl Library {
         let mut sql = format!(
             "SELECT {FIELDS},t.topic,
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='Telegram'),
-            (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='iMessage')
+            (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='iMessage'),
+            (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='Phone app')
             FROM "
         );
         let mut bindings = vec![];
@@ -94,7 +95,7 @@ impl Library {
         let rows = stmt.query_map(rusqlite::params_from_iter(bindings), |r| {
             let mut row = item(r)?;
             row.topic = r.get(10)?;
-            for (index, origin) in [(11, "Telegram"), (12, "iMessage")] {
+            for (index, origin) in [(11, "Telegram"), (12, "iMessage"), (13, "Phone app")] {
                 if let Some(recorded_at) = r.get::<_, Option<String>>(index)? {
                     row.origins.push(SourceEvent {
                         origin: origin.into(),

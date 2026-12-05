@@ -40,6 +40,40 @@ for n in range(5):
 }
 
 #[test]
+fn a_share_from_a_paired_phone_app_shows_its_origin_and_counts_in_the_daily_brief() {
+    let dir = tempdir().unwrap();
+    let library = Library::open(dir.path()).unwrap();
+    let seeded = Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .args([
+            "-c",
+            r#"
+import sys
+from pathlib import Path
+from saved_items import SavedItems
+lib = SavedItems(Path(sys.argv[1]) / 'phone-inbox')
+lib.message('https://example.org/brass-hinge', 'AIML', origin='Phone app')
+with lib.connection() as db:
+    print(db.execute("SELECT substr(recorded_at,1,10) FROM source_event").fetchone()[0])
+"#,
+        ])
+        .arg(dir.path())
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .output()
+        .unwrap();
+    assert!(
+        seeded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&seeded.stderr)
+    );
+    let rows = library.search_phone_items("brass hinge").unwrap();
+    assert_eq!(rows.len(), 1);
+    let origins: Vec<_> = rows[0].origins.iter().map(|e| e.origin.as_str()).collect();
+    assert_eq!(origins, ["Phone app"]);
+    let day = String::from_utf8(seeded.stdout).unwrap();
+    assert_eq!(library.phone_brief(day.trim()).unwrap().len(), 1);
+}
+
+#[test]
 #[ignore = "100,000-share inbox benchmark, run with --ignored --nocapture"]
 fn time_opening_a_large_phone_inbox() {
     use rusqlite::Connection;

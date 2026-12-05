@@ -19,6 +19,9 @@ from slide_text import PRESENTATIONS, slide_text
 IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".heic", ".heif"}
 VIDEOS = {".mov", ".mp4", ".m4v", ".webm"}
 SUPPORTED = IMAGES | VIDEOS | PRESENTATIONS | {".txt"}
+# Phone transports save the original first. phone_learning.process_pending reads it later.
+# The Desk's phone inbox and its receipt index list these same origins in this order.
+PHONE_ORIGINS = ("iMessage", "Telegram", "Phone app")
 STOP = set("a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip".split())
 
 
@@ -154,8 +157,9 @@ class SavedItems:
             db.execute("""CREATE TABLE IF NOT EXISTS source_event(
                 artefact TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
                 origin TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY(artefact,origin))""")
-            db.execute("""CREATE INDEX IF NOT EXISTS phone_receipt_time ON source_event(julianday(recorded_at),artefact)
-                WHERE origin IN ('iMessage','Telegram')""")
+            db.execute("DROP INDEX IF EXISTS phone_receipt_time")
+            db.execute("""CREATE INDEX IF NOT EXISTS phone_receipt_by_origin ON source_event(julianday(recorded_at),artefact)
+                WHERE origin IN ('iMessage','Telegram','Phone app')""")
             # Old versions assigned every new save to the desktop, including phone saves.
             db.execute("DROP TRIGGER IF EXISTS save_source")
             self.fill_missing_origins(db)
@@ -197,7 +201,7 @@ class SavedItems:
                 db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
         db.execute("INSERT OR IGNORE INTO source_event(artefact,origin,recorded_at) VALUES(?,?,?)",
                    (ident, origin, recorded_at))
-        if origin in ("Telegram", "iMessage"):
+        if origin in PHONE_ORIGINS:
             db.execute("INSERT OR IGNORE INTO phone_work(save_id) VALUES(?)", (ident,))
         return ident
 
@@ -296,7 +300,7 @@ class SavedItems:
                 existing = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
             kind = "Presentation" if ext in PRESENTATIONS else "Image" if ext in IMAGES else "Video"
             ocr = ""
-            phone_share = origin in ("Telegram", "iMessage")
+            phone_share = origin in PHONE_ORIGINS
             if kind == "Presentation" and not existing and not phone_share:
                 ocr = slide_text(temp, ext)
             if kind == "Image" and not existing and not phone_share:

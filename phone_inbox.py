@@ -6,7 +6,6 @@ from ctypes import wintypes
 import os
 import threading
 import time
-from tkinter import simpledialog
 
 from messaging import TelegramClient, TelegramError, TelegramInbox
 
@@ -71,6 +70,7 @@ class PhoneInbox:
 
     def pair(self):
         if self.bot is None:
+            from tkinter import simpledialog
             token=os.environ.get("PIP_TELEGRAM_TOKEN") or simpledialog.askstring(
                 "Connect Telegram","Paste the token from your own @BotFather bot.",show="*",parent=self.app.root)
             if not token:
