@@ -84,3 +84,41 @@ private func rejected(_ operation: () throws -> Void) throws {
     }
     try require(try reopened.items().isEmpty && deliveries.count == 2 && reopened.lastDelivery(a) != nil && reopened.lastDelivery(b) == nil, "Delivery receipt failed")
 }
+
+/// Answers Pip's capture uploads with a chosen HTTP status per content type, like a paired laptop.
+private final class StubLaptop: URLProtocol {
+    static var statuses = [String: Int]()
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "192.168.1.9" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let status = Self.statuses[request.value(forHTTPHeaderField: "Content-Type") ?? ""] ?? 201
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@MainActor func checkRefusedCapture(at root: URL) async throws {
+    URLProtocol.registerClass(StubLaptop.self)
+    defer { URLProtocol.unregisterClass(StubLaptop.self); StubLaptop.statuses = [:] }
+    let pairing = "http://192.168.1.9:47632/capture/owner-A"
+    let a = Bridge.destination(pairing)!
+    let queue = CaptureQueue(root: root.appendingPathComponent("refused"))
+    StubLaptop.statuses = ["image/heic": 415]
+    let link = try queue.enqueue(Data("https://example.org/hinge".utf8), type: "text/plain", reason: "", destination: a)
+    let unreadable = try queue.enqueue(Data([0, 0, 0, 24]), type: "image/heic", reason: "Wrong format", destination: a)
+    let photo = try queue.enqueue(Data([0xff, 0xd8, 0xff]), type: "image/jpeg", reason: "Measure the slot", destination: a)
+    try await queue.sendPending(pairing: pairing)
+    try require(try queue.items().isEmpty, "A capture the laptop refused blocked the captures queued with it")
+    try require(queue.refused(unreadable) && !queue.refused(link) && !queue.refused(photo), "The wrong capture was set aside")
+    try require(queue.refusedCount(a) == 1 && queue.lastDelivery(a) != nil, "The refused capture was not reported")
+    // A busy or unreachable laptop is not a refusal: the capture stays queued for the next retry.
+    StubLaptop.statuses = ["text/plain": 503]
+    let waiting = try queue.enqueue(Data("Order brass hinges".utf8), type: "text/plain", reason: "", destination: a)
+    do { try await queue.sendPending(pairing: pairing); throw PhoneError.message("A busy laptop acknowledged a capture.") }
+    catch is URLError {}
+    try require(queue.contains(waiting) && !queue.refused(waiting), "A busy laptop's capture was set aside")
+    try queue.discardRefused(a)
+    try require(queue.refusedCount(a) == 0 && !queue.refused(unreadable) && queue.contains(waiting), "Removing refused captures failed")
+}

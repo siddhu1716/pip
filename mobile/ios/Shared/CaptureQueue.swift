@@ -53,6 +53,27 @@ struct CaptureQueue {
         FileManager.default.fileExists(atPath: root.appendingPathComponent(id.uuidString).path)
     }
 
+    private var refusedFolder: URL { root.appendingPathComponent("Refused", isDirectory: true) }
+
+    func refused(_ id: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: refusedFolder.appendingPathComponent(id.uuidString).path)
+    }
+
+    private func refusedItems(_ destination: String?) -> [URL] {
+        guard let destination,
+              let folders = try? FileManager.default.contentsOfDirectory(at: refusedFolder, includingPropertiesForKeys: nil) else { return [] }
+        return folders.filter { folder in
+            let item = try? JSONDecoder().decode(PhoneCapture.self, from: Data(contentsOf: folder.appendingPathComponent("item.json")))
+            return item?.destination == destination
+        }
+    }
+
+    func refusedCount(_ destination: String?) -> Int { refusedItems(destination).count }
+
+    func discardRefused(_ destination: String?) throws {
+        for folder in refusedItems(destination) { try FileManager.default.removeItem(at: folder) }
+    }
+
     private func folder(_ item: PhoneCapture) -> URL { root.appendingPathComponent(item.id.uuidString) }
 
     func items() throws -> [PhoneCapture] {
@@ -85,7 +106,13 @@ struct CaptureQueue {
         for item in try items() where item.destination == destination {
             try Task.checkCancellation()
             let data = try Data(contentsOf: folder(item).appendingPathComponent("body"), options: .mappedIfSafe)
-            try await send(item, data)
+            do { try await send(item, data) }
+            catch is CaptureRefused {
+                // Retrying cannot succeed. Set the capture aside so the ones after it still reach the laptop.
+                try FileManager.default.createDirectory(at: refusedFolder, withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: folder(item), to: refusedFolder.appendingPathComponent(item.id.uuidString))
+                continue
+            }
             try JSONEncoder().encode(Date()).write(to: root.appendingPathComponent(".last-" + destination), options: .atomic)
             try FileManager.default.removeItem(at: folder(item))
         }

@@ -30,10 +30,16 @@ enum Bridge {
         if !note.isEmpty { req.setValue(Data(note.utf8).base64EncodedString(), forHTTPHeaderField:"X-Pip-Note") }
         let (output, response) = try await URLSession.shared.upload(for: req, from: data, delegate: LocalOnly())
         let expected = action.hasPrefix("focus:") ? 202 : action == "capture" ? 201 : 200
-        guard (response as? HTTPURLResponse)?.statusCode == expected else { throw URLError(.badServerResponse) }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == expected else {
+            if action == "capture" && [400, 411, 413, 415].contains(status) { throw CaptureRefused(status: status) }
+            throw URLError(.badServerResponse)
+        }
         return String(decoding: output, as: UTF8.self)
     }
 }
+/// The laptop answered that it cannot accept this capture, so sending it again would fail the same way.
+struct CaptureRefused: Error { let status: Int }
 private final class LocalOnly: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }

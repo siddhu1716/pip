@@ -4,6 +4,7 @@ import SwiftUI
     static let shared = CaptureDelivery()
     @Published var pending = 0
     @Published var other = 0
+    @Published var refused = 0
     @Published var last: Date?
     @Published var message = ""
     private var working = false
@@ -22,7 +23,13 @@ import SwiftUI
             let destination = Bridge.destination()
             pending = items.filter { $0.destination == destination }.count
             other = items.count - pending
+            refused = queue.refusedCount(destination)
             last = queue.lastDelivery(destination)
         } catch { message = error.localizedDescription }
+    }
+
+    func discardRefused() async {
+        do { try CaptureQueue.shared().discardRefused(Bridge.destination()) } catch { message = error.localizedDescription }
+        await refresh()
     }
 }

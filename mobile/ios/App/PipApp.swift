@@ -130,6 +130,11 @@ struct Companion: View {
                     if delivery.other > 0 { Text("Other captures are waiting for their original laptop.") }
                     if let last = delivery.last { LabeledContent("Last delivered", value: last.formatted()) }
                     if !delivery.message.isEmpty { Text(delivery.message) }
+                    if delivery.refused > 0 {
+                        Text(delivery.refused == 1 ? "Your laptop couldn’t save 1 capture." : "Your laptop couldn’t save \(delivery.refused) captures.")
+                        Text("Share a PNG or JPEG photo, an MP4 or MOV video, or a link.").foregroundStyle(.secondary)
+                        Button("Remove refused captures", role: .destructive) { Task { await delivery.discardRefused() } }
+                    }
                     if delivery.pending > 0 { Button("Retry delivery") { Task { await delivery.refresh() } } }
                 }
                 .listRowBackground(Color("PipCard"))
@@ -151,7 +156,8 @@ struct Companion: View {
                     text = ""
                     response = "Capture queued on this iPhone."
                     await delivery.refresh()
-                    if !queue.contains(id) { response = "Saved on your laptop." }
+                    if queue.refused(id) { response = "Your laptop couldn’t save this." }
+                    else if !queue.contains(id) { response = "Saved on your laptop." }
                 } else { response = try await Bridge.send(action, data: Data(text.utf8)) }
             } catch { response = error.localizedDescription }
         }

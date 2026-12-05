@@ -6,6 +6,7 @@ import Foundation
         defer { try? FileManager.default.removeItem(at: root) }
         try await checkPhoneOwners(at: root)
         try await checkCaptureRetry(at: root)
-        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect and capture retry.")
+        try await checkRefusedCapture(at: root)
+        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect, capture retry and refused captures.")
     }
 }

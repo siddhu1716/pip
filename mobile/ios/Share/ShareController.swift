@@ -23,9 +23,10 @@ final class ShareController: SLComposeServiceViewController {
                 let pairing = Bridge.defaults.string(forKey: "pair") ?? ""
                 let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
                 try? await queue.sendPending(pairing: pairing)
-                let pending = queue.contains(id)
-                let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Saved on your laptop",
-                    message: pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
+                let refused = queue.refused(id), pending = queue.contains(id)
+                let notice = UIAlertController(title: refused ? "Your laptop couldn’t save this" : pending ? "Saved on this iPhone" : "Saved on your laptop",
+                    message: refused ? "Share a PNG or JPEG photo, an MP4 or MOV video, or a link." :
+                        pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
                 notice.view.tintColor = UIColor(named: "PipAccent")
                 notice.addAction(UIAlertAction(title: "Done", style: .default) { _ in self.extensionContext?.completeRequest(returningItems: nil) })
                 view.isUserInteractionEnabled = true

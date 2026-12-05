@@ -7,5 +7,6 @@ final class PhoneTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         try await checkPhoneOwners(at: root)
         try await checkCaptureRetry(at: root)
+        try await checkRefusedCapture(at: root)
     }
 }
