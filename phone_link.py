@@ -148,6 +148,9 @@ def main(args=None):
         return 2
     try:
         link = PhoneLink(Path(opt.profile), host, opt.port)
+    except ImportError as missing:
+        reply({"error": f"This computer's Python is missing {missing.name}, which Pip needs to receive from phones."})
+        return 2
     except OSError:
         reply({"error": f"Pip couldn't receive on {host}:{opt.port}. Another app may be using that port."})
         return 2

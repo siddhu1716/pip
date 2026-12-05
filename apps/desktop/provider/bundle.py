@@ -46,7 +46,7 @@ def bundle(dest):
     # Copy wheel records, including their licenses and data. The Claude executable
     # bundled for starting agents is unnecessary for the SDK's local list API.
     packages = dest / "packages"
-    pending = [(name, "") for name in ("claude-agent-sdk", "PyYAML", "sherpa-onnx")]
+    pending = [(name, "") for name in ("claude-agent-sdk", "PyYAML", "sherpa-onnx", "cryptography")]
     seen = set()
     copied = set()
     while pending:

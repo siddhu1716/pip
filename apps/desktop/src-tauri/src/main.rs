@@ -13,6 +13,7 @@ mod assistant_setup;
 mod companion;
 mod continuity;
 mod gmail;
+mod phone_link;
 mod provider_watch;
 mod router;
 mod sessions;
@@ -188,6 +189,8 @@ fn main() {
             let library = Arc::clone(&desk.library);
             read_text_in_background(Arc::clone(&library));
             app.manage(Mutex::new(desk));
+            app.manage(phone_link::PhoneLink::default());
+            phone_link::resume(app.handle().clone());
             app.manage(whisper::SpeechWorkers::default());
             app.manage(sessions::Sessions::new(
                 &profile,
@@ -233,6 +236,10 @@ fn main() {
             continuity::search_legacy_items,
             continuity::search_phone_items,
             continuity::open_phone_item,
+            phone_link::phone_link_state,
+            phone_link::set_phone_link,
+            phone_link::pair_phone,
+            phone_link::remove_phone,
             continuity::open_legacy_original,
             continuity::open_legacy_link,
             continuity::work_state,

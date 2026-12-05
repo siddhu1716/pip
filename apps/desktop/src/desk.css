@@ -92,6 +92,14 @@ button:disabled { cursor: default; }
 .file-choice .choose-button { max-width: 100%; }
 .capture-card label { display: block; margin: 16px 0 5px; color: var(--ink); font-weight: 650; font-size: .88rem; }
 .capture-card label .optional { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .78rem; }
+.phone-link { margin-bottom: 18px; }
+.phone-link .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.phone-link .pairing { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 8px; }
+.phone-link .pairing img { width: 240px; height: 240px; padding: 8px; border-radius: 12px; background: #fff; }
+.phone-link .pairing > div { flex: 1 1 240px; }
+.phone-link ul { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.phone-link li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.phone-link li .actions { margin-top: 0; }
 .capture-card input, .capture-card textarea, .search-field {
   display: block; width: 100%; background: #fff; border: 1px solid #84947f; border-radius: 8px; color: var(--ink);
 }

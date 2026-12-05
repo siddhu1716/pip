@@ -4,6 +4,12 @@
 
 Pip stores incoming learning material on the paired laptop. **AIML** is the default collection. A phone sends a file, caption or link. Open **Phone inbox** in Pip Desk, search for a word from the item, then choose **Open original** or **Open link**. Use **Refresh inbox** to load new arrivals while this view is open.
 
+### Pair your phone with Pip Desk
+
+In **Phone inbox**, choose **Receive from phones**, then **Pair a phone**. Scan the code with the phone's camera to open the Pip app and pair. You can also copy the link into Pip on the phone. After that, **Share → Save to Pip** on the phone sends a screenshot, photo, link, MP4 or MOV straight to this laptop. A note is optional. Captures arrive as **Phone app** in the Phone inbox, and their text is read on the laptop afterwards.
+
+The phone and laptop must be on the same home or office network. The Desk receives on the laptop's private address at port 47634 only while **Receive from phones** is on, and it turns receiving back on when it next starts. The connection is HTTPS. The phone trusts only the certificate named in the code it scanned. A code works once and expires after five minutes. A laptop pairs up to three phones, and **Remove** ends a phone's access immediately. Windows includes the Python runtime for the receiver. A Mac needs Python 3.12 with the Mac desktop requirements, as for the setup below.
+
 ### One-time setup
 
 Desk 0.3.1 includes the phone receiver. Run `status` to check the laptop's local screenshot OCR and clip transcription dependencies before sending an attachment.

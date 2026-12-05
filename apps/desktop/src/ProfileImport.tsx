@@ -80,7 +80,7 @@ export function ImportedLibrary({ revision, fromPhone = false }: { revision: num
       : items === null ? <p className="working" role="status">Looking for saves…</p>
       : items.length ? <div className="results">{items.map(item => <ImportedSave key={item.importId + ":" + item.id} item={item} query={query} fromPhone={fromPhone} />)}</div>
       : <div className="empty-state" role="status"><h3>{fromPhone ? "No matching phone shares" : "No imported saves found"}</h3>
-        <p>{query.trim() ? "Try another detail from the item." : fromPhone ? "Send a file or link to your paired Pip chat." : "Choose an old Pip profile to bring your saves here."}</p></div>}
+        <p>{query.trim() ? "Try another detail from the item." : fromPhone ? "Share a screenshot or link to Pip from your phone." : "Choose an old Pip profile to bring your saves here."}</p></div>}
     {fromPhone && <button type="button" className="choose-button" onClick={() => setRetry(x => x + 1)}>Refresh inbox</button>}
   </section>;
 }

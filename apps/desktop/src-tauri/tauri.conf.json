@@ -32,6 +32,12 @@
     "active": true,
     "resources": {
       "../../../phone_memory.py": "phone/phone_memory.py",
+      "../../../phone_link.py": "phone/phone_link.py",
+      "../../../endpoint_server.py": "phone/endpoint_server.py",
+      "../../../endpoint_store.py": "phone/endpoint_store.py",
+      "../../../endpoint_tls.py": "phone/endpoint_tls.py",
+      "../../../phone_inbox.py": "phone/phone_inbox.py",
+      "../../../macos/credentials.py": "phone/macos/credentials.py",
       "../../../phone_learning.py": "phone/phone_learning.py",
       "../../../imessage_inbox.py": "phone/imessage_inbox.py",
       "../../../messaging.py": "phone/messaging.py",

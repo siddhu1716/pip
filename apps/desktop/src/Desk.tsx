@@ -8,6 +8,7 @@ import { Day, useDay } from "./Day";
 import type {Kind} from "./Day";
 import { Files } from "./Files";
 import { ImportedLibrary, ImportedSave, ProfileImport } from "./ProfileImport";
+import { PhoneLink } from "./PhoneLink";
 import { profile } from "./work";
 import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
@@ -272,7 +273,7 @@ export function Desk() {
           {view === "Screenshots" && <SavedLibrary query={query} setQuery={setQuery} revision={revision} />}
         </div>
         {view === "Project work" && <ProjectWork />}
-        {view === "Phone inbox" && <ImportedLibrary revision={0} fromPhone />}
+        {view === "Phone inbox" && <><PhoneLink /><ImportedLibrary revision={0} fromPhone /></>}
         {view === "Profile import" && <ProfileImport />}
         {view === "My day" && <Day {...day} initial={dayDraft}/>}
         {view === "Files" && <Files initial={fileQuery.query} onlyPhotos={fileQuery.photos}/>}
