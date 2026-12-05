@@ -5,6 +5,10 @@ on:
     paths:
       - 'mobile/android/**'
       - '.github/workflows/android-ui.yml'
+      - 'phone_link.py'
+      - 'endpoint_server.py'
+      - 'endpoint_store.py'
+      - 'endpoint_tls.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +42,11 @@ jobs:
         with:
           name: Pip-Android-debug
           path: package
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the laptop receiver's TLS dependency
+        run: python3 -m pip install "cryptography>=44,<50"
       - name: Allow the emulator to use hardware acceleration
         run: sudo chmod 666 /dev/kvm
       - name: Exercise home, capture and the Android share sheet

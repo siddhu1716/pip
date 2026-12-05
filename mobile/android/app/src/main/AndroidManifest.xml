@@ -1,10 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.pip.companion" android:versionCode="2" android:versionName="0.2.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="Pip" android:icon="@mipmap/pip_launcher" android:roundIcon="@mipmap/pip_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="true">
+  <application android:label="Pip" android:icon="@mipmap/pip_launcher" android:roundIcon="@mipmap/pip_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar"   android:allowBackup="false" android:usesCleartextTraffic="false">
     <activity android:name=".PipActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/*"/><data android:mimeType="image/png"/><data android:mimeType="image/jpeg"/><data android:mimeType="video/mp4"/></intent-filter>
+        <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/*"/><data android:mimeType="image/png"/><data android:mimeType="image/jpeg"/><data android:mimeType="video/mp4"/><data android:mimeType="video/quicktime"/></intent-filter>
+        <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="pip" android:host="pair"/></intent-filter>
     </activity>
   </application>
 </manifest>

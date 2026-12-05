@@ -1,18 +1,20 @@
 """Check the installed companion on a disposable emulator and save its rendered screens."""
-import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from queue import Queue
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from devices import phone_bridge
 
 PACKAGE = "app.pip.companion"
 ACTIVITY = PACKAGE + "/.PipActivity"
+HOW_TO_PAIR = "On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code."
+OLD_LINK = ("This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone inbox, "
+            "then Pair a phone, and scan the new code.")
 
 
 def adb(*args):
@@ -53,39 +55,50 @@ def start(*args):
     adb("shell", "am", "start", "-W", "-n", ACTIVITY, *args)
 
 
-def verify_paired_share():
-    received = Queue()
-    overview = {"companion": "Pip", "docked": False, "mood": "idle", "saved": 0,
-                "focus": False, "project": "", "next": ""}
-    bridge = phone_bridge(
-        "127.0.0.1", 0, "emulator-test", lambda active: None,
-        capture=lambda path: received.put(path.read_bytes()),
-        companion=lambda action, body: json.dumps(overview),
-    )
-    try:
-        start()
-        tap(screen(None, "EditText"))
-        # The emulator's 10.0.2.2 routes to loopback on the CI host.
-        address = f"http://10.0.2.2:{bridge.server_port}/capture/emulator-test"
-        adb("shell", "input", "text", address)
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        tap(screen("Connect / refresh status", "Button", scroll=True))
-        screen("Connected · idle\n0 saved items · Focus off")
-        start("-a", "android.intent.action.SEND", "-t", "text/plain",
-              "--es", "android.intent.extra.TEXT", "Training-notes")
-        screen("Training-notes", "EditText")
-        tap(screen("Save to Pip", "Button", scroll=True))
-        assert received.get(timeout=15) == b"Training-notes"
-        screen("Saved on your laptop.")
-    finally:
-        bridge.shutdown()
-        bridge.server_close()
+def laptop(home):
+    """Pip Desk's phone receiver, run in this process."""
+    if sys.platform not in ("win32", "darwin"):
+        import phone_inbox
+        # The laptop keeps its TLS key's password in DPAPI or the Keychain. The Linux runner has neither.
+        phone_inbox.protect = lambda value, decrypt=False: value
+    from phone_link import PhoneLink
+    return PhoneLink(home, "127.0.0.1", 0)
+
+
+def verify_paired_share(folder):
+    from saved_items import SavedItems
+
+    with tempfile.TemporaryDirectory() as tmp:
+        link = laptop(Path(tmp))
+        try:
+            invite = dict(parse_qsl(urlsplit(link.invite("Emulator")["link"]).query))
+            # The emulator's 10.0.2.2 routes to loopback on the CI host. The pin doesn't depend on the address.
+            invite["u"] = f"https://10.0.2.2:{link.port}"
+            adb("shell", "am", "force-stop", PACKAGE)
+            # Quoted so the device shell keeps the link whole.
+            adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+                "-d", f"'pip://pair?{urlencode(invite)}'", PACKAGE)
+            screen(f"Paired with {invite['n']}.")
+            start("-a", "android.intent.action.SEND", "-t", "text/plain",
+                  "--es", "android.intent.extra.TEXT", "Training-notes")
+            screen("Training-notes", "EditText")
+            screen("Your laptop doesn't offer asking questions or desk focus yet.", scroll=True)
+            tap(screen("Save to Pip", "Button", scroll=True))
+            screen("Saved on your laptop.")
+            screenshot(folder, "paired-capture.png")
+            with SavedItems(Path(tmp)).connection() as db:
+                saved = db.execute("""SELECT s.source FROM saves s JOIN source_event e
+                    ON e.artefact=s.id AND e.origin='Phone app'""").fetchall()
+            assert [row["source"] for row in saved] == ["Training-notes"], [tuple(row) for row in saved]
+        finally:
+            link.stop()
 
 
 def run(apk, folder):
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Use a disposable Android emulator"
     folder.mkdir(parents=True, exist_ok=True)
     adb("install", "-r", apk)
+    adb("shell", "pm", "clear", PACKAGE)
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
     for mode, scale in [("no", "1.0"), ("yes", "1.3")]:
@@ -94,7 +107,7 @@ def run(apk, folder):
         start()
         home = screen("My Pip", "Button")
         assert home.get("selected") == "true"
-        screen("Laptop save URL")
+        screen("Pairing link")
         screenshot(folder, f"home-night-{mode}.png")
         tap(screen("Capture & chat", "Button"))
         assert screen("Capture & chat", "Button").get("selected") == "true"
@@ -103,9 +116,15 @@ def run(apk, folder):
     start("-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", "Training-notes")
     screen("Training-notes", "EditText")
     tap(screen("Save to Pip", "Button", scroll=True))
-    screen("Paste the private Wi-Fi save URL from the laptop.")
-    verify_paired_share()
-    print("Installed APK passed home, capture, unpaired recovery and delivery to the laptop bridge.")
+    screen("Pair your laptop first. " + HOW_TO_PAIR)
+    start()
+    tap(screen(None, "EditText"))
+    adb("shell", "input", "text", "http://10.0.2.2:47632/capture/emulator-test")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tap(screen("Pair", "Button", scroll=True))
+    screen(OLD_LINK)
+    verify_paired_share(folder)
+    print("Installed APK passed home, capture, unpaired recovery, old-link refusal, pinned pairing and delivery to Pip Desk.")
 
 
 if __name__ == "__main__":
