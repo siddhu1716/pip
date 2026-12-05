@@ -30,6 +30,18 @@ def serve(home,host,port,store,inbox,focus_changed):
                 inbox.display_changed.notify_all()
             super().shutdown()
 
+        def finish_request(self, request, client_address):
+            # Negotiate TLS on this connection's thread so a silent client cannot hold the accept loop.
+            request.settimeout(30)
+            try:
+                connection = tls.wrap_socket(request, server_side=True)
+            except OSError:
+                return
+            try:
+                super().finish_request(connection, client_address)
+            finally:
+                self.shutdown_request(connection)
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*unused):pass
 
@@ -170,7 +182,6 @@ def serve(home,host,port,store,inbox,focus_changed):
 
     server=PairedServer((host,port),Handler)
     try:
-        server.socket=tls.wrap_socket(server.socket,server_side=True)
         threading.Thread(target=server.serve_forever,daemon=True,name="Pip paired endpoints").start()
     except BaseException:
         server.server_close();raise

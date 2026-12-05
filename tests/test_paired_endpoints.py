@@ -51,6 +51,28 @@ class PairingTest(unittest.TestCase):
             finally:
                 app.close()
 
+    def test_a_silent_connection_cannot_hold_the_paired_endpoint(self):
+        import socket
+        import threading
+        from types import SimpleNamespace
+        from endpoint_robot import DeviceClient
+        from endpoint_server import serve
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Endpoints(Path(tmp))
+            inbox = SimpleNamespace(display_changed=threading.Condition())
+            server, cert = serve(Path(tmp), "127.0.0.1", 0, store, inbox, lambda: None)
+            # Any device on the network can open a socket and never start TLS.
+            idle = socket.create_connection(("127.0.0.1", server.server_port))
+            try:
+                phone = DeviceClient(f"https://127.0.0.1:{server.server_port}", cert)
+                peer = phone.request("pair", {"code": store.invite("Desk phone", "phone")}, timeout=5)
+                self.assertEqual(peer["role"], "phone")
+            finally:
+                idle.close()
+                server.shutdown()
+                server.server_close()
+
     def test_three_distinct_phones_one_robot_expiry_revoke_and_restart(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=Endpoints(Path(tmp))
