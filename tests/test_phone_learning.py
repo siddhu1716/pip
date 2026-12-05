@@ -255,6 +255,69 @@ class PhoneLearning(unittest.TestCase):
         self.assertEqual(load.call_count, 2)
         self.assertEqual(len(self.library.search(origin="iMessage")), 1)
 
+    def test_unsupported_imessage_is_skipped_once_and_never_holds_the_cursor(self):
+        from datetime import datetime, timedelta, timezone
+        from imessage_inbox import sync
+
+        base = dict(
+            service="iMessage", is_outbound=False, from_number="Alice", to_number="Pip"
+        )
+        page = {
+            "data": [
+                dict(base, message_handle="gif", media_url="https://example.org/a.gif"),
+                dict(base, message_handle="note", content="Remember the hinge tolerance"),
+            ],
+            "pagination": {"hasMore": False},
+        }
+        download = Mock(side_effect=ValueError("Unsupported phone attachment format."))
+        clock = datetime(2026, 2, 3, tzinfo=timezone.utc)
+        later = clock + timedelta(minutes=5)
+        with patch.dict(
+            "os.environ",
+            {"SENDBLUE_API_KEY_ID": "fixture", "SENDBLUE_API_SECRET_KEY": "fixture"},
+        ):
+            for now in (clock, later):
+                received = sync(
+                    self.library,
+                    "Alice",
+                    "Pip",
+                    fetch=lambda url, **_: page,
+                    download=download,
+                    clock=now,
+                )
+                self.assertEqual(received, 1)
+        download.assert_called_once()
+        with self.library.connection() as db:
+            cursor = db.execute(
+                "SELECT value FROM phone_preferences WHERE key='sendblue-cursor/Alice/Pip'"
+            ).fetchone()[0]
+            skipped = db.execute(
+                "SELECT body,sent_at FROM imessage_receipt WHERE save_id IS NULL"
+            ).fetchall()
+        self.assertEqual(cursor, later.isoformat())
+        self.assertEqual([tuple(row) for row in skipped], [("", "")])
+        (item,) = self.library.search(origin="iMessage")
+        self.assertEqual(item["source"], "Remember the hinge tolerance")
+
+    def test_a_busy_media_host_is_retried_but_a_missing_file_is_not(self):
+        import socket
+        from media_context import public_response
+
+        address = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))]
+        for status, expected in ((503, OSError), (429, OSError), (404, ValueError)):
+            ours, theirs = socket.socketpair()
+            self.addCleanup(theirs.close)
+            theirs.sendall(
+                f"HTTP/1.1 {status} Status\r\nContent-Length: 0\r\n\r\n".encode()
+            )
+            with (
+                patch("media_context.socket.getaddrinfo", return_value=address),
+                patch("media_context.socket.create_connection", return_value=ours),
+                self.assertRaises(expected),
+            ):
+                with public_response("http://media.example/clip", accept="*/*"):
+                    pass
+
     def test_edit_while_classifying_never_attaches_the_old_topic_to_the_new_note(self):
         from phone_learning import classify
 

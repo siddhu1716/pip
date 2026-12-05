@@ -75,7 +75,11 @@ def public_response(address, *, accept, https_only=False):
                     address = urljoin(address, response.getheader("Location") or "")
                     continue
                 if response.status != 200:
-                    raise ValueError("The remote service could not supply the requested content.")
+                    # A busy host can recover. Other statuses describe the content itself.
+                    retry = response.status == 429 or response.status >= 500
+                    raise (OSError if retry else ValueError)(
+                        "The remote service could not supply the requested content."
+                    )
                 yield response
                 return
         finally:

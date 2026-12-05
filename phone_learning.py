@@ -258,11 +258,20 @@ def receive_imessage(library, msg, sender, recipient, download, project="AIML"):
             ).fetchone()
             raise AlreadyReceived(row[0])
 
-    with tempfile.TemporaryDirectory() as directory:
-        path = download(url, Path(directory)) if url else None
-        return save_share(
-            library, "iMessage", body, project, attachment=path, receipt=receipt
-        )
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            path = download(url, Path(directory)) if url else None
+            return save_share(
+                library, "iMessage", body, project, attachment=path, receipt=receipt
+            )
+    except ValueError:
+        # Retrying cannot change an unsupported message. Keep a content-free receipt so
+        # redelivery and overlapping polls skip it without downloading it again.
+        with library.connection() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO imessage_receipt VALUES(?,?,?,NULL,'','')", key
+            )
+        raise
 
 
 class NoRedirect(HTTPRedirectHandler):

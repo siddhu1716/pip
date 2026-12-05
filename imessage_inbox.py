@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+import sys
 from urllib.parse import urlencode
 import zipfile
 
@@ -83,6 +84,7 @@ def sync(
     offset = 0
     received = 0
     errors = 0
+    rejected = 0
     while True:
         query = urlencode(
             dict(
@@ -110,14 +112,21 @@ def sync(
             try:
                 if receive_imessage(library, msg, sender, recipient, download):
                     received += 1
-            except (OSError, ValueError):
+            except OSError:
                 errors += 1
+            except ValueError:
+                rejected += 1
         more = payload.get("pagination", {}).get("hasMore", len(rows) == 50)
         if not more:
             break
         if not rows:
             raise ValueError("The iMessage provider returned an incomplete page.")
         offset += len(rows)
+    if rejected:
+        print(
+            f"Pip skipped {rejected} iMessage item(s) in an unsupported format or size.",
+            file=sys.stderr,
+        )
     if errors:
         raise OSError(
             f"{errors} iMessage item(s) could not be saved. Later items were processed. "
