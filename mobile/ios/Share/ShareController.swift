@@ -4,6 +4,10 @@ import UIKit
 import AVFoundation
 
 final class ShareController: SLComposeServiceViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.tintColor = UIColor(named: "PipAccent")
+    }
     override func isContentValid() -> Bool { true }
     override func didSelectPost() {
         guard let provider = (extensionContext?.inputItems.first as? NSExtensionItem)?.attachments?.first else {
@@ -20,8 +24,9 @@ final class ShareController: SLComposeServiceViewController {
                 let id = try queue.enqueue(content, type: mime, reason: mime == "text/plain" ? "" : note, destination: Bridge.destination(pairing))
                 try? await queue.sendPending(pairing: pairing)
                 let pending = queue.contains(id)
-                let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Delivered to your laptop",
+                let notice = UIAlertController(title: pending ? "Saved on this iPhone" : "Saved on your laptop",
                     message: pending ? "Open Pip when the laptop is reachable. Your capture will retry." : nil, preferredStyle: .alert)
+                notice.view.tintColor = UIColor(named: "PipAccent")
                 notice.addAction(UIAlertAction(title: "Done", style: .default) { _ in self.extensionContext?.completeRequest(returningItems: nil) })
                 view.isUserInteractionEnabled = true
                 present(notice, animated: true)
@@ -70,6 +75,7 @@ final class ShareController: SLComposeServiceViewController {
     private func fail(_ message:String) {
         view.isUserInteractionEnabled=true
         let alert=UIAlertController(title:"Couldn’t save to Pip",message:message,preferredStyle:.alert)
+        alert.view.tintColor = UIColor(named: "PipAccent")
         alert.addAction(UIAlertAction(title:"OK",style:.default))
         present(alert,animated:true)
     }

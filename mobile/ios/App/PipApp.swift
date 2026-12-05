@@ -12,6 +12,7 @@ import AppIntents
                 MyPip().tabItem { Label("My Pip", systemImage: "eyes") }
                 Companion().tabItem { Label("Capture & chat", systemImage: "bubble.left.and.bubble.right") }
             }
+            .tint(Color("PipAccent"))
             .environmentObject(focus)
             .task(id: phase) {
                 guard phase == .active else { return }
@@ -77,18 +78,22 @@ struct DockView: View {
                         .disabled(focus.storageFailed || focus.scanning || (!active && (!approved || count == 0)))
                     if focus.scanning { ProgressView("Waiting for dock") }
                 }
+                .listRowBackground(Color("PipCard"))
                 Section("Laptop sync") {
                     Text(focus.record.pending != nil ? "Waiting to reach your paired laptop." :
                             Bridge.destination() == nil ? "Phone focus works offline. Pair your laptop in My Pip to sync." : "No pending focus update.")
                     if focus.record.pending != nil { Button("Retry laptop sync") { Task { await focus.sync() } } }
                 }
+                .listRowBackground(Color("PipCard"))
                 if active || focus.storageFailed || focus.record.dock != nil {
                     Section {
                         Button(active || focus.storageFailed ? "Lost dock recovery" : "Replace dock", role: .destructive) { confirmRecovery = true }
                     }
+                    .listRowBackground(Color("PipCard"))
                 }
-                if !focus.message.isEmpty { Text(focus.message) }
+                if !focus.message.isEmpty { Text(focus.message).listRowBackground(Color("PipCard")) }
             }
+            .pipSurface()
             .navigationTitle("Phone focus")
             .familyActivityPicker(isPresented: $picker, selection: $selection)
             .onChange(of: selection) { _, value in
@@ -111,14 +116,15 @@ struct Companion: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Talk to Pip") {
+                Section("Send to Pip") {
                     TextField("A question, link, or thought",text:$text,axis:.vertical).lineLimit(2...5)
                     Group {
                     Button("Ask my laptop") { send("ask") }
-                    Button("Save to memory") { send("capture") }
+                    Button("Save to Pip") { send("capture") }
                     Button("Find a save") { send("search") }
                     }.disabled(busy || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
+                .listRowBackground(Color("PipCard"))
                 Section("Capture delivery") {
                     LabeledContent("Pending for this laptop", value: String(delivery.pending))
                     if delivery.other > 0 { Text("Other captures are waiting for their original laptop.") }
@@ -126,9 +132,12 @@ struct Companion: View {
                     if !delivery.message.isEmpty { Text(delivery.message) }
                     if delivery.pending > 0 { Button("Retry delivery") { Task { await delivery.refresh() } } }
                 }
-                if busy { ProgressView() }
-                if !response.isEmpty { Section { Text(response).textSelection(.enabled) } }
-            }.navigationTitle("Capture & chat")
+                .listRowBackground(Color("PipCard"))
+                if busy { ProgressView().listRowBackground(Color("PipCard")) }
+                if !response.isEmpty { Section { Text(response).textSelection(.enabled) }.listRowBackground(Color("PipCard")) }
+            }
+            .pipSurface()
+            .navigationTitle("Capture & chat")
         }
     }
     func send(_ action: String) {
@@ -142,9 +151,16 @@ struct Companion: View {
                     text = ""
                     response = "Capture queued on this iPhone."
                     await delivery.refresh()
-                    if !queue.contains(id) { response = "Delivered to your laptop." }
+                    if !queue.contains(id) { response = "Saved on your laptop." }
                 } else { response = try await Bridge.send(action, data: Data(text.utf8)) }
             } catch { response = error.localizedDescription }
         }
+    }
+}
+
+extension View {
+    /// The paper background shared with the Desk and Android. Rows use PipCard.
+    func pipSurface() -> some View {
+        scrollContentBackground(.hidden).background(Color("PipPaper"))
     }
 }

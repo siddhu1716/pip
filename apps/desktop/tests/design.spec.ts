@@ -59,6 +59,36 @@ test("dark navigation keeps its label and selection colors in sync", async ({ pa
   expect(colorsAfterSelection).toEqual(selectedColors);
 });
 
+test("iPhone uses the same palette as Android and the Desk", async () => {
+  const read = (path: string) => readFile(resolve(root, path), "utf8");
+  const android = async (folder: string) => Object.fromEntries(
+    [...(await read(`mobile/android/app/src/main/res/${folder}/colors.xml`))
+      .matchAll(/<color name="pip_(\w+)">(#[0-9a-f]{6})<\/color>/gi)]
+      .map(([, token, color]) => [token, color.toLowerCase()]),
+  );
+  const light = await android("values");
+  const dark = { ...light, ...(await android("values-night")) };
+  type Entry = { appearances?: { value: string }[]; color: { components: Record<string, string> } };
+  const iphone = async (name: string) => {
+    const { colors } = JSON.parse(await read(`mobile/ios/Shared/Palette.xcassets/${name}.colorset/Contents.json`)) as { colors: Entry[] };
+    const hex = (entry: Entry) => "#" + ["red", "green", "blue"].map(channel => {
+      const value = entry.color.components[channel];
+      const byte = value.startsWith("0x") ? parseInt(value, 16) : Math.round(parseFloat(value) * 255);
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
+    const universal = colors.find(entry => !entry.appearances)!;
+    const night = colors.find(entry => entry.appearances?.some(look => look.value === "dark")) ?? universal;
+    return [hex(universal), hex(night)];
+  };
+  expect(Object.keys(light).length).toBeGreaterThanOrEqual(8);
+  for (const token of Object.keys(light)) {
+    const name = "Pip" + token.split("_").map(part => part[0].toUpperCase() + part.slice(1)).join("");
+    expect(await iphone(name), name).toEqual([light[token], dark[token]]);
+  }
+  // Pine text is unreadable on the dark card, so the iPhone accent switches to pear.
+  expect(await iphone("PipAccent")).toEqual([light.pine, dark.pear]);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`phone pairing and Android use the same ${scheme} palette`, async ({ page }) => {
     const css = await readFile(resolve(root, "phone_web/pip-theme.css"), "utf8");

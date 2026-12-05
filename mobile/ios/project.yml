@@ -49,7 +49,7 @@ targets:
   SendToPip:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/Bridge.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift]
+    sources: [Share, Shared/Bridge.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift, Shared/Palette.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).share
