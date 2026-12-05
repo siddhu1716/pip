@@ -177,13 +177,9 @@ impl Library {
     }
 
     pub fn save_screenshot(&self, path: &Path, project: &str, reason: &str) -> Result<Screenshot> {
+        // Both are optional. An empty value records that the user didn't supply one.
         let project = project.trim();
         let reason = reason.trim();
-        if project.is_empty() || reason.is_empty() {
-            return Err(LibraryError::Input(
-                "Add a project and a reason before saving.",
-            ));
-        }
         let filename = path
             .file_name()
             .ok_or(LibraryError::Input("Pick a screenshot file."))?

@@ -21,7 +21,6 @@ fn only_the_selected_screenshot_can_be_saved_and_reopened_by_id() {
         .unwrap();
     assert_eq!(selection.filename, "prototype.png");
     assert!(block_on(save(&desk, "unknown selection", "Lamp", "brass hinge")).is_err());
-    assert!(block_on(save(&desk, &selection.token, "Lamp", "")).is_err());
     let saved = block_on(save(&desk, &selection.token, "Lamp", "brass hinge")).unwrap();
     assert!(block_on(save(&desk, &selection.token, "Lamp", "reuse")).is_err());
     drop(desk);

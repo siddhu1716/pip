@@ -99,10 +99,8 @@ fn only_complete_supported_images_and_deliberate_metadata_are_saved() {
         fs::write(&source, invalid).unwrap();
         assert!(library.save_screenshot(&source, "Desk", "reason").is_err());
     }
-    fs::write(&source, JPEG).unwrap();
-    assert!(library.save_screenshot(&source, "Desk", "   ").is_err());
-    assert!(library.save_screenshot(&source, " ", "reason").is_err());
     assert!(library.search("").unwrap().is_empty());
+    fs::write(&source, JPEG).unwrap();
     let saved = library
         .save_screenshot(&source, "Desk", "JPEG from a camera")
         .unwrap();
@@ -116,6 +114,22 @@ fn only_complete_supported_images_and_deliberate_metadata_are_saved() {
     );
     assert!(library.original("../other-project").is_err());
     assert!(library.original(&"0".repeat(64)).is_err());
+}
+
+#[test]
+fn a_screenshot_saves_without_a_project_or_note_and_is_found_by_its_file_name() {
+    let sandbox = tempdir().unwrap();
+    let library = Library::open(&sandbox.path().join("profile")).unwrap();
+    let source = sandbox.path().join("import-error.png");
+    fs::write(&source, PNG).unwrap();
+    let saved = library.save_screenshot(&source, "  ", "\n").unwrap();
+    assert_eq!((saved.project.as_str(), saved.reason.as_str()), ("", ""));
+    assert_eq!(library.search("import-error").unwrap(), vec![saved.clone()]);
+    assert_eq!(
+        library.save_screenshot(&source, "", "").unwrap().capture_id,
+        saved.capture_id
+    );
+    assert_eq!(library.search("").unwrap().len(), 1);
 }
 
 #[test]

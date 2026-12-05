@@ -91,6 +91,7 @@ button:disabled { cursor: default; }
 .choose-button:hover:not(:disabled), .result button:hover:not(:disabled) { background: #e4eddf; }
 .file-choice .choose-button { max-width: 100%; }
 .capture-card label { display: block; margin: 16px 0 5px; color: var(--ink); font-weight: 650; font-size: .88rem; }
+.capture-card label .optional { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .78rem; }
 .capture-card input, .capture-card textarea, .search-field {
   display: block; width: 100%; background: #fff; border: 1px solid #84947f; border-radius: 8px; color: var(--ink);
 }

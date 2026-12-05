@@ -46,7 +46,7 @@ function CaptureForm({ onSaved }: { onSaved: () => void }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy || !selection || !project.trim() || !reason.trim()) return;
+    if (busy || !selection) return;
     setOperation("save");
     setError("");
     setNotice("");
@@ -54,7 +54,7 @@ function CaptureForm({ onSaved }: { onSaved: () => void }) {
       const item = await library.save(selection.token, project.trim(), reason.trim());
       setSelection(null);
       setReason("");
-      setNotice(`Saved ${item.filename} to ${item.project}.`);
+      setNotice(item.project ? `Saved ${item.filename} to ${item.project}.` : `Saved ${item.filename}.`);
       onSaved();
       requestAnimationFrame(() => picker.current?.focus());
     } catch (cause) {
@@ -80,13 +80,13 @@ function CaptureForm({ onSaved }: { onSaved: () => void }) {
             {operation === "pick" ? "Choosing…" : selection ? "Change screenshot" : "Choose screenshot"}
           </button>
         </div>
-        <label htmlFor="project">Project</label>
-        <input id="project" ref={projectInput} required value={project} readOnly={saving}
+        <label htmlFor="project">Project <span className="optional" aria-hidden="true">optional</span></label>
+        <input id="project" ref={projectInput} value={project} readOnly={saving}
                placeholder="e.g. Desk lamp" onChange={e => setProject(e.target.value)} />
-        <label htmlFor="reason">Why I saved this</label>
-        <textarea id="reason" required rows={3} value={reason} readOnly={saving}
+        <label htmlFor="reason">Why I saved this <span className="optional" aria-hidden="true">optional</span></label>
+        <textarea id="reason" rows={3} value={reason} readOnly={saving}
                   placeholder="What will you want to remember?" onChange={e => setReason(e.target.value)} />
-        <button type="submit" className="save-button" disabled={busy || !selection || !project.trim() || !reason.trim()}>
+        <button type="submit" className="save-button" disabled={busy || !selection}>
           {saving ? "Saving…" : "Save screenshot"}
         </button>
         {error && <p className="feedback error" role="alert">{error}</p>}
@@ -132,10 +132,10 @@ function Result({ item, query }: { item: Screenshot; query: string }) {
   return (
     <article className="result">
       <div className="result-top">
-        <span className="project-tag">{item.project}</span>
+        {item.project && <span className="project-tag">{item.project}</span>}
         <time dateTime={savedAt.toISOString()}>{dateFormat.format(savedAt)}</time>
       </div>
-      <h3>{item.reason}</h3>
+      <h3>{item.reason || item.filename}</h3>
       <div className="provenance"><strong>{item.filename}</strong><span>{item.origin}</span></div>
       <div className="result-actions">
         {matched && matched.length > 0 && <span className="match">Matched {matched.join(" and ")}</span>}

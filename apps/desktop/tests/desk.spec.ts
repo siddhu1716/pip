@@ -26,8 +26,8 @@ test.beforeEach(async ({ page }) => {
           return item;
         }
         if (command === "search_screenshots") {
-          return rows.filter((item: { reason: string }) =>
-            item.reason.toLowerCase().includes(args.query.toLowerCase()));
+          return rows.filter((item: { filename: string; project: string; reason: string }) =>
+            [item.filename, item.project, item.reason].join("\n").toLowerCase().includes(args.query.toLowerCase()));
         }
         if (command === "open_screenshot") {
           sessionStorage.setItem("fixture.opened", args.id);
@@ -70,6 +70,20 @@ test("save a chosen screenshot with intent, reload, search and open its original
   await result.getByRole("button", { name: "Open original" }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.opened"))).toBe("capture-1");
   expect(remoteRequests).toEqual([]);
+});
+
+test("save a screenshot without a project or note, then find it by its file name", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose screenshot" }).click();
+  const form = page.getByRole("region", { name: "Save a screenshot" });
+  await expect(form.getByRole("textbox", { name: "Project", exact: true })).not.toHaveAttribute("required");
+  await form.getByRole("button", { name: "Save screenshot" }).click();
+  await expect(form.getByRole("status")).toHaveText("Saved hinge.png.");
+  await page.getByRole("searchbox", { name: "Search saved screenshots" }).fill("hinge");
+  const result = page.getByRole("article").filter({ hasText: "hinge.png" });
+  await expect(result.getByRole("heading", { name: "hinge.png" })).toBeVisible();
+  await expect(result.locator(".project-tag")).toHaveCount(0);
+  await expect(result.getByText("Matched filename")).toBeVisible();
 });
 
 test("cancel, failed writes and failed searches have recoverable states", async ({ page }) => {
