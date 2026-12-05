@@ -21,6 +21,37 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_DECODED_BYTES: u64 = 192 * 1024 * 1024;
 const MAX_SIDE: u32 = 32768;
 const COLUMNS: &str = "capture_id, id, filename, project, reason, origin, created_at";
+// Matches the filler words the phone receiver ignores in saved_items.py.
+const FILLER: &str = "a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip";
+
+/// Every remaining word must appear in `column`, in any order. Each word stays literal text.
+/// Filler words are dropped only when another word remains.
+pub(crate) fn search_words(query: &str, column: &str) -> (String, Vec<String>) {
+    let words: Vec<String> = query
+        .split_whitespace()
+        .map(|word| {
+            word.trim_matches(|c| {
+                matches!(
+                    c,
+                    '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | '(' | ')'
+                )
+            })
+            .to_lowercase()
+        })
+        .filter(|word| !word.is_empty())
+        .take(32)
+        .collect();
+    let kept: Vec<String> = words
+        .iter()
+        .filter(|word| !FILLER.split(' ').any(|filler| filler == word.as_str()))
+        .cloned()
+        .collect();
+    let words = if kept.is_empty() { words } else { kept };
+    let filter = (1..=words.len())
+        .map(|n| format!(" AND instr({column}, ?{n}) > 0"))
+        .collect();
+    (filter, words)
+}
 
 #[derive(Debug)]
 pub enum LibraryError {
@@ -186,11 +217,12 @@ impl Library {
     /// Empty search lists recent saves. Treat all user input as literal text.
     pub fn search(&self, query: &str) -> Result<Vec<Screenshot>> {
         let db = self.connect(false)?;
+        let (filter, words) = search_words(query, "search_text");
         let mut stmt = db.prepare(&format!(
-            "SELECT {COLUMNS} FROM captures WHERE instr(search_text, ?1) > 0
+            "SELECT {COLUMNS} FROM captures WHERE 1{filter}
              ORDER BY created_at DESC, capture_id DESC LIMIT 100"
         ))?;
-        let rows = stmt.query_map([query.trim().to_lowercase()], read_capture)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(&words), read_capture)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 

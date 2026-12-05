@@ -67,6 +67,13 @@ fn import_a_consistent_profile_then_retry_and_undo_without_losing_new_work() {
     let library = Library::open(&to).unwrap();
     let found = library.search_legacy_items("brass hinge").unwrap();
     assert_eq!(found.len(), 1);
+    assert_eq!(
+        library
+            .search_legacy_items("the hinge, brass?")
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(found[0].id, digest(PNG));
     assert_eq!(found[0].origins.len(), 2);
     assert_eq!(found[0].analysis, "Blue arm");

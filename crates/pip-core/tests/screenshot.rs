@@ -166,6 +166,33 @@ fn interrupted_save_rolls_back_the_original_and_retry_succeeds() {
 }
 
 #[test]
+fn a_save_is_found_by_its_words_in_any_order() {
+    let sandbox = tempdir().unwrap();
+    let source = sandbox.path().join("trace.png");
+    fs::write(&source, PNG).unwrap();
+    let library = Library::open(&sandbox.path().join("profile")).unwrap();
+    let saved = library
+        .save_screenshot(
+            &source,
+            "Pip",
+            "Python ModuleNotFoundError when importing torch",
+        )
+        .unwrap();
+    for query in [
+        "torch python",
+        "that python import error?",
+        "IMPORTING Torch.",
+    ] {
+        assert_eq!(
+            library.search(query).unwrap(),
+            vec![saved.clone()],
+            "{query}"
+        );
+    }
+    assert!(library.search("python import rust").unwrap().is_empty());
+}
+
+#[test]
 fn starting_the_screenshot_library_leaves_both_legacy_formats_untouched() {
     let profile = tempdir().unwrap();
     let paths = ["journal.sqlite", "library.sqlite3"].map(|name| profile.path().join(name));

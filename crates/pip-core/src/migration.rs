@@ -358,11 +358,12 @@ impl Library {
     pub fn search_legacy_items(&self, query: &str) -> Result<Vec<LegacyItem>> {
         let mut db = self.connect(false)?;
         let tx = db.transaction()?;
-        let mut stmt=tx.prepare("SELECT id,kind,source,title,note,project,ocr,added,visited,analysis,import_id
-              FROM legacy_items WHERE instr(search_text,?1)>0 ORDER BY julianday(added) DESC,import_id DESC,id LIMIT 100")?;
+        let (filter, words) = super::search_words(query, "search_text");
+        let mut stmt=tx.prepare(&format!("SELECT id,kind,source,title,note,project,ocr,added,visited,analysis,import_id
+              FROM legacy_items WHERE 1{filter} ORDER BY julianday(added) DESC,import_id DESC,id LIMIT 100"))?;
         let mut origins=tx.prepare("SELECT origin,recorded_at FROM legacy_origins WHERE import_id=?1 AND id=?2 ORDER BY recorded_at,origin")?;
         let mut out = Vec::new();
-        for row in stmt.query_map([query.trim().to_lowercase()], |r| {
+        for row in stmt.query_map(rusqlite::params_from_iter(&words), |r| {
             Ok((r.get::<_, i64>(10)?, item(r)?))
         })? {
             let (batch, mut data) = row?;
