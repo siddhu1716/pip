@@ -1,5 +1,9 @@
-//! Live read-only view of the paired phone library inside this Desk profile.
+//! The paired phone library inside this Desk profile. The Desk reads it in place, and
+//! its phone receiver writes captures with the rules of the Python transports.
 use super::*;
+
+mod inbox;
+pub use inbox::{Capture, PhoneInbox, Saved};
 
 pub enum PhoneTarget {
     Link(String),
