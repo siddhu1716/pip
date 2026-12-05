@@ -38,7 +38,8 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          python3 -m pip install "cryptography>=44,<50" "keyring>=25,<26"
+          # 46.0.3 matches the Desk bundle and has a universal2 wheel, so the Intel runner skips a source build.
+          python3 -m pip install "cryptography==46.0.3" "keyring>=25,<26"
           # On a Mac the receiver protects its certificate key with a Keychain item. Use a disposable keychain.
           export KEYCHAIN_PATH="$RUNNER_TEMP/pip-pairing.keychain-db"
           password="$(openssl rand -hex 24)"
