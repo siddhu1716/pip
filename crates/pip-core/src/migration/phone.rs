@@ -62,17 +62,34 @@ impl Library {
         if !query.trim().is_empty() && terms.is_empty() {
             return Ok(vec![]);
         }
-        let mut sql = format!("SELECT {FIELDS},t.topic,
+        let mut sql = format!(
+            "SELECT {FIELDS},t.topic,
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='Telegram'),
             (SELECT recorded_at FROM source_event WHERE artefact=s.id AND origin='iMessage')
-            FROM saves s JOIN phone_work w ON w.save_id=s.id LEFT JOIN phone_topic t ON t.save_id=s.id");
+            FROM "
+        );
         let mut bindings = vec![];
-        if !terms.is_empty() {
-            sql.push_str(" WHERE s.rowid IN (SELECT rowid FROM saves_fts WHERE saves_fts MATCH ?1
-                UNION SELECT s2.rowid FROM phone_topic t2 JOIN saves s2 ON t2.save_id=s2.id WHERE t2.topic=?2)");
+        if terms.is_empty() {
+            sql.push_str("saves s");
+        } else {
+            // Start from the best matches, ranked with the receiver's own field weights.
+            // A topic-only match follows the text matches.
+            sql.push_str("(SELECT hit,min(score) AS score FROM (
+                SELECT * FROM (SELECT saves_fts.rowid AS hit,bm25(saves_fts,4,5,2,2,3,1) AS score
+                    FROM saves_fts CROSS JOIN saves s2 ON s2.rowid=saves_fts.rowid
+                    CROSS JOIN phone_work w2 ON w2.save_id=s2.id
+                    WHERE saves_fts MATCH ?1 ORDER BY score,s2.added DESC,s2.rowid DESC LIMIT 100)
+                UNION ALL SELECT * FROM (SELECT s2.rowid,NULL FROM phone_topic t2 JOIN saves s2 ON s2.id=t2.save_id
+                    JOIN phone_work w2 ON w2.save_id=s2.id
+                    WHERE t2.topic=?2 ORDER BY s2.added DESC,s2.rowid DESC LIMIT 100)
+                ) GROUP BY hit) m CROSS JOIN saves s ON s.rowid=m.hit");
             bindings.extend([terms.join(" OR "), query.trim().to_lowercase()]);
         }
-        sql.push_str(" ORDER BY s.added DESC,s.rowid DESC LIMIT 100");
+        sql.push_str(" JOIN phone_work w ON w.save_id=s.id LEFT JOIN phone_topic t ON t.save_id=s.id ORDER BY ");
+        if !terms.is_empty() {
+            sql.push_str("m.score IS NULL,m.score,");
+        }
+        sql.push_str("s.added DESC,s.rowid DESC LIMIT 100");
         let mut stmt = db.prepare(&sql)?;
         let rows = stmt.query_map(rusqlite::params_from_iter(bindings), |r| {
             let mut row = item(r)?;

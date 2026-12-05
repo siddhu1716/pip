@@ -3,6 +3,43 @@ use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 
 #[test]
+fn the_best_matching_phone_share_ranks_above_newer_partial_matches() {
+    let dir = tempdir().unwrap();
+    let library = Library::open(dir.path()).unwrap();
+    let seeded = Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .args([
+            "-c",
+            r#"
+import sys
+from pathlib import Path
+from phone_learning import save_share
+from saved_items import SavedItems
+lib = SavedItems(Path(sys.argv[1]) / 'phone-inbox')
+save_share(lib, 'iMessage', 'ModuleNotFoundError: Python import error for torch', '')
+for n in range(5):
+    save_share(lib, 'iMessage', f'Cafe receipt {n} has an error in the total', '')
+"#,
+        ])
+        .arg(dir.path())
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .output()
+        .unwrap();
+    assert!(
+        seeded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&seeded.stderr)
+    );
+    let rows = library
+        .search_phone_items("that python import error")
+        .unwrap();
+    assert_eq!(rows.len(), 6);
+    assert_eq!(
+        rows[0].source,
+        "ModuleNotFoundError: Python import error for torch"
+    );
+}
+
+#[test]
 #[ignore = "100,000-share inbox benchmark, run with --ignored --nocapture"]
 fn time_opening_a_large_phone_inbox() {
     use rusqlite::Connection;
