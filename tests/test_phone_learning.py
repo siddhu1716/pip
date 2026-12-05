@@ -328,6 +328,22 @@ class PhoneLearning(unittest.TestCase):
         (item,) = self.library.search(origin="iMessage")
         self.assertEqual(item["source"], "Remember the hinge tolerance")
 
+    def test_a_message_that_only_mentions_a_web_scheme_is_kept_as_a_note(self):
+        from phone_learning import receive_imessage
+
+        text = "Proxy notes: requests to http:// fail behind the VPN"
+        msg = dict(
+            service="iMessage",
+            from_number="Alice",
+            to_number="Pip",
+            is_outbound=False,
+            message_handle="scheme-only",
+            content=text,
+        )
+        ident = receive_imessage(self.library, msg, "Alice", "Pip", Mock())
+        (item,) = self.library.search("proxy", origin="iMessage")
+        self.assertEqual((item["id"], item["kind"], item["source"]), (ident, "Note", text))
+
     def test_a_busy_media_host_is_retried_but_a_missing_file_is_not(self):
         import socket
         from media_context import public_response

@@ -151,7 +151,12 @@ class SavedItems:
         if not text or len(text) > 65536:
             raise ValueError("Send a message of 1 to 65,536 characters.")
         if re.search(r"https?://", text, re.I):
-            return self.link(text, note=note, project=project, origin=origin, on_save=on_save)
+            try:
+                split_link(text)
+            except ValueError:
+                pass  # Text that only mentions a web address stays readable as a note.
+            else:
+                return self.link(text, note=note, project=project, origin=origin, on_save=on_save)
         ident = hashlib.sha256(("note\0" + text).encode()).hexdigest()
         return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin,on_save=on_save)
 
