@@ -123,60 +123,100 @@ fn launch_named(name: &str, app: &tauri::AppHandle) -> Result<String, String> {
     }
     Err("Windows could not resolve the app.".into())
 }
+/// A personal folder Pip opens by name on both systems.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Folder {
+    Downloads,
+    Desktop,
+    Documents,
+    Pictures,
+    Music,
+    Videos,
+}
+
+impl Folder {
+    fn spoken(name: &str) -> Option<Self> {
+        Some(match name.to_lowercase().as_str() {
+            "downloads" => Self::Downloads,
+            "desktop" => Self::Desktop,
+            "documents" => Self::Documents,
+            "pictures" => Self::Pictures,
+            "music" => Self::Music,
+            "videos" | "movies" => Self::Videos,
+            _ => return None,
+        })
+    }
+    /// The name Pip says and the folder's registered shell name on Windows.
+    fn windows(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Downloads => ("Downloads", "Downloads"),
+            Self::Desktop => ("Desktop", "Desktop"),
+            Self::Documents => ("Documents", "Personal"),
+            Self::Pictures => ("Pictures", "My Pictures"),
+            Self::Music => ("Music", "My Music"),
+            Self::Videos => ("Videos", "My Video"),
+        }
+    }
+    /// The folder's name in the Mac home folder, which Pip also says.
+    fn mac(self) -> &'static str {
+        match self {
+            Self::Downloads => "Downloads",
+            Self::Desktop => "Desktop",
+            Self::Documents => "Documents",
+            Self::Pictures => "Pictures",
+            Self::Music => "Music",
+            Self::Videos => "Movies",
+        }
+    }
+}
+
+fn names_editor(name: &str) -> bool {
+    matches!(
+        name.to_lowercase().as_str(),
+        "vs code"
+            | "v s code"
+            | "v. s. code"
+            | "v.s. code"
+            | "vs. code"
+            | "vscode"
+            | "visual studio code"
+            | "code"
+    )
+}
+
 #[tauri::command(async)]
 pub fn launch_app(app: tauri::AppHandle, name: String) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() || name.len() > 100 || name.chars().any(char::is_control) {
         return Err("Say an app or folder name.".into());
     }
-    let target = name.to_lowercase();
+    let folder = Folder::spoken(name);
     if cfg!(target_os = "macos") {
         if name.starts_with('-') || name.contains(['/', '\\', ':']) {
             return Err("Say an installed app name.".into());
         }
         let mut cmd = Command::new("/usr/bin/open");
-        if let Some(folder) = [
-            "Downloads",
-            "Desktop",
-            "Documents",
-            "Pictures",
-            "Music",
-            "Movies",
-        ]
-        .iter()
-        .find(|f| f.eq_ignore_ascii_case(name))
-        {
+        let opening = if let Some(folder) = folder {
             cmd.arg(
-                PathBuf::from(env::var_os("HOME").ok_or("Home folder unavailable.")?).join(folder),
+                PathBuf::from(env::var_os("HOME").ok_or("Home folder unavailable.")?)
+                    .join(folder.mac()),
             );
+            folder.mac()
+        } else if names_editor(name) {
+            cmd.arg("-a").arg("Visual Studio Code");
+            "VS Code"
         } else {
-            let app_name = if matches!(target.as_str(), "vs code" | "vscode" | "v s code" | "code")
-            {
-                "Visual Studio Code"
-            } else {
-                name
-            };
-            cmd.arg("-a").arg(app_name);
-        }
+            cmd.arg("-a").arg(name);
+            name
+        };
         return run_child(cmd, vec![], Duration::from_secs(6))
-            .map(|_| format!("Opening {name}."))
+            .map(|_| format!("Opening {opening}."))
             .map_err(|_| format!("I couldn’t open {name} on this Mac."));
     }
     if !cfg!(windows) {
         return Err("App launching requires Windows or macOS.".into());
     }
-    if [
-        "vs code",
-        "v s code",
-        "v. s. code",
-        "v.s. code",
-        "vs. code",
-        "vscode",
-        "visual studio code",
-        "code",
-    ]
-    .contains(&target.as_str())
-    {
+    if names_editor(name) {
         let Some(executable) = editor() else {
             return launch_named("Visual Studio Code", &app);
         };
@@ -185,24 +225,70 @@ pub fn launch_app(app: tauri::AppHandle, name: String) -> Result<String, String>
             .map_err(|_| "Windows couldn’t open VS Code.")?;
         return Ok("Opening VS Code.".into());
     }
-    if let Some(folder) = [
-        "Downloads",
-        "Desktop",
-        "Documents",
-        "Pictures",
-        "Music",
-        "Videos",
-    ]
-    .into_iter()
-    .find(|f| f.eq_ignore_ascii_case(name))
-    {
+    if let Some(folder) = folder {
+        let (display, shell) = folder.windows();
         Command::new(system("../explorer.exe")?)
-            .arg(format!("shell:{folder}"))
+            .arg(format!("shell:{shell}"))
             .spawn()
             .map_err(|_| "Windows couldn’t open the folder.")?;
-        return Ok(format!("Opening {folder}."));
+        return Ok(format!("Opening {display}."));
     }
     launch_named(name, &app)
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::*;
+    const FOLDERS: [Folder; 6] = [
+        Folder::Downloads,
+        Folder::Desktop,
+        Folder::Documents,
+        Folder::Pictures,
+        Folder::Music,
+        Folder::Videos,
+    ];
+
+    #[test]
+    fn the_same_words_open_the_same_places_on_both_systems() {
+        for spoken in ["Videos", "movies"] {
+            assert_eq!(Folder::spoken(spoken), Some(Folder::Videos));
+        }
+        assert_eq!(Folder::Videos.mac(), "Movies");
+        assert_eq!(Folder::Videos.windows().0, "Videos");
+        assert_eq!(Folder::spoken("Steam"), None);
+        for spoken in [
+            "VS Code",
+            "v.s. code",
+            "V. S. Code",
+            "visual studio code",
+            "code",
+        ] {
+            assert!(names_editor(spoken), "{spoken}");
+        }
+        for folder in FOLDERS {
+            assert_eq!(Folder::spoken(folder.mac()), Some(folder));
+            assert_eq!(Folder::spoken(folder.windows().0), Some(folder));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn every_named_folder_resolves_in_the_windows_shell() {
+        let names = FOLDERS.map(|folder| folder.windows().1);
+        let script = format!(
+            "$shell = New-Object -ComObject Shell.Application; {}",
+            names
+                .map(|name| format!("[bool]$shell.NameSpace('shell:{name}')"))
+                .join("; ")
+        );
+        let output = powershell(&script).unwrap().output().unwrap();
+        let resolved = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(
+            resolved.split_whitespace().collect::<Vec<_>>(),
+            ["True"; 6],
+            "{names:?}"
+        );
+    }
 }
 fn local_project(project: &str) -> Option<&Path> {
     let path = Path::new(project);
