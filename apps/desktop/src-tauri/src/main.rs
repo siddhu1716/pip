@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use continuity::{with_library, DeskState};
 use pip_core::{Library, Screenshot};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -51,36 +52,22 @@ impl Desk {
         Ok(Some(Selection { token, filename }))
     }
 
-    fn save(&mut self, token: &str, project: &str, reason: &str) -> Result<Screenshot, String> {
-        let (_, path) = self
-            .pending
+    fn selection(&self, token: &str) -> Result<PathBuf, String> {
+        self.pending
             .as_ref()
             .filter(|(selected, _)| selected == token)
-            .ok_or("Choose the screenshot again.")?;
-        let saved = self
-            .library
-            .save_screenshot(path, project, reason)
-            .map_err(|error| error.to_string())?;
-        self.pending = None;
-        Ok(saved)
+            .map(|(_, path)| path.clone())
+            .ok_or_else(|| "Choose the screenshot again.".to_owned())
     }
 
-    fn search(&self, query: &str) -> Result<Vec<Screenshot>, String> {
-        self.library
-            .search(query)
-            .map_err(|error| error.to_string())
-    }
-
-    fn open(
-        &self,
-        id: &str,
-        viewer: impl FnOnce(&Path) -> Result<(), String>,
-    ) -> Result<(), String> {
-        let original = self
-            .library
-            .original(id)
-            .map_err(|error| error.to_string())?;
-        viewer(&original)
+    fn forget(&mut self, token: &str) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|(selected, _)| selected == token)
+        {
+            self.pending = None;
+        }
     }
 }
 
@@ -88,6 +75,36 @@ fn desk(state: &Mutex<Desk>) -> Result<MutexGuard<'_, Desk>, String> {
     state
         .lock()
         .map_err(|_| "Reopen Pip to use your library.".to_owned())
+}
+
+// Decoding, hashing and starting the viewer run outside the Desk lock, so other commands stay responsive.
+async fn save(
+    state: &Mutex<Desk>,
+    token: &str,
+    project: &str,
+    reason: &str,
+) -> Result<Screenshot, String> {
+    let path = desk(state)?.selection(token)?;
+    let (project, reason) = (project.to_owned(), reason.to_owned());
+    let saved = with_library(state, move |library| {
+        library.save_screenshot(&path, &project, &reason)
+    })
+    .await?;
+    desk(state)?.forget(token);
+    Ok(saved)
+}
+
+async fn open(
+    state: &Mutex<Desk>,
+    id: &str,
+    viewer: impl FnOnce(&Path) -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    let id = id.to_owned();
+    with_library(state, move |library| {
+        let original = library.original(&id).map_err(|error| error.to_string())?;
+        viewer(&original)
+    })
+    .await
 }
 
 #[tauri::command(async)]
@@ -99,27 +116,27 @@ fn pick_screenshot(
     desk(&state)?.picker_result(selected)
 }
 
-#[tauri::command(async)]
-fn save_screenshot(
-    state: State<'_, Mutex<Desk>>,
+#[tauri::command]
+async fn save_screenshot(
+    state: DeskState<'_>,
     token: String,
     project: String,
     reason: String,
 ) -> Result<Screenshot, String> {
-    desk(&state)?.save(&token, &project, &reason)
+    save(&state, &token, &project, &reason).await
 }
 
-#[tauri::command(async)]
-fn search_screenshots(
-    state: State<'_, Mutex<Desk>>,
+#[tauri::command]
+async fn search_screenshots(
+    state: DeskState<'_>,
     query: String,
 ) -> Result<Vec<Screenshot>, String> {
-    desk(&state)?.search(&query)
+    with_library(&state, move |library| library.search(&query)).await
 }
 
-#[tauri::command(async)]
-fn open_screenshot(state: State<'_, Mutex<Desk>>, id: String) -> Result<(), String> {
-    desk(&state)?.open(&id, pip_platform::open_original)
+#[tauri::command]
+async fn open_screenshot(state: DeskState<'_>, id: String) -> Result<(), String> {
+    open(&state, &id, pip_platform::open_original).await
 }
 
 fn main() {
