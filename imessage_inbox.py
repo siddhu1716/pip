@@ -54,6 +54,15 @@ def download_attachment(url, directory):
     return dest
 
 
+def credentials(sender, recipient):
+    if not sender.strip() or not recipient.strip() or sender == recipient:
+        raise ValueError("Select the sender and the separate receiving Pip number.")
+    return {
+        "sb-api-key-id": os.environ["SENDBLUE_API_KEY_ID"],
+        "sb-api-secret-key": os.environ["SENDBLUE_API_SECRET_KEY"],
+    }
+
+
 def sync(
     library,
     sender,
@@ -63,12 +72,7 @@ def sync(
     download=download_attachment,
     clock=None,
 ):
-    if not sender.strip() or not recipient.strip() or sender == recipient:
-        raise ValueError("Select the sender and the separate receiving Pip number.")
-    headers = {
-        "sb-api-key-id": os.environ["SENDBLUE_API_KEY_ID"],
-        "sb-api-secret-key": os.environ["SENDBLUE_API_SECRET_KEY"],
-    }
+    headers = credentials(sender, recipient)
     end = clock or datetime.now(timezone.utc)
     key = f"sendblue-cursor/{sender}/{recipient}"
     with library.connection() as db:

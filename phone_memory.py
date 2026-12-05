@@ -172,6 +172,11 @@ def main(args=None):
     if opt.command == "listen":
         from messaging import TelegramError
 
+        if opt.transport == "imessage":
+            # Setup errors stop here. The loop below only retries provider and network faults.
+            from imessage_inbox import credentials
+
+            credentials(settings["sender"], settings["recipient"])
         interval = 30 if opt.transport == "imessage" else 1
         delay = interval
         try:
@@ -179,7 +184,7 @@ def main(args=None):
                 try:
                     receive()
                     delay = interval
-                except (TelegramError, OSError):
+                except (TelegramError, OSError, ValueError, KeyError, sqlite3.OperationalError):
                     delay = min(300, max(5, delay * 2))
                     print(
                         f"Receiver unavailable. Retrying in {delay} seconds.",

@@ -129,6 +129,35 @@ class PhoneLearning(unittest.TestCase):
             self.library.search("gradient", topic="training")[0]["id"], ident
         )
 
+    def test_imessage_listener_survives_garbled_replies_but_not_missing_setup(self):
+        import os
+        from phone_memory import main
+
+        profile = ["--profile", str(self.home)]
+        main([*profile, "setup", "--sender", "Alice", "--recipient", "Pip"])
+        unset = {k: v for k, v in os.environ.items() if not k.startswith("SENDBLUE_")}
+        with (
+            patch.dict("os.environ", unset, clear=True),
+            patch("phone_memory.time.sleep") as sleep,
+            self.assertRaises(KeyError),
+        ):
+            main([*profile, "listen", "imessage"])
+        sleep.assert_not_called()
+        # A captive portal answers with a web page. A provider fault can omit a field.
+        replies = Mock(
+            side_effect=[ValueError("Expecting value"), KeyError("data"), 0, KeyboardInterrupt]
+        )
+        with (
+            patch.dict(
+                "os.environ",
+                {"SENDBLUE_API_KEY_ID": "fixture", "SENDBLUE_API_SECRET_KEY": "fixture"},
+            ),
+            patch("imessage_inbox.sync", replies),
+            patch("phone_memory.time.sleep"),
+        ):
+            self.assertEqual(main([*profile, "listen", "imessage"]), {"receiving": False})
+        self.assertEqual(replies.call_count, 4)
+
     def test_imessage_retries_without_loading_attachment_twice(self):
         from phone_learning import receive_imessage
 
