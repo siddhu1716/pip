@@ -133,6 +133,31 @@ fn a_screenshot_saves_without_a_project_or_note_and_is_found_by_its_file_name() 
 }
 
 #[test]
+fn words_read_from_a_screenshot_find_every_save_of_it() {
+    let sandbox = tempdir().unwrap();
+    let library = Library::open(&sandbox.path().join("profile")).unwrap();
+    let source = sandbox.path().join("capture.png");
+    fs::write(&source, PNG).unwrap();
+    let plain = library.save_screenshot(&source, "", "").unwrap();
+    let noted = library
+        .save_screenshot(&source, "Pip", "fix later")
+        .unwrap();
+    assert_eq!(
+        library.originals_without_text(10).unwrap(),
+        vec![PNG_ID.to_owned()]
+    );
+    library
+        .set_text(PNG_ID, "ModuleNotFoundError: No module named 'Requests'")
+        .unwrap();
+    assert!(library.originals_without_text(10).unwrap().is_empty());
+    let found = library.search("requests modulenotfounderror").unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(found.contains(&plain) && found.contains(&noted));
+    // Words can come from the note and from the image.
+    assert_eq!(library.search("requests later").unwrap(), vec![noted]);
+}
+
+#[test]
 fn oversized_inputs_are_rejected_before_storage() {
     let sandbox = tempdir().unwrap();
     let library = Library::open(&sandbox.path().join("profile")).unwrap();

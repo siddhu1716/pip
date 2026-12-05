@@ -4,6 +4,7 @@ use continuity::{with_library, DeskState};
 use pip_core::{Library, Screenshot};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
@@ -107,6 +108,43 @@ async fn open(
     .await
 }
 
+/// Reads the words in saved screenshots that have none recorded yet. Returns how many it read.
+fn read_saved_text(library: &Library, read: impl Fn(&[u8]) -> Result<String, String>) -> usize {
+    let Ok(ids) = library.originals_without_text(500) else {
+        return 0;
+    };
+    let mut count = 0;
+    for id in ids {
+        let Ok(image) = library.original_bytes(&id) else {
+            continue;
+        };
+        match read(&image) {
+            Ok(text) => count += usize::from(library.set_text(&id, &text).is_ok()),
+            // No reader now, for example without an OCR language. The next save tries again.
+            Err(_) => break,
+        }
+    }
+    count
+}
+
+/// One reader at a time. A request while it runs makes it check again when it finishes.
+fn read_text_in_background(library: Arc<Library>) {
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+    static AGAIN: AtomicBool = AtomicBool::new(false);
+    AGAIN.store(true, Ordering::SeqCst);
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || loop {
+        AGAIN.store(false, Ordering::SeqCst);
+        read_saved_text(&library, pip_platform::screenshot_text);
+        RUNNING.store(false, Ordering::SeqCst);
+        if !AGAIN.load(Ordering::SeqCst) || RUNNING.swap(true, Ordering::SeqCst) {
+            break;
+        }
+    });
+}
+
 #[tauri::command(async)]
 fn pick_screenshot(
     window: WebviewWindow,
@@ -123,7 +161,9 @@ async fn save_screenshot(
     project: String,
     reason: String,
 ) -> Result<Screenshot, String> {
-    save(&state, &token, &project, &reason).await
+    let saved = save(&state, &token, &project, &reason).await?;
+    read_text_in_background(Arc::clone(&desk(&state)?.library));
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -146,6 +186,7 @@ fn main() {
             let profile = app.path().app_data_dir()?;
             let desk = Desk::new(&profile)?;
             let library = Arc::clone(&desk.library);
+            read_text_in_background(Arc::clone(&library));
             app.manage(Mutex::new(desk));
             app.manage(whisper::SpeechWorkers::default());
             app.manage(sessions::Sessions::new(

@@ -2,7 +2,21 @@ use std::path::{Path, PathBuf};
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
 #[cfg(windows)]
+mod windows_ocr;
+#[cfg(windows)]
 mod windows_viewer;
+
+/// Reads the words in a PNG or JPEG with the operating system's text recognition.
+/// An error means no reader is available now. The Mac reader is not implemented yet.
+pub fn screenshot_text(image: &[u8]) -> Result<String, String> {
+    #[cfg(windows)]
+    return windows_ocr::read(image);
+    #[cfg(not(windows))]
+    {
+        let _ = image;
+        Err("Searching the words in screenshots isn't available on this Mac yet.".into())
+    }
+}
 
 pub fn open_codex_thread(id: &str) -> Result<(), String> {
     tauri_plugin_opener::open_url(format!("codex://threads/{id}"), None::<&str>)

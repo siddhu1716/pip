@@ -4,6 +4,8 @@ For the Windows 0.2 import, checkpoint and focus workflow, see the [Windows guid
 
 Open **Pip Desk**, choose a PNG or JPEG and choose **Save screenshot**. A project and a note about why you saved it are optional. Add them when they will help you find the screenshot later. For example, keep a photo in “Desk lamp” with the note “Remember the brass retaining hinge”. You can now quit Pip and move the file you originally chose. Reopen Pip offline, search for “retaining hinge” and choose **Open original**. A screenshot saved without a note is found by its filename. The result shows your project and note when you gave them, the original filename, source and capture time.
 
+On Windows, the Desk also reads the words in each saved screenshot on this computer after saving it, so you can find an uncaptioned screenshot of a Python error by searching for “python import error”. The words stay in the local library and are deleted with the original. Earlier saves are read when the Desk starts. Reading takes about 65 ms per phone-sized screenshot after the first, which takes about 0.2 s. It needs a Windows OCR language, which English Windows installs include. The Mac reader is not implemented yet.
+
 Both platforms use the same React interface and Rust library. The Sprint 0 Desk has its own local profile under the app identifier `app.pipcompanion.desk`. SQLite stores the original image bytes with the capture in one transaction. Repeated saves can attach different reasons to the same bytes. Opening an original gives the system image viewer a locally verified copy. This is the first screenshot workflow. Legacy import, checkpoint and focus have separate Sprint 0 acceptance cases.
 
 ## Install or build

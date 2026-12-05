@@ -21,6 +21,12 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_DECODED_BYTES: u64 = 192 * 1024 * 1024;
 const MAX_SIDE: u32 = 32768;
 const COLUMNS: &str = "capture_id, id, filename, project, reason, origin, created_at";
+// Words read from each saved original. Additive: dropping the table restores the earlier library.
+const TEXT_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS original_text(
+    id TEXT PRIMARY KEY REFERENCES originals(id) ON DELETE CASCADE,
+    search_text TEXT NOT NULL)";
+// A capture's own fields plus any words read from its original.
+const SEARCHABLE: &str = "(captures.search_text || char(10) || coalesce((SELECT t.search_text FROM original_text t WHERE t.id = captures.id), ''))";
 // Matches the filler words the phone receiver ignores in saved_items.py.
 const FILLER: &str = "a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip";
 
@@ -160,6 +166,7 @@ impl Library {
             tx.pragma_update(None, "user_version", 2)?;
         }
         tx.execute_batch(companion::SCHEMA)?;
+        tx.execute_batch(TEXT_SCHEMA)?;
         migration::cleanup(&library.root, &tx)?;
         tx.commit()?;
         Ok(library)
@@ -213,7 +220,7 @@ impl Library {
     /// Empty search lists recent saves. Treat all user input as literal text.
     pub fn search(&self, query: &str) -> Result<Vec<Screenshot>> {
         let db = self.connect(false)?;
-        let (filter, words) = search_words(query, "search_text");
+        let (filter, words) = search_words(query, SEARCHABLE);
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM captures WHERE 1{filter}
              ORDER BY created_at DESC, capture_id DESC LIMIT 100"
@@ -222,8 +229,33 @@ impl Library {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Only a saved content ID can select a file for the operating system's viewer.
-    pub fn original(&self, id: &str) -> Result<PathBuf> {
+    /// Saved originals whose words haven't been read yet, most recently saved first.
+    pub fn originals_without_text(&self, limit: u32) -> Result<Vec<String>> {
+        let db = self.connect(false)?;
+        let mut stmt = db.prepare(
+            "SELECT id FROM captures c WHERE NOT EXISTS (SELECT 1 FROM original_text t WHERE t.id = c.id)
+             GROUP BY id ORDER BY max(created_at) DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Records the words read from a saved original. Every save of that original can then be found by them.
+    pub fn set_text(&self, id: &str, text: &str) -> Result<()> {
+        self.connect(false)?.execute(
+            "INSERT INTO original_text(id, search_text) VALUES (?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET search_text = excluded.search_text",
+            params![id, text.to_lowercase()],
+        )?;
+        Ok(())
+    }
+
+    /// The bytes of a saved original, after checking them against its content ID.
+    pub fn original_bytes(&self, id: &str) -> Result<Vec<u8>> {
+        Ok(self.verified(id)?.1)
+    }
+
+    fn verified(&self, id: &str) -> Result<(String, Vec<u8>)> {
         let missing = || LibraryError::Input("Pip couldn't find that saved screenshot.");
         if id.len() != 64
             || !id
@@ -248,6 +280,12 @@ impl Library {
                 "The stored original failed its integrity check.",
             ));
         }
+        Ok((format, bytes))
+    }
+
+    /// Only a saved content ID can select a file for the operating system's viewer.
+    pub fn original(&self, id: &str) -> Result<PathBuf> {
+        let (format, bytes) = self.verified(id)?;
 
         let directory = self.root.join("originals");
         fs::create_dir_all(&directory)?;

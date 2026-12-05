@@ -2899,6 +2899,7 @@ dependencies = [
  "tauri",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
+ "windows",
 ]
 
 [[package]]

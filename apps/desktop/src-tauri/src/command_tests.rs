@@ -50,6 +50,35 @@ fn only_the_selected_screenshot_can_be_saved_and_reopened_by_id() {
     .unwrap();
 }
 
+#[cfg(windows)]
+#[test]
+fn a_screenshot_saved_without_a_note_is_found_by_the_words_in_it() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let source = sandbox.path().join("Screenshot 2026-12-05 101530.png");
+    fs::write(
+        &source,
+        include_bytes!("../tests/fixtures/import-error.png"),
+    )
+    .unwrap();
+    let desk = Mutex::new(Desk::new(&sandbox.path().join("desk")).unwrap());
+    let selection = desk
+        .lock()
+        .unwrap()
+        .picker_result(Some(source))
+        .unwrap()
+        .unwrap();
+    let saved = block_on(save(&desk, &selection.token, "", "")).unwrap();
+    let library = Arc::clone(&desk.lock().unwrap().library);
+    if let Err(unavailable) = pip_platform::screenshot_text(&[]) {
+        eprintln!("Skipping: {unavailable}");
+        return;
+    }
+    assert_eq!(read_saved_text(&library, pip_platform::screenshot_text), 1);
+    let found = library.search("python import requests error").unwrap();
+    assert_eq!(found, vec![saved]);
+    assert_eq!(read_saved_text(&library, pip_platform::screenshot_text), 0);
+}
+
 #[test]
 fn replacing_a_selection_invalidates_its_token_and_cancelling_keeps_the_current_one() {
     let sandbox = tempfile::tempdir().unwrap();
