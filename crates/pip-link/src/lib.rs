@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::{
     fs,
-    io::{Read, Write},
+    io::{self, Read, Write},
     net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     path::PathBuf,
     sync::{
@@ -31,7 +31,7 @@ use std::{
         Arc, Mutex,
     },
     thread::{self, JoinHandle},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 /// The port the phone apps expect Pip Desk on.
@@ -39,6 +39,10 @@ pub const PORT: u16 = 47634;
 const FEATURES: [&str; 2] = ["capture", "search"];
 const INVITE_SECONDS: u64 = 300;
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// A phone sends its request as soon as it connects.
+const HEAD_TIME: Duration = Duration::from_secs(30);
+/// Long enough for a 64 MB clip over slow Wi-Fi.
+const BODY_TIME: Duration = Duration::from_secs(600);
 const CONNECTIONS: usize = 32;
 const ORIGIN: &str = "Phone app";
 const INVALID: &str = "Invalid request. Check the item and try again.";
@@ -204,7 +208,14 @@ impl Drop for Receiver {
         // Accepting this connection lets the listener see that it should stop.
         let _ = TcpStream::connect_timeout(&wake, Duration::from_secs(2));
         if let Some(thread) = self.listener.take() {
-            let _ = thread.join();
+            // A firewall could refuse that connection. Never hold the Desk waiting for it.
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while !thread.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(10));
+            }
+            if thread.is_finished() {
+                let _ = thread.join();
+            }
         }
     }
 }
@@ -323,12 +334,43 @@ fn serve(listener: TcpListener, shared: Arc<Shared>, stopping: Arc<AtomicBool>) 
     }
 }
 
+/// The socket with an overall deadline. The per-read timeout alone would let a client that
+/// trickles bytes, even during the TLS handshake, hold a connection for hours.
+struct Timed {
+    socket: TcpStream,
+    deadline: Instant,
+}
+
+impl Read for Timed {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.socket.set_read_timeout(Some(left.min(TIMEOUT)))?;
+        self.socket.read(buf)
+    }
+}
+
+impl Write for Timed {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.socket.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.socket.flush()
+    }
+}
+
 fn handle(shared: &Shared, socket: TcpStream) {
-    let _ = socket.set_read_timeout(Some(TIMEOUT));
     let _ = socket.set_write_timeout(Some(TIMEOUT));
     let _ = socket.set_nodelay(true);
     let Ok(connection) = ServerConnection::new(shared.tls.clone()) else {
         return;
+    };
+    let socket = Timed {
+        socket,
+        deadline: Instant::now() + HEAD_TIME,
     };
     let mut stream = StreamOwned::new(connection, socket);
     let Some((status, body)) = answer(shared, &mut stream) else {
@@ -344,12 +386,16 @@ fn reply(status: u16, message: &str) -> (u16, Value) {
     (status, json!({ "error": message }))
 }
 
-fn answer(shared: &Shared, stream: &mut impl Read) -> Option<(u16, Value)> {
+fn answer(
+    shared: &Shared,
+    stream: &mut StreamOwned<ServerConnection, Timed>,
+) -> Option<(u16, Value)> {
     let mut request = match http::read_head(stream) {
         Ok(request) => request,
         Err(Failure::Invalid) => return Some(reply(400, INVALID)),
         Err(Failure::Closed) => return None,
     };
+    stream.sock.deadline = Instant::now() + BODY_TIME;
     let route = request
         .path
         .split('?')
@@ -588,5 +634,38 @@ fn save(shared: &Shared, raw: &[u8], extension: &str, note: &str) -> (u16, Value
         }
         Err(LibraryError::Input(_) | LibraryError::Migration(_)) => reply(400, INVALID),
         Err(_) => reply(503, UNAVAILABLE),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_client_that_trickles_bytes_is_cut_off_at_the_deadline() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        let sender = thread::spawn(move || {
+            let mut phone = TcpStream::connect(address).unwrap();
+            // One byte every 20 ms keeps every single read inside its timeout.
+            for _ in 0..50 {
+                if phone.write_all(b"P").is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let (socket, _) = listener.accept().unwrap();
+        let started = Instant::now();
+        let mut timed = Timed {
+            socket,
+            deadline: started + Duration::from_millis(200),
+        };
+        let mut byte = [0; 1];
+        while timed.read(&mut byte).is_ok_and(|n| n > 0) {}
+        let held = started.elapsed();
+        assert!(held < Duration::from_millis(800), "held for {held:?}");
+        drop(timed);
+        sender.join().unwrap();
     }
 }
