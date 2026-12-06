@@ -14,6 +14,7 @@ mod circle;
 mod companion;
 mod continuity;
 mod gmail;
+mod learnkit;
 mod phone_link;
 mod provider_watch;
 mod router;
@@ -265,6 +266,7 @@ fn main() {
             let library = Arc::clone(&desk.library);
             read_text_in_background(Arc::clone(&library));
             app.manage(Mutex::new(desk));
+            app.manage(learnkit::Memory::open(&profile));
             app.manage(circle::Circle::default());
             // Another app may already own the shortcut. The Desk's buttons still open the circle.
             {
@@ -324,6 +326,10 @@ fn main() {
             circle::read_circle,
             circle::ask_circle,
             circle::save_circle_window,
+            learnkit::memory_plugins,
+            learnkit::set_learnkit,
+            learnkit::learn_routine,
+            learnkit::learned_routines,
             continuity::import_legacy_profile,
             continuity::latest_legacy_import,
             continuity::rollback_legacy_import,

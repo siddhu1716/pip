@@ -356,3 +356,11 @@ kbd { padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
   .sprout::after { width: 120px; right: calc(50% - 60px); top: calc(50% - 60px); }
   .sprout img { width: 112px; }
 }
+.memory-list { display: grid; gap: 14px; margin: 6px 0 0; padding: 0; list-style: none; }
+.memory-list > li { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.memory-list > li:first-child { padding-top: 0; border-top: 0; }
+.memory-list span { color: var(--muted); font-size: .9rem; }
+.memory-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.memory-toggle input { width: 18px; height: 18px; accent-color: var(--pip-ring); }
+.memory-list code { padding: 1px 6px; border-radius: 6px; background: var(--paper); font-size: .85rem; }
+.routines { display: grid; gap: 6px; margin: 6px 0 0; padding-left: 1.2rem; }

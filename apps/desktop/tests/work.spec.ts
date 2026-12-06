@@ -18,6 +18,8 @@ test.beforeEach(async ({ page }) => {
           stored.focus.endedAt = stored.focus.deadline;
         }
         if (cmd === "search_screenshots" || cmd === "search_phone_items") return [];
+        if (cmd === "memory_plugins") return { learnkitFound: false, learnkitEnabled: false, learnkitLocation: null };
+        if (cmd === "circle_shortcut") return { label: "Ctrl Alt Space", registered: true };
         if (cmd === "save_checkpoint") {
           const row = { id: args.requestId, project: args.project, nextStep: args.nextStep, createdAt: now };
           stored.checkpoints = [row]; stored.resumed = row;

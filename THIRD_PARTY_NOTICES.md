@@ -18,6 +18,10 @@ Pip Desk receives from paired phones over [rustls](https://github.com/rustls/rus
 
 Pip Desk registers its circle shortcut with [tauri-plugin-global-shortcut](https://github.com/tauri-apps/plugins-workspace) 2.4 (MIT or Apache-2.0) and [global-hotkey](https://github.com/tauri-apps/global-hotkey) 0.8 (MIT or Apache-2.0). These compile in keyboard-types 0.7 (MIT or Apache-2.0) and, on Windows, windows-sys 0.59 (MIT or Apache-2.0). The shortcut only reports its own key combination. It doesn't read other typing.
 
+# Optional LearnKit memory
+
+Pip Desk can use [LearnKit](https://github.com/siddhu1716/LearnKit) (Apache-2.0) when the user installs it separately, for example with `pipx install "learnkit-ai[coding-agents]"`. Pip runs its `learnkit` command and includes none of its code.
+
 # Contributor guidelines
 
 The "Coding guidelines" section of [AGENTS.md](AGENTS.md) reproduces [CLAUDE.md from multica-ai/andrej-karpathy-skills at 2c60614](https://github.com/multica-ai/andrej-karpathy-skills/blob/2c606141936f1eeef17fa3043a72095b4765b9c2/CLAUDE.md). The upstream README states that the project is licensed under MIT. The repository at that commit has no separate LICENSE file or copyright line.

@@ -496,7 +496,24 @@ export function Commands({
     if (!expanded) setShowMatches(false);
   }, [expanded]);
   const reportIfCurrent = report;
+  // With LearnKit turned on, Pip reports which steps it took for a request so it can learn them.
+  // Steps carry no message text, numbers or titles.
+  const routine = useRef<{ task: string; steps: { tool: string; args: Record<string, unknown>; ok: boolean; result: string }[] } | null>(null);
+  function step(tool: string, args: Record<string, unknown>, ok: boolean, result = "") {
+    routine.current?.steps.push({ tool, args, ok, result: result.slice(0, 300) });
+  }
   async function ask(input: string, spoken = false) {
+    const current = { task: input.trim().slice(0, 300), steps: [] };
+    routine.current = current;
+    try {
+      await askNow(input, spoken);
+    } finally {
+      if (routine.current === current) routine.current = null;
+      if (current.steps.length)
+        void invoke("learn_routine", { task: current.task, steps: current.steps.slice(0, 12), reply: "" }).catch(() => {});
+    }
+  }
+  async function askNow(input: string, spoken = false) {
     const version = ++questionVersion.current;
     const report = (message: string) => reportIfCurrent(message, version);
     if (commandField.current) commandField.current.value = input;
@@ -596,12 +613,14 @@ export function Commands({
         words,
       )
     ) {
+      step("open_my_day", {}, true);
       openDay();
       return;
     }
     if (
       /^(?:start|open|show) (?:my |a )?focus(?: timer| session)?$/.test(words)
     ) {
+      step("open_focus", {}, true);
       openFocus();
       return;
     }
@@ -620,6 +639,7 @@ export function Commands({
       }
       try {
         await saveDay(crypto.randomUUID(), kind, title, reminder?.due ?? null);
+        step("add_to_my_day", { kind }, true);
         report(
           reminder
             ? "Reminder set for " +
@@ -628,6 +648,7 @@ export function Commands({
             : kind[0].toUpperCase() + kind.slice(1) + " saved.",
         );
       } catch (e) {
+        step("add_to_my_day", { kind }, false);
         report(errorMessage(e, "Could not save this item."));
       }
       return;
@@ -639,6 +660,7 @@ export function Commands({
       /^(?:find|search(?: for)?|look for|show me) (?:my |the |a )?(?:file(?:s)?(?: called| named)?\s+)?(.+)$/i,
     );
     if (photo) {
+      step("find_files", { photos: true }, true);
       openFiles(photo[1] ?? "", true);
       return;
     }
@@ -648,6 +670,7 @@ export function Commands({
         literal,
       )
     ) {
+      step("find_files", { photos: false }, true);
       openFiles(files[1], false);
       return;
     }
@@ -695,7 +718,9 @@ export function Commands({
             id: row.id,
           }),
         );
+        step("open_project_folder", { source: row.source }, true);
       } catch (e) {
+        step("open_project_folder", { source: row.source }, false);
         report(errorMessage(e, "Folder unavailable."));
       }
       return;
@@ -721,6 +746,7 @@ export function Commands({
         term,
         attention,
       };
+      step("show_sessions", { attention }, true);
       await showSessions(
         next,
         /^(open|resume)\b/.test(words) && !/sessions$/.test(words),
@@ -731,14 +757,16 @@ export function Commands({
     }
     const app = words.match(/^(?:open|launch|start) (?:my |the )?(.+)$/);
     if (app) {
+      const name = app[1].replace(/^whats\s*app$/i, "whatsapp");
       try {
-        const name = app[1].replace(/^whats\s*app$/i, "whatsapp");
         const result = await invoke<string>("launch_app", { name });
+        step("launch_app", { name }, true, result);
         if (version !== questionVersion.current || !live.current) return;
         if (spoken && name === "whatsapp" && /^opening\b/i.test(result))
           whatsapp.current = { step: "recipient" };
         report(result);
       } catch (e) {
+        step("launch_app", { name }, false);
         report(errorMessage(e, "Couldn’t open the app."));
       }
       return;

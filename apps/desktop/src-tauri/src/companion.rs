@@ -172,7 +172,6 @@ pub async fn answer_locally(
     history: Vec<(String, String)>,
     on_delta: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<String, String> {
-    let on_delta = on_delta.map(|id| id.channel_on(webview));
     if question.trim().is_empty()
         || question.chars().count() > 3000
         || language.len() > 36
@@ -186,9 +185,22 @@ pub async fn answer_locally(
     {
         return Err("Start a shorter conversation.".into());
     }
-    let mut messages = vec![
-        serde_json::json!({"role":"system","content":format!("You are Pip, a local desktop companion. Answer briefly in the user's language (selected speech locale: {language}). You can answer questions. Your text cannot perform an action. Never claim to have opened, searched, scheduled or sent anything.")}),
-    ];
+    // An enabled LearnKit adds a learned routine that fits, if it answers quickly.
+    let app = tauri::Manager::app_handle(&webview).clone();
+    let asked = question.clone();
+    let recalled = tauri::async_runtime::spawn_blocking(move || {
+        tauri::Manager::state::<crate::learnkit::Memory>(&app).recall(&asked)
+    })
+    .await
+    .ok()
+    .flatten();
+    let on_delta = on_delta.map(|id| id.channel_on(webview));
+    let mut system = format!("You are Pip, a local desktop companion. Answer briefly in the user's language (selected speech locale: {language}). You can answer questions. Your text cannot perform an action. Never claim to have opened, searched, scheduled or sent anything.");
+    if let Some(recalled) = recalled {
+        system.push_str("\n\nA routine LearnKit learned on this computer, for reference:\n");
+        system.push_str(&recalled);
+    }
+    let mut messages = vec![serde_json::json!({"role":"system","content":system})];
     for (q, a) in history {
         messages.push(serde_json::json!({"role":"user","content":q}));
         messages.push(serde_json::json!({"role":"assistant","content":a}));

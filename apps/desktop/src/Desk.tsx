@@ -9,6 +9,7 @@ import type {Kind} from "./Day";
 import { Files } from "./Files";
 import { ImportedLibrary, ImportedSave, ProfileImport } from "./ProfileImport";
 import { PhoneLink } from "./PhoneLink";
+import { MemorySettings } from "./Memory";
 import { phoneInbox, profile } from "./work";
 import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
@@ -329,6 +330,7 @@ function Settings() {
           : <p role="status">Another app is using <kbd>{shortcut.label}</kbd>. Use Circle to ask on Home instead.</p>}
         <p className="settings-note">Pip copies the screen only when you ask. The circled part is never saved.</p>
       </section>
+      <MemorySettings />
       <ProfileImport />
     </>
   );
@@ -340,7 +342,7 @@ const views = {
   Files: ["Find files", "Search the folders you choose."],
   Phone: ["Phone", "Pair your phone and find what you sent to Pip."],
   Focus: ["Focus", "Leave a next step and pick up where you stopped."],
-  Settings: ["Settings", "Shortcuts and bringing in an earlier Pip."],
+  Settings: ["Settings", "Shortcuts, memory and bringing in an earlier Pip."],
 } as const;
 type View = keyof typeof views;
 
