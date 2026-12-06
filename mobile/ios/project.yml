@@ -56,7 +56,7 @@ targets:
   SendToPip:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/Bridge.swift, Shared/Pairing.swift, Shared/CaptureQueue.swift, Shared/DockFocus.swift, Shared/Palette.xcassets]
+    sources: [Share, Shared/Bridge.swift, Shared/Pairing.swift, Shared/CaptureQueue.swift, Shared/ChatHistory.swift, Shared/DockFocus.swift, Shared/Palette.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).share
@@ -68,6 +68,7 @@ targets:
         PipAppGroup: $(PIP_GROUP)
         NSLocalNetworkUsageDescription: Send a shared item to your paired Pip laptop.
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        PipDeliveryTask: $(PIP_BUNDLE).delivery
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
