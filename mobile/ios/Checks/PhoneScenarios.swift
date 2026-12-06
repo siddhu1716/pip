@@ -89,10 +89,12 @@ private func rejected(_ operation: () throws -> Void) throws {
 }
 
 /// Answers Pip's HTTPS requests like Pip Desk. Captures get a chosen status per content type, and a removed token gets 401.
+/// A sleeping laptop never answers.
 private final class StubLaptop: URLProtocol {
     static var statuses = [String: Int]()
     static var revoked = Set<String>()
     static var seen = [(request: URLRequest, body: Data)]()
+    static var asleep = false
     /// A URLProtocol only answers sessions configured with it. Bridge makes its own pinned sessions.
     static var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
@@ -107,11 +109,16 @@ private final class StubLaptop: URLProtocol {
         statuses = [:]
         revoked = []
         seen = []
+        asleep = false
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "192.168.1.9" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if Self.asleep {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         var body = Data()
         if let stream = request.httpBodyStream {
             stream.open()
@@ -144,6 +151,8 @@ private final class StubLaptop: URLProtocol {
             status = Self.statuses[request.value(forHTTPHeaderField: "Content-Type") ?? ""] ?? 201; reply = #"{"saved":true}"#
         } else if path == "/v1/search" {
             status = 200; reply = #"{"result":"example.org/brass-hinge"}"#
+        } else if path == "/v1/ask" {
+            status = 200; reply = #"{"result":"The 40 mm brass hinge."}"#
         } else if path == "/v1/focus" {
             status = 202; reply = #"{"id":"focus-1","requires_approval":false}"#
         }
@@ -292,4 +301,108 @@ private let certificateSHA256 = "b969840d1d35681a538d4719dc9b7470d3616d298550466
     StubLaptop.seen = []
     try await queue.sendPending(pairing: other)
     try require(StubLaptop.seen.isEmpty && queue.contains(mine), "A capture went to another laptop")
+}
+
+/// Send asks the laptop only when the words end in a question mark and nothing is attached. Everything else is saved.
+@MainActor func checkChatRules() throws {
+    try require(ChatRule.isQuestion("Where is the brass hinge link?", attached: false), "A question was saved instead of asked")
+    try require(ChatRule.isQuestion("  where did I save the hinge? \n", attached: false), "Spaces after a question saved it")
+    try require(!ChatRule.isQuestion("Which hinge fits?", attached: true), "A photo whose note ends in a question wasn't saved")
+    try require(!ChatRule.isQuestion("Order brass hinges", attached: false), "A note asked the laptop")
+    try require(!ChatRule.isQuestion("Is ? the hinge", attached: false), "A question mark inside a note asked the laptop")
+    try require(!ChatRule.canSend(" \n ", attached: false) && ChatRule.canSend("", attached: true) && ChatRule.canSend("hinge", attached: false),
+                "Send was enabled with nothing to send")
+    try require(ChatRule.linkHost("Fit the lamp https://example.org/brass-hinge") == "example.org", "A link's host wasn't shown")
+    try require(ChatRule.linkHost("Order brass hinges") == nil, "A note showed a link")
+    // One status line under Pip's name, in the Android app's words.
+    let mac = "Sid's MacBook"
+    let lines = [ChatRule.status(laptop: nil, sending: true, waiting: 2, stalled: true, contacted: true),
+                 ChatRule.status(laptop: mac, sending: true, waiting: 2, stalled: true, contacted: false),
+                 ChatRule.status(laptop: mac, sending: false, waiting: 2, stalled: true, contacted: true),
+                 ChatRule.status(laptop: mac, sending: false, waiting: 0, stalled: true, contacted: true),
+                 ChatRule.status(laptop: mac, sending: false, waiting: 1, stalled: false, contacted: false)]
+    try require(lines == ["Not paired · Tap to pair", "Sending to Sid's MacBook…", "2 waiting · sends when Sid's MacBook is awake",
+                          "Connected to Sid's MacBook", "Paired with Sid's MacBook"], "The status line read \(lines)")
+    try require(ChatRule.delivered(1, to: mac) == "Delivered 1 save to Sid's MacBook."
+                && ChatRule.delivered(3, to: mac) == "Delivered 3 saves to Sid's MacBook.", "The delivery line was misworded")
+}
+
+/// The chat survives a relaunch and lines from Save to Pip, and keeps only its newest 200 lines.
+@MainActor func checkChatHistory(at root: URL) throws {
+    let folder = root.appendingPathComponent("chat-history")
+    let history = ChatHistory(root: folder)
+    try require(history.entries().isEmpty, "A new chat wasn't empty")
+    let photo = try history.append(ChatEntry(sender: .me, text: "Measure the slot", media: .image, size: 3), thumbnail: Data([0xff, 0xd8, 0xff]))
+    let thumbnail = history.thumbnail(photo)?.path ?? ""
+    try require(FileManager.default.fileExists(atPath: thumbnail), "The photo's thumbnail wasn't kept")
+    for line in 1...204 { try history.append(ChatEntry(sender: line.isMultiple(of: 2) ? .pip : .me, text: "Line \(line)")) }
+    let kept = ChatHistory(root: folder).entries()
+    try require(kept.count == ChatHistory.limit && kept.first?.text == "Line 5" && kept.last?.text == "Line 204",
+                "The chat didn't keep its newest 200 lines in order")
+    try require(!FileManager.default.fileExists(atPath: thumbnail), "A dropped line's thumbnail stayed on the phone")
+}
+
+/// Captures wait on the phone while the laptop sleeps and go oldest first when it wakes. Questions are never queued.
+@MainActor func checkChatDelivery(at root: URL) async throws {
+    Bridge.configuration = StubLaptop.configuration
+    defer { StubLaptop.reset() }
+    let pairing = try await Bridge.pair(pairingLink("chat-0123456789abcdef"), store: MemoryPairingStore())
+    let queue = CaptureQueue(root: root.appendingPathComponent("chat-queue"))
+    let history = ChatHistory(root: root.appendingPathComponent("chat-lines"))
+    let laptop = pairing.destination
+
+    StubLaptop.asleep = true
+    let link = Data("https://example.org/brass-hinge".utf8), photo = Data([0xff, 0xd8, 0xff])
+    let linkID = try queue.enqueue(link, type: "text/plain", reason: "", destination: laptop)
+    try history.append(ChatEntry(sender: .me, text: "https://example.org/brass-hinge", link: "example.org", capture: linkID, delivery: .waiting))
+    let photoID = try queue.enqueue(photo, type: "image/jpeg", reason: "Measure the slot", destination: laptop)
+    try history.append(ChatEntry(sender: .me, text: "Measure the slot", media: .image, size: 3, capture: photoID, delivery: .waiting))
+    do { try await history.deliver(queue, pairing: pairing); throw PhoneError.message("A sleeping laptop took a capture.") }
+    catch is URLError {}
+    let waiting = try queue.items().count
+    try require(waiting == 2 && history.stalled(laptop), "A sleeping laptop's captures didn't wait on the phone")
+    try require(history.entries().allSatisfy { $0.delivery == .waiting }, "A waiting capture showed as sent")
+    let status = ChatRule.status(laptop: pairing.displayName, sending: false, waiting: waiting, stalled: history.stalled(laptop), contacted: false)
+    try require(status == "2 waiting · sends when Sid's MacBook is awake", "The status line read \(status)")
+    let asleep = await ChatRule.answer("Where is the brass hinge?", pairing: pairing)
+    try require(asleep.reply == ChatRule.asleep && !asleep.reached, "A sleeping laptop's answer read \(asleep.reply)")
+    try require(try queue.items().count == 2, "A question was queued")
+
+    // The laptop wakes. The waiting captures go oldest first, and Pip says so once.
+    StubLaptop.asleep = false
+    try await history.deliver(queue, pairing: pairing)
+    let sent = StubLaptop.seen.filter { $0.request.url?.path == "/v1/capture" }.map { $0.body }
+    try require(try queue.items().isEmpty && !history.stalled(laptop) && sent == [link, photo], "The waiting captures didn't go oldest first")
+    var lines = history.entries()
+    try require(lines.filter { $0.capture != nil }.allSatisfy { $0.delivery == .delivered }, "A delivered capture still showed as waiting")
+    try require(lines.last?.sender == .pip && lines.last?.text == "Delivered 2 saves to Sid's MacBook.", "Pip didn't say the waiting saves arrived")
+    try await history.deliver(queue, pairing: pairing)
+    try require(history.entries() == lines, "Pip announced the same delivery twice")
+
+    // Sent at once with no failed attempt before it: delivered, without an announcement.
+    let noteID = try queue.enqueue(Data("Order brass hinges".utf8), type: "text/plain", reason: "", destination: laptop)
+    try history.append(ChatEntry(sender: .me, text: "Order brass hinges", capture: noteID, delivery: .waiting))
+    try await history.deliver(queue, pairing: pairing)
+    lines = history.entries()
+    try require(lines.last?.capture == noteID && lines.last?.delivery == .delivered, "A capture sent at once wasn't shown as delivered")
+
+    // The laptop refuses a format. Its line says so, and removing the capture removes the line.
+    StubLaptop.statuses = ["image/heic": 415]
+    let heicID = try queue.enqueue(Data([0, 0, 0, 24]), type: "image/heic", reason: "", destination: laptop)
+    try history.append(ChatEntry(sender: .me, text: "", media: .image, size: 4, capture: heicID, delivery: .waiting))
+    try await history.deliver(queue, pairing: pairing)
+    try require(history.entries().last?.delivery == .refused && !history.stalled(laptop), "A refused capture didn't say so")
+    try queue.discard(heicID)
+    try history.reconcile(queue)
+    try require(!queue.refused(heicID) && history.entries() == lines, "Removing a refused capture left it on the phone or in the chat")
+
+    // Questions search Pip Desk, and ask a laptop that answers in words.
+    let found = await ChatRule.answer("Where is the brass hinge?", pairing: pairing)
+    let query = (try? JSONDecoder().decode([String: String].self, from: StubLaptop.last("/v1/search")?.body ?? Data()))?["query"]
+    try require(found.reply == "example.org/brass-hinge" && found.reached && query == "Where is the brass hinge?", "Pip Desk wasn't searched")
+    let full = Pairing(url: pairing.url, fingerprint: pairing.fingerprint, id: pairing.id, token: pairing.token, name: pairing.name,
+                       features: pairing.features + ["ask"])
+    let answered = await ChatRule.answer("Which hinge fits?", pairing: full)
+    try require(answered.reply == "The 40 mm brass hinge." && StubLaptop.last("/v1/ask") != nil, "A laptop that answers questions wasn't asked")
+    try require(try queue.items().isEmpty, "A question was queued")
 }

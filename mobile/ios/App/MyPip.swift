@@ -8,6 +8,8 @@ struct LaptopOverview: Decodable {
 
 struct MyPip: View {
     @EnvironmentObject var focus: PhoneFocus
+    @ObservedObject private var delivery = CaptureDelivery.shared
+    @Environment(\.dismiss) private var dismiss
     /// A pairing link the Camera opened from Pip Desk's QR code.
     @Binding var incoming: String?
     @State private var link = ""
@@ -33,6 +35,33 @@ struct MyPip: View {
                     }
                 }
                 .listRowBackground(Color("PipPine"))
+                Section {
+                    if let paired = focus.laptop {
+                        LabeledContent("Laptop", value: paired.name.isEmpty ? "Paired" : paired.name)
+                        Button("Forget this laptop", role: .destructive) { forget(paired) }.disabled(busy)
+                    }
+                    SecureField("Pairing link", text: $link)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Pair with this link") { pair() }.disabled(busy || link.isEmpty)
+                    if busy { ProgressView() }
+                    if !status.isEmpty { Text(status).accessibilityLabel(status) }
+                } header: { Text("Pair your laptop") } footer: {
+                    Text("On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code with your iPhone camera. You can also paste the pairing link here.")
+                }
+                .listRowBackground(Color("PipCard"))
+                Section("Delivery") {
+                    LabeledContent("Waiting", value: String(delivery.pending))
+                    if delivery.other > 0 { Text("Other captures are waiting for their original laptop.") }
+                    if let last = delivery.last { LabeledContent("Last delivered", value: last.formatted()) }
+                    if !delivery.message.isEmpty { Text(delivery.message) }
+                    if delivery.refused > 0 {
+                        Text(delivery.refused == 1 ? "Your laptop couldn’t save 1 capture." : "Your laptop couldn’t save \(delivery.refused) captures.")
+                        Text("Share a PNG or JPEG photo, an MP4 or MOV video, or a link.").foregroundStyle(.secondary)
+                        Button("Remove refused", role: .destructive) { Task { await delivery.discardRefused() } }
+                    }
+                    if delivery.pending > 0 { Button("Retry now") { Task { await delivery.refresh() } } }
+                }
+                .listRowBackground(Color("PipCard"))
                 if let laptop {
                     Section {
                         LabeledContent("Project", value: laptop.project.isEmpty ? "No project yet" : laptop.project)
@@ -70,26 +99,19 @@ struct MyPip: View {
                     Text("Choose Copy checkpoint in Sprout on your Mac. With Universal Clipboard, paste it here to keep a copy on this iPhone.")
                 }
                 .listRowBackground(Color("PipCard"))
-                Section {
-                    if let paired = focus.laptop {
-                        LabeledContent("Laptop", value: paired.name.isEmpty ? "Paired" : paired.name)
-                        Button("Forget this laptop", role: .destructive) { forget(paired) }.disabled(busy)
-                    }
-                    SecureField("Pairing link", text: $link)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Pair with this link") { pair() }.disabled(busy || link.isEmpty)
-                } header: { Text("Pair your laptop") } footer: {
-                    Text("On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code with your iPhone camera. You can also paste the pairing link here.")
-                }
-                .listRowBackground(Color("PipCard"))
-                if busy { ProgressView().listRowBackground(Color("PipCard")) }
-                if !status.isEmpty { Text(status).accessibilityLabel(status).listRowBackground(Color("PipCard")) }
             }
             .pipSurface()
-            .navigationTitle("My Pip")
+            .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
             .task { await refresh() }
-            .onAppear { receive() }
-            .onChange(of: incoming) { _, _ in receive() }
+            // A link from the Camera arrives as this sheet opens. Ask once the sheet is on screen.
+            .task(id: incoming) {
+                guard incoming != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { receive() }
+            }
             // An opened link could come from anywhere, so the owner confirms before this iPhone sends to a new laptop.
             .confirmationDialog("Pair with \(offered)?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Pair") { pair() }

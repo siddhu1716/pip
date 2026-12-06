@@ -44,9 +44,9 @@ enum Bridge {
     }
 
     /// Pip Desk answers "search". The full Pip desktop also answers "ask".
-    static func answer(_ route: String, _ query: String, pairing: Pairing) async throws -> String {
+    static func answer(_ route: String, _ query: String, pairing: Pairing, timeout: TimeInterval = 145) async throws -> String {
         struct Answer: Decodable { let result: String }
-        let reply = try await send(route, ["query": query], pairing: pairing)
+        let reply = try await send(route, ["query": query], pairing: pairing, timeout: timeout)
         return try JSONDecoder().decode(Answer.self, from: reply).result
     }
 
@@ -106,7 +106,7 @@ enum Bridge {
 struct CaptureRefused: Error { let status: Int }
 /// The laptop no longer accepts this phone's credential. Captures stay queued until the phone pairs again.
 struct PairingRemoved: LocalizedError {
-    var errorDescription: String? { "Your laptop removed this phone. Pair again in My Pip." }
+    var errorDescription: String? { "Your laptop removed this phone. Pair again in Settings." }
 }
 /// Trusts only the certificate named in the pairing link and never follows a redirect away from the paired laptop.
 private final class LocalOnly: NSObject, URLSessionTaskDelegate {

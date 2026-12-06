@@ -5,21 +5,25 @@ import AppIntents
 @main struct PipApp: App {
     @StateObject private var focus = PhoneFocus.shared
     @Environment(\.scenePhase) private var phase
-    @State private var tab = "focus"
+    @State private var tab = "chat"
     @State private var opened: String?
+    @State private var settings = false
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                DockView().tabItem { Label("Phone focus", systemImage: "moon.fill") }.tag("focus")
-                MyPip(incoming: $opened).tabItem { Label("My Pip", systemImage: "eyes") }.tag("pip")
-                Companion().tabItem { Label("Capture & chat", systemImage: "bubble.left.and.bubble.right") }.tag("chat")
+                PipChat(settings: $settings).tabItem { Label("Pip", systemImage: "bubble.left.and.bubble.right") }.tag("chat")
+                DockView().tabItem { Label("Focus", systemImage: "moon.fill") }.tag("focus")
             }
             .tint(Color("PipAccent"))
             .environmentObject(focus)
-            // Scanning Pip Desk's pairing code with the Camera opens its pip://pair link here.
+            .sheet(isPresented: $settings) {
+                MyPip(incoming: $opened).environmentObject(focus).tint(Color("PipAccent"))
+            }
+            // Scanning Pip Desk's pairing code with the Camera opens its pip://pair link in Settings.
             .onOpenURL { url in
                 opened = url.absoluteString
-                tab = "pip"
+                tab = "chat"
+                settings = true
             }
             .task(id: phase) {
                 guard phase == .active else { return }
@@ -61,7 +65,7 @@ struct DockView: View {
     var approved: Bool { authorization.authorizationStatus == .approved }
     var count: Int { selection.applicationTokens.count + selection.categoryTokens.count + selection.webDomainTokens.count }
     var syncStatus: String {
-        if focus.laptop == nil { return "Phone focus works offline. Pair your laptop in My Pip to sync." }
+        if focus.laptop == nil { return "Phone focus works offline. To sync, pair your laptop in Settings on the Pip tab." }
         if focus.syncDestination == nil { return "This laptop doesn’t sync phone focus yet." }
         return focus.record.pending != nil ? "Waiting to reach your paired laptop." : "No pending focus update."
     }
@@ -117,69 +121,6 @@ struct DockView: View {
                 Button("Verify owner and remove dock", role: .destructive) { Task { await focus.recover() } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Verify with Face ID, Touch ID or your device passcode. This ends phone focus on this iPhone.") }
-        }
-    }
-}
-
-struct Companion: View {
-    @EnvironmentObject var focus: PhoneFocus
-    @ObservedObject var delivery = CaptureDelivery.shared
-    @State private var text = ""
-    @State private var response = ""
-    @State private var busy = false
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Send to Pip") {
-                    TextField("A question, link, or thought",text:$text,axis:.vertical).lineLimit(2...5)
-                    Group {
-                    if offers("ask") { Button("Ask my laptop") { send("ask") } }
-                    if offers("capture") { Button("Save to Pip") { send("capture") } }
-                    if offers("search") { Button("Find a save") { send("search") } }
-                    }.disabled(busy || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                    if !offers("ask") { Text("This laptop doesn’t answer questions yet.").foregroundStyle(.secondary) }
-                }
-                .listRowBackground(Color("PipCard"))
-                Section("Capture delivery") {
-                    LabeledContent("Pending for this laptop", value: String(delivery.pending))
-                    if delivery.other > 0 { Text("Other captures are waiting for their original laptop.") }
-                    if let last = delivery.last { LabeledContent("Last delivered", value: last.formatted()) }
-                    if !delivery.message.isEmpty { Text(delivery.message) }
-                    if delivery.refused > 0 {
-                        Text(delivery.refused == 1 ? "Your laptop couldn’t save 1 capture." : "Your laptop couldn’t save \(delivery.refused) captures.")
-                        Text("Share a PNG or JPEG photo, an MP4 or MOV video, or a link.").foregroundStyle(.secondary)
-                        Button("Remove refused captures", role: .destructive) { Task { await delivery.discardRefused() } }
-                    }
-                    if delivery.pending > 0 { Button("Retry delivery") { Task { await delivery.refresh() } } }
-                }
-                .listRowBackground(Color("PipCard"))
-                if busy { ProgressView().listRowBackground(Color("PipCard")) }
-                if !response.isEmpty { Section { Text(response).textSelection(.enabled) }.listRowBackground(Color("PipCard")) }
-            }
-            .pipSurface()
-            .navigationTitle("Capture & chat")
-        }
-    }
-    /// Before pairing every action shows, and each one explains that pairing comes first.
-    func offers(_ feature: String) -> Bool { focus.laptop?.offers(feature) ?? true }
-    func send(_ action: String) {
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                if action == "capture" {
-                    let queue = try CaptureQueue.shared()
-                    let id = try queue.enqueue(Data(text.utf8), type: "text/plain", reason: "", destination: Bridge.pairing?.destination)
-                    text = ""
-                    response = "Capture queued on this iPhone."
-                    await delivery.refresh()
-                    if queue.refused(id) { response = "Your laptop couldn’t save this." }
-                    else if !queue.contains(id) { response = "Saved on your laptop." }
-                } else {
-                    guard let pairing = Bridge.pairing else { throw PhoneError.message("Pair your laptop in My Pip first.") }
-                    response = try await Bridge.answer(action, text, pairing: pairing)
-                }
-            } catch { response = error.localizedDescription }
         }
     }
 }

@@ -10,6 +10,9 @@ import Foundation
         try checkPairingLinks()
         try checkPinnedCertificate()
         try await checkPairing(at: root)
-        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect, capture retry, refused captures, pairing links, the certificate pin and paired requests.")
+        try checkChatRules()
+        try checkChatHistory(at: root)
+        try await checkChatDelivery(at: root)
+        print("Passed independent offline owners, same dock, recovery, relaunch, reconnect, capture retry, refused captures, pairing links, the certificate pin, paired requests and the chat's send rule, history and delivery.")
     }
 }

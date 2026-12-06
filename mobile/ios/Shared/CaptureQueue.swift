@@ -29,7 +29,7 @@ struct CaptureQueue {
 
     @discardableResult
     func enqueue(_ data: Data, type: String, reason: String, destination: String?) throws -> UUID {
-        guard let destination else { throw PhoneError.message("Pair your laptop in My Pip before saving captures.") }
+        guard let destination else { throw PhoneError.message("Pair Pip with your laptop first.") }
         let limit = type.hasPrefix("image/") ? 16 * 1024 * 1024 : type.hasPrefix("video/") ? 64 * 1024 * 1024 : 262144
         guard !data.isEmpty, data.count <= limit, reason.utf8.count <= 4096 else {
             throw PhoneError.message("The capture or its reason is too large or empty.")
@@ -72,6 +72,12 @@ struct CaptureQueue {
 
     func discardRefused(_ destination: String?) throws {
         for folder in refusedItems(destination) { try FileManager.default.removeItem(at: folder) }
+    }
+
+    /// Removes one capture the laptop refused. A capture that is still waiting stays.
+    func discard(_ id: UUID) throws {
+        guard refused(id) else { return }
+        try FileManager.default.removeItem(at: refusedFolder.appendingPathComponent(id.uuidString))
     }
 
     private func folder(_ item: PhoneCapture) -> URL { root.appendingPathComponent(item.id.uuidString) }
