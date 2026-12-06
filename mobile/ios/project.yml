@@ -27,6 +27,7 @@ targets:
         UILaunchScreen: {}
         NFCReaderUsageDescription: Identify your Pip dock to start or finish focus on this iPhone.
         NSFaceIDUsageDescription: Confirm you own this iPhone before recovering a lost Pip dock.
+        NSCameraUsageDescription: Take a photo to send to Pip.
         NSSupportsLiveActivities: true
         PipAppGroup: $(PIP_GROUP)
         NSLocalNetworkUsageDescription: Send your captures and questions to your paired Pip laptop.

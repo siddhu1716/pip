@@ -55,6 +55,42 @@ struct Attachment {
         let data = try Data(contentsOf: movie.url, options: .mappedIfSafe)
         return Attachment(data: data, type: kind.conforms(to: .quickTimeMovie) ? "video/quicktime" : "video/mp4", preview: nil)
     }
+
+    /// A photo just taken with the camera, as a JPEG.
+    static func camera(_ image: UIImage) throws -> Attachment {
+        guard let jpeg = image.jpegData(compressionQuality: 0.9) else {
+            throw PhoneError.message("Pip couldn’t keep that photo. Take it again.")
+        }
+        return try photo(jpeg)
+    }
+}
+
+/// The system camera, for one photo. It opens only when the owner chooses Take photo.
+struct CameraPicker: UIViewControllerRepresentable {
+    let done: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (UIImage?) -> Void
+        init(done: @escaping (UIImage?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+    }
 }
 
 /// A video from the library, copied to a temporary file that `Attachment.load` removes after reading it.

@@ -13,6 +13,7 @@ struct PipChat: View {
     @State private var preparing = false
     @State private var asking = 0
     @State private var library = false
+    @State private var camera = false
     @State private var picked: PhotosPickerItem?
 
     var body: some View {
@@ -28,6 +29,15 @@ struct PipChat: View {
             guard let item else { return }
             picked = nil
             prepare(item)
+        }
+        .fullScreenCover(isPresented: $camera) {
+            CameraPicker { image in
+                camera = false
+                guard let image else { return }
+                do { attachment = try Attachment.camera(image) }
+                catch { delivery.say(.reply(error.localizedDescription)) }
+            }
+            .ignoresSafeArea()
         }
     }
 
@@ -194,6 +204,10 @@ struct PipChat: View {
 
     private var attach: some View {
         Menu {
+            // The Simulator and some iPads have no camera.
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { camera = true } label: { Label("Take photo", systemImage: "camera") }
+            }
             Button { library = true } label: { Label("Photo or video", systemImage: "photo.on.rectangle") }
         } label: {
             Image(systemName: "plus")
