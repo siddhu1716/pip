@@ -125,7 +125,12 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .slide svg, .notebook svg { width: 100%; }
 .slide path { fill: none; stroke: var(--display-accent); stroke-width: 3; stroke-linecap: round; }
 .slide circle { fill: var(--pip-pear); stroke: var(--pip-pine); stroke-width: 2; }
-.sketch svg, .shot svg { width: 100%; border-radius: 8px; background: #fbfaf1; }
+.screenshot svg, .shot svg { width: 100%; border-radius: 8px; background: #fbfaf1; }
+/* A screenshot stays light in either theme, so its colours are fixed. */
+.shot-bar { fill: #e5eadf; }
+.shot-dot { fill: #c3ccbc; }
+.shot-line { fill: #dfe6d6; }
+.shot-err { fill: #a33a2b; font: 700 10px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .grid { stroke: #dfe6d6; stroke-width: 1; }
 .ink { fill: none; stroke: #2f5c4c; stroke-width: 2.4; stroke-linecap: round; }
 .notebook path { fill: none; stroke: #d4dccd; stroke-width: 1; }

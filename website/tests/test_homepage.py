@@ -28,7 +28,7 @@ STEPS = {
 }
 # Every other section, by heading, and what it must say.
 SECTIONS = {
-    "A little companion that remembers everything you send it.": ("Where’s the hinge sketch?", "One useful thing each morning"),
+    "A little companion that remembers everything you send it.": ("Where’s my CORS error screenshot?", "One useful thing each morning"),
     "Know which coding session needs you.": ("Needs your input", "Last observed 4 minutes ago", "Claude Code, Codex and GitHub Copilot",
                                               "an old status never passes for a fresh one"),
     "Tap to focus. Tap to finish.": ("25:00", "Block apps", "in development"),
@@ -187,12 +187,12 @@ class HomepageTest(unittest.TestCase):
                 expect(status).to_have_text("1 waiting · sends when your laptop is awake")
                 expect(reel).to_contain_text("Waiting")
                 # What the visitor sees on the laptop, not text waiting in a hidden row.
-                expect(laptop).not_to_contain_text("Friction hinges in 60 seconds", use_inner_text=True)
+                expect(laptop).not_to_contain_text("Git rebase in 60 seconds", use_inner_text=True)
                 asleep.click()
                 expect(asleep).to_have_attribute("aria-pressed", "false")
                 expect(status).to_have_text("Connected to your laptop")
                 expect(reel).to_contain_text("Delivered ✓")
-                expect(laptop).to_contain_text("Friction hinges in 60 seconds", use_inner_text=True)
+                expect(laptop).to_contain_text("Git rebase in 60 seconds", use_inner_text=True)
                 expect(page.locator("#send-said")).to_have_text("Your laptop is awake. The reel arrived.")
                 asleep.click()
                 expect(reel).to_contain_text("Waiting")
