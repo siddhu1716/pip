@@ -1,0 +1,14 @@
+<!-- Choose your Pip: Robot, Pip's eyes on a small screen, the face of the planned desk dock. The website's shapes in its 200 × 200 box. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="200" android:viewportHeight="200">
+    <path android:fillColor="@color/look_shadow" android:pathData="M44,188 A56,6 0 1,0 156,188 A56,6 0 1,0 44,188 Z" />
+    <path android:fillColor="@color/pip_line" android:pathData="M57,166 L143,166 A9,9 0 0,1 143,184 L57,184 A9,9 0 0,1 57,166 Z" />
+    <path android:fillColor="@color/pip_line" android:pathData="M96,146 L104,146 A6,6 0 0,1 110,152 L110,164 A6,6 0 0,1 104,170 L96,170 A6,6 0 0,1 90,164 L90,152 A6,6 0 0,1 96,146 Z" />
+    <path android:fillColor="#2f6b42" android:pathData="M100 44c-6-16-22-24-38-21 5 14 19 22 38 21z" />
+    <path android:fillColor="@color/look_robot_head" android:pathData="M68,40 L132,40 A38,38 0 0,1 170,78 L170,114 A38,38 0 0,1 132,152 L68,152 A38,38 0 0,1 30,114 L30,78 A38,38 0 0,1 68,40 Z" />
+    <path android:fillColor="@color/look_robot_screen" android:pathData="M70,52 L130,52 A28,28 0 0,1 158,80 L158,112 A28,28 0 0,1 130,140 L70,140 A28,28 0 0,1 42,112 L42,80 A28,28 0 0,1 70,52 Z" />
+    <!-- The eyes' soft glow: the website blurs a pear shadow, which a vector can't, so two fainter outlines stand in. -->
+    <path android:fillColor="@color/pip_pear" android:fillAlpha="0.14" android:pathData="M67,88 A13,13 0 0,1 93,88 L93,102 A13,13 0 0,1 67,102 Z M107,88 A13,13 0 0,1 133,88 L133,102 A13,13 0 0,1 107,102 Z" />
+    <path android:fillColor="@color/pip_pear" android:fillAlpha="0.26" android:pathData="M69.5,88 A10.5,10.5 0 0,1 90.5,88 L90.5,102 A10.5,10.5 0 0,1 69.5,102 Z M109.5,88 A10.5,10.5 0 0,1 130.5,88 L130.5,102 A10.5,10.5 0 0,1 109.5,102 Z" />
+    <path android:fillColor="@color/pip_pear" android:pathData="M72,88 A8,8 0 0,1 88,88 L88,102 A8,8 0 0,1 72,102 Z M112,88 A8,8 0 0,1 128,88 L128,102 A8,8 0 0,1 112,102 Z" />
+</vector>

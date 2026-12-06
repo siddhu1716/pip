@@ -353,6 +353,26 @@ def verify_paired_delivery(folder):
             link.stop()
 
 
+def check_look(folder, mode):
+    """Choose your Pip: Pip by default, and a new look shows in the chat and stays after a restart."""
+    def option(name):
+        return screen(name, "RadioButton", scroll=True)
+
+    assert option("Pip").get("checked") == "true", option("Pip").attrib
+    assert option("Sprout").get("checked") == "false"
+    tap(option("Robot"))
+    wait_until(lambda: option("Robot").get("checked") == "true", "Robot to be chosen")
+    assert option("Pip").get("checked") == "false"
+    screenshot(folder, f"settings-look-night-{mode}.png")
+    start()
+    screen("Send Pip anything")
+    screenshot(folder, f"chat-robot-night-{mode}.png")
+    tap(screen(None, desc="Settings"))
+    assert option("Robot").get("checked") == "true"
+    tap(option("Pip"))
+    wait_until(lambda: option("Pip").get("checked") == "true", "Pip to be chosen again")
+
+
 def run(apk, folder):
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Use a disposable Android emulator"
     folder.mkdir(parents=True, exist_ok=True)
@@ -374,6 +394,7 @@ def run(apk, folder):
         screen("Pairing link")
         screen(HOW_TO_PAIR + " You can also paste its link here.", scroll=True)
         screenshot(folder, f"settings-night-{mode}.png")
+        check_look(folder, mode)
     # Before pairing, the chat keeps the message and offers to pair.
     start()
     send_message("Training-notes")
@@ -392,8 +413,8 @@ def run(apk, folder):
     screen(OLD_LINK)
     verify_paired_delivery(folder)
     check_camera()
-    print("Installed APK passed the chat, camera handoff, unpaired recovery, old-link refusal, pinned pairing, "
-          "delivery to Pip Desk, waiting while the laptop sleeps, background delivery, sharing and search.")
+    print("Installed APK passed the chat, choosing a look, camera handoff, unpaired recovery, old-link refusal, "
+          "pinned pairing, delivery to Pip Desk, waiting while the laptop sleeps, background delivery, sharing and search.")
 
 
 if __name__ == "__main__":
