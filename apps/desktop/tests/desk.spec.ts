@@ -50,6 +50,10 @@ test.beforeEach(async ({ page }) => {
           return next.find(row => row.captureId === captureId);
         }
         if (command === "search_screenshots") {
+          const host = window as unknown as { searches?: number };
+          host.searches = (host.searches ?? 0) + 1;
+          // The native command answers over IPC, a few milliseconds later.
+          if (sessionStorage.getItem("fixture.slow")) await new Promise(resolve => setTimeout(resolve, 60));
           const query = (args as { query: string }).query.toLowerCase();
           return rows.filter(item => [item.filename, item.project, item.reason].join("\n").toLowerCase().includes(query)).reverse();
         }
@@ -173,6 +177,22 @@ test("cancel, failed saves, notes, searches and opens have recoverable states", 
   await expect(page.getByRole("article").getByRole("alert")).toBeVisible();
   await original.click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.opened"))).toBe("capture-1");
+});
+
+test("a note being written survives the Desk window regaining focus", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("fixture.slow", "yes"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add a screenshot" }).click();
+  const result = page.getByRole("article").filter({ hasText: "hinge.png" });
+  await result.getByRole("button", { name: "Add a note" }).click();
+  const why = result.getByRole("textbox", { name: "Why I saved this" });
+  await why.fill("Copied from the supplier page");
+  // Switching to another app and back refreshes the library in place.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { searches?: number }).searches ?? 0)).toBeGreaterThan(1);
+  await expect(why).toHaveValue("Copied from the supplier page");
+  await result.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByRole("article").getByText("Copied from the supplier page")).toBeVisible();
 });
 
 test("the capture row and library remain reachable on a narrow viewport", async ({ page }) => {

@@ -258,10 +258,12 @@ function SavedLibrary({ query, setQuery, revision, onChanged }: {
 }) {
   const [state, setState] = useState<SearchState>({ kind: "loading" });
   const [retry, setRetry] = useState(0);
+  const [returned, setReturned] = useState(0);
+  const shown = useRef({ query, retry });
 
   // A window saved from the circle overlay appears when the Desk comes back to the front.
   useEffect(() => {
-    const again = () => setRetry(value => value + 1);
+    const again = () => setReturned(value => value + 1);
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, []);
@@ -269,7 +271,10 @@ function SavedLibrary({ query, setQuery, revision, onChanged }: {
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
-      setState({ kind: "loading" });
+      // A new search or Try again shows that Pip is looking. Any other refresh keeps the list in
+      // place, so a note being written keeps what's typed.
+      if (shown.current.query !== query || shown.current.retry !== retry) setState({ kind: "loading" });
+      shown.current = { query, retry };
       const term = query.trim();
       const [captures, imported, phone] = await Promise.allSettled([library.search(term), profile.search(term), phoneInbox.search(term)]);
       if (!active) return;
@@ -285,7 +290,7 @@ function SavedLibrary({ query, setQuery, revision, onChanged }: {
       setState({ kind: "ready", items, errors: [...new Set(errors)] });
     }, query.trim() ? 140 : 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, revision, retry]);
+  }, [query, revision, retry, returned]);
 
   return (
     <section className="library" aria-labelledby="library-heading">
