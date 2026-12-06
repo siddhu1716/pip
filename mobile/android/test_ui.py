@@ -22,8 +22,8 @@ ACTIVITY = PACKAGE + "/.PipActivity"
 SHARE = PACKAGE + "/.ShareActivity"
 # DeliveryJob.SOON: Android runs it once a network is available, without Pip on screen.
 DELIVERY_JOB = 1
-HOW_TO_PAIR = "On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code."
-OLD_LINK = ("This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone inbox, "
+HOW_TO_PAIR = "On your laptop open Pip Desk → Phone → Pair a phone, then scan the code."
+OLD_LINK = ("This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone, "
             "then Pair a phone, and scan the new code.")
 PAIR_FIRST = "Pair Pip with your laptop first."
 ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it."

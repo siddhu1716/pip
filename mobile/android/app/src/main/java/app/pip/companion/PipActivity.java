@@ -54,8 +54,8 @@ import org.json.JSONObject;
 /** The chat with Pip. Settings holds pairing, delivery details and the laptop's status. */
 public final class PipActivity extends Activity {
     static final String SETTINGS = "app.pip.companion.extra.SETTINGS";
-    private static final String HOW_TO_PAIR = "On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code.";
-    private static final String OLD_LINK = "This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone inbox, then Pair a phone, and scan the new code.";
+    private static final String HOW_TO_PAIR = "On your laptop open Pip Desk → Phone → Pair a phone, then scan the code.";
+    private static final String OLD_LINK = "This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone, then Pair a phone, and scan the new code.";
     private static final String ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it.";
     private static final Pattern WEB = Pattern.compile("https?://\\S+",Pattern.CASE_INSENSITIVE);
     private static final int PICK = 1, CAMERA = 2;
