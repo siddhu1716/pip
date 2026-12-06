@@ -25,7 +25,7 @@ struct MyPip: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image("PipPortrait").resizable().scaledToFit().padding(6).frame(width: 76, height: 76)
+                        PipPortrait().padding(6).frame(width: 76, height: 76)
                             .background(Circle().fill(Color("PipPear"))).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(laptop == nil ? "Your desktop companion" : "Connected to Pip").font(.headline)
@@ -60,6 +60,12 @@ struct MyPip: View {
                         Button("Remove refused", role: .destructive) { Task { await delivery.discardRefused() } }
                     }
                     if delivery.pending > 0 { Button("Retry now") { Task { await delivery.refresh() } } }
+                }
+                .listRowBackground(Color("PipCard"))
+                Section {
+                    LookChoice()
+                } header: { Text("Choose your Pip") } footer: {
+                    Text("Pip looks this way on this iPhone.")
                 }
                 .listRowBackground(Color("PipCard"))
                 if let laptop {

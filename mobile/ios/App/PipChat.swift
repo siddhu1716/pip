@@ -74,9 +74,7 @@ struct PipChat: View {
 
     private var identity: some View {
         HStack(spacing: 10) {
-            Image("PipPortrait")
-                .resizable()
-                .scaledToFit()
+            PipPortrait()
                 .padding(4)
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(Color("PipPear")))
@@ -100,9 +98,7 @@ struct PipChat: View {
         GeometryReader { space in
             ScrollView {
                 VStack(spacing: 14) {
-                    Image("PipPortrait")
-                        .resizable()
-                        .scaledToFit()
+                    PipPortrait()
                         .padding(14)
                         .frame(width: 104, height: 104)
                         .background(Circle().fill(Color("PipPear")))

@@ -4,8 +4,9 @@
 
 DEVICE is a simulator UDID. APP is a Debug Pip.app signed with its entitlements: the simulator grants the app group
 only to a signed app, and ad hoc signing is enough. OUT receives the PNGs: Settings and the empty chat before pairing,
-then a chat with history in light and dark appearance. The history is written into the app group the way Pip and
-Save to Pip keep it. A screen that stays blank is relaunched with longer waits, then Pip's log is printed.
+then a chat with history in light and dark appearance, then the chat and Settings with the Robot look. The history is
+written into the app group the way Pip and Save to Pip keep it. A screen that stays blank is relaunched with longer
+waits, then Pip's log is printed.
 """
 import hashlib
 import json
@@ -229,6 +230,9 @@ def main(device, app, out):
     capture(device, out / "chat-light.png")
     simctl("ui", device, "appearance", "dark", check=False)
     capture(device, out / "chat-dark.png")
+    # Choose your Pip: the chat and Settings draw the Robot look.
+    capture(device, out / "chat-robot-dark.png", "-PipLook", "robot")
+    capture(device, out / "settings-robot-dark.png", "-PipOpenSettings", "YES", "-PipLook", "robot")
 
     simctl("terminate", device, BUNDLE, check=False, timeout=20)
     simctl("ui", device, "appearance", "light", check=False)

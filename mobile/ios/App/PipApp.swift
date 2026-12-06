@@ -8,6 +8,12 @@ import AppIntents
     @State private var tab = "chat"
     @State private var opened: String?
     @State private var settings = false
+    #if DEBUG
+    // CI's simulator screenshots choose a look at launch with `-PipLook robot`.
+    init() {
+        if let look = UserDefaults.standard.string(forKey: "PipLook") { PipLook.store.set(look, forKey: PipLook.key) }
+    }
+    #endif
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
