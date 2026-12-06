@@ -40,6 +40,12 @@ def arguments(family, profile, event):
     ]
 
 
+def ours(item, mode):
+    """An entry this script installed, in this or any earlier format or location."""
+    text = json.dumps(item)
+    return "session_hooks.py" in text and mode in text
+
+
 def configuration(family, profile, on):
     if family == "claude":
         root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -58,11 +64,19 @@ def configuration(family, profile, on):
     for event in CLAUDE if family == "claude" else COPILOT:
         args = arguments(family, profile, event)
         if family == "claude":
-            # Claude runs its Windows command hook via its documented shell.
-            import shlex
-
-            command = shlex.join([a.replace("\\", "/") for a in args])
-            entry = {"hooks": [{"type": "command", "command": command, "timeout": 3}]}
+            # Exec form needs no shell. Without Git Bash, Claude runs shell-form hooks in
+            # PowerShell, and a failed PermissionRequest hook there denies the request.
+            entry = {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": args[0],
+                        "args": args[1:],
+                        "timeout": 3,
+                        "onFailure": "continue",
+                    }
+                ]
+            }
             if event == "Notification":
                 entry["matcher"] = "permission_prompt|idle_prompt"
         else:
@@ -76,7 +90,7 @@ def configuration(family, profile, on):
         group = hooks.get(event, [])
         if not isinstance(group, list):
             raise ValueError("Invalid hook list")
-        group = [item for item in group if item != entry]
+        group = [item for item in group if not ours(item, "--event")]
         if on:
             group.append(entry)
         if group:
