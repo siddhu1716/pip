@@ -1,5 +1,7 @@
 package app.pip.companion;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -13,6 +15,8 @@ import java.security.MessageDigest;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Collections;
+import java.util.Set;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -23,6 +27,52 @@ import javax.net.ssl.*;
 final class Link {
     private Link() {}
 
+    /** The laptop won't accept this phone's pairing, so sending again can't work until the phone pairs again. */
+    static final class PairAgain extends IOException {
+        PairAgain(String message) { super(message); }
+    }
+
+    static SharedPreferences saved(Context context) { return context.getSharedPreferences("paired-laptop",Context.MODE_PRIVATE); }
+    static boolean paired(Context context) { return saved(context).contains("sealed_token"); }
+    static String name(Context context) { return saved(context).getString("name","your laptop"); }
+    /** The pinned certificate's fingerprint identifies the laptop across new codes and addresses. */
+    static String laptop(Context context) { return paired(context) ? saved(context).getString("fingerprint","") : ""; }
+    static Set<String> features(Context context) { return saved(context).getStringSet("features",Collections.<String>emptySet()); }
+    static boolean offers(Context context, String feature) { return features(context).contains(feature); }
+
+    /** A request to the paired laptop that carries this phone's credential. */
+    static HttpsURLConnection open(Context context, String route) throws GeneralSecurityException, IOException {
+        SharedPreferences saved=saved(context);
+        if(!saved.contains("sealed_token")) throw new PairAgain("Pair Pip with your laptop first.");
+        String token;
+        try {token=unseal(saved.getString("token_iv",""),saved.getString("sealed_token",""));}
+        catch(GeneralSecurityException | IOException | IllegalArgumentException e){throw new PairAgain("This phone can't unlock its pairing. Pair again.");}
+        HttpsURLConnection conn=request(saved.getString("url",""),saved.getString("fingerprint",""),route);
+        conn.setRequestProperty("Authorization","Bearer "+token);
+        conn.setRequestProperty("X-Pip-Device",saved.getString("device",""));
+        return conn;
+    }
+
+    /** Sends one original file as it was captured. The note travels base64-encoded in a header. */
+    static int capture(Context context, File body, String type, String note) throws GeneralSecurityException, IOException {
+        HttpsURLConnection conn=open(context,"capture");
+        try {
+            conn.setRequestProperty("Content-Type",type);
+            if(!note.isEmpty()) conn.setRequestProperty("X-Pip-Note",Base64.encodeToString(note.getBytes(StandardCharsets.UTF_8),Base64.NO_WRAP));
+            conn.setFixedLengthStreamingMode(body.length());
+            try(InputStream input=new FileInputStream(body);OutputStream out=conn.getOutputStream()){
+                byte[] buffer=new byte[65536];int n;
+                while((n=input.read(buffer))!=-1) out.write(buffer,0,n);
+            }
+            return conn.getResponseCode();
+        } finally {conn.disconnect();}
+    }
+
+    /** True when the laptop answered with a certificate other than the paired one. */
+    static boolean wrongCertificate(Throwable e) {
+        for(int depth=0;e!=null && depth<8;depth++,e=e.getCause()) if(e instanceof CertificateException) return true;
+        return false;
+    }
     static boolean pinned(Certificate certificate, String fingerprint) {
         try {
             StringBuilder hex=new StringBuilder();
