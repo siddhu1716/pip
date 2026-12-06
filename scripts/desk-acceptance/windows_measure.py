@@ -47,7 +47,7 @@ def process_architecture(pid, executable):
                              f"native {native.value:#06x}, emulated {emulated.value:#06x}, expected {expected}")
     return {"native_host": expected, "installed_pe": machines[image_machine], "emulated": False,
             "ui_driver_arch": platform.machine(), "installer": os.environ["PIP_DESK_INSTALLER"],
-            "measurement": "cold first process launch to accessible Choose screenshot on a fresh runner and profile"}
+            "measurement": "cold first process launch to accessible Add a screenshot on a fresh runner and profile"}
 
 
 def submit_native_input(hwnd, field_name, query, dispatched):

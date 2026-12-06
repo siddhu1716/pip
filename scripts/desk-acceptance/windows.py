@@ -116,7 +116,7 @@ def launch(executable, webview_profile, picker_folder, *, startup_sample=None, e
         # Bind to the native HWND, then traverse without a PID filter on descendants.
         desk = Desktop(backend="uia").window(handle=win.handle)
         try:
-            start_button = control(desk, "Choose screenshot", "Button", timeout=40)
+            start_button = control(desk, "Add a screenshot", "Button", timeout=40)
             usable = time.perf_counter()
             if startup_sample is not None:
                 startup_sample["launch_to_usable_ms"] = round((usable - started) * 1000, 2)
@@ -370,7 +370,7 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
     fresh_project = "Window fittings"
     fresh_step = "Order the second brass bracket"
     with launch(executable, work / "webview-work", picker_folder) as (desk, pid, _):
-        press_button(desk, "Profile import")
+        press_button(desk, "Settings")
         press_button(desk, "Choose old Pip folder")
         press_button(desk, "Confirm import")
         choose_fixture(pid, legacy.folder, title="Choose your old Pip folder")
@@ -379,7 +379,7 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
         fill(search, legacy.reason)
         for text in [legacy.title, legacy.reason, *legacy.origins]:
             visible_text(desk, text)
-        press_button(desk, "Project work")
+        press_button(desk, "Focus")
         select_project(desk, legacy.project)
         press_button(desk, "Resume checkpoint")
         visible_text(desk, legacy.step)
@@ -402,12 +402,12 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
     with launch(executable, work / "webview-work", picker_folder, startup_sample=restart) as (desk, pid, hwnd):
         restart["measurement"] = "relaunch after normal quit using the same installed app and existing WebView profile"
         write_sample(evidence, "restart", restart)
-        press_button(desk, "Project work")
+        press_button(desk, "Focus")
         visible_text(desk, fresh_step)
         visible_text(desk, "Focus active")
         visible_text(desk, "Focus completed", timeout=80)
         record_frame(hwnd, evidence / "windows-focus-completed.png", frame_errors, work / "webview-work", "Focus completed")
-        press_button(desk, "Screenshots")
+        press_button(desk, "Home")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
         visible_text(desk, legacy.title)
@@ -419,18 +419,18 @@ def check_work_loop(executable, work, picker_folder, evidence, frame_errors):
         fill(search, legacy.note_query)
         visible_text(desk, legacy.note_body)
         measure_search(desk, search, legacy, evidence)
-        press_button(desk, "Profile import")
+        press_button(desk, "Settings")
         press_button(desk, "Undo import")
         press_button(desk, "Confirm rollback")
         visible_text(desk, "Import rolled back.")
         search = control(desk, "Search imported saves", "Edit", auto_id="imported-search")
         fill(search, legacy.reason)
         visible_text(desk, "No imported saves found")
-        press_button(desk, "Project work")
+        press_button(desk, "Focus")
         select_project(desk, fresh_project)
         press_button(desk, "Resume checkpoint")
         visible_text(desk, fresh_step)
-        press_button(desk, "Screenshots")
+        press_button(desk, "Home")
         search = control(desk, "Search saved screenshots", "Edit")
         fill(search, legacy.reason)
         visible_text(desk, "No matching screenshots")
@@ -490,14 +490,16 @@ def check(executable, evidence):
             startup.update(process_architecture(pid, executable))
             startup["cold_launch_to_usable_ms"] = startup["launch_to_usable_ms"]
             write_sample(evidence, "startup", startup)
-            control(desk, "Choose screenshot", "Button").invoke()
+            # Choosing the file saves it at once. The note follows on the saved item.
+            control(desk, "Add a screenshot", "Button").invoke()
             choose_fixture(pid, chosen)
-            visible_text(desk, chosen.name)
-            fill(control(desk, "Project", "Edit", auto_id="project"), "Desk lamp")
-            fill(control(desk, "Why I saved this", "Edit", auto_id="reason"), reason)
-            control(desk, "Save screenshot", "Button").invoke()
+            visible_text(desk, f"Saved {chosen.name}.")
+            press_button(desk, "Add a note")
+            fill(control(desk, "Why I saved this", "Edit"), reason)
+            fill(control(desk, "Project", "Edit"), "Desk lamp")
+            press_button(desk, "Save note")
             visible_text(desk, reason)
-            visible_text(desk, "Saved hinge drawing.png to Desk lamp.")
+            visible_text(desk, "Desk lamp")
             press_button(desk, "Assistant options")
             fill(control(desk, "Ask Pip", "Edit"), "save a note Remember the desk test")
             press_button(desk, "Ask")
@@ -507,7 +509,7 @@ def check(executable, evidence):
         with launch(executable, work / "webview-reopened", picker_folder) as (desk, pid, hwnd):
             press_button(desk, "My day")
             visible_text(desk, "Remember the desk test")
-            press_button(desk, "Screenshots")
+            press_button(desk, "Home")
             search = control(desk, "Search saved screenshots", "Edit")
             fill(search, "missing search result")
             visible_text(desk, "No matching screenshots")
