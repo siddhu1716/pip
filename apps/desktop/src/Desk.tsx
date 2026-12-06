@@ -16,6 +16,40 @@ import type { Screenshot, Selection } from "./library";
 import sprout from "../../../website/dist/assets/sprout-wave.webp";
 import sproutIcon from "../../../website/dist/assets/sprout-icon.png";
 
+/** Opens the circle over the screen. Pip steps aside first, so the copy shows what's behind it. */
+function CaptureActions() {
+  const [shortcut, setShortcut] = useState<{ label: string; registered: boolean } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void invoke<{ label: string; registered: boolean }>("circle_shortcut").then(setShortcut).catch(() => {});
+    const failed = (event: Event) => setError(String((event as CustomEvent).detail || "Pip couldn’t copy the screen."));
+    window.addEventListener("pip-circle-error", failed);
+    return () => window.removeEventListener("pip-circle-error", failed);
+  }, []);
+  async function start(mode: "ask" | "save") {
+    setError("");
+    try {
+      await invoke("start_circle", { mode });
+    } catch (cause) {
+      setError(errorMessage(cause, "Pip couldn’t copy the screen."));
+    }
+  }
+  return (
+    <section className="capture-actions" aria-label="Capture from your screen">
+      <button type="button" className="capture-action" onClick={() => void start("ask")}>
+        <span aria-hidden="true" className="capture-glyph">◌</span>
+        <span><strong>Circle to ask</strong><small>Ask about anything on screen</small></span>
+      </button>
+      <button type="button" className="capture-action" onClick={() => void start("save")}>
+        <span aria-hidden="true" className="capture-glyph">▣</span>
+        <span><strong>Save a window</strong><small>Keep it, words and all</small></span>
+      </button>
+      {shortcut?.registered && <p className="shortcut-hint">Anywhere: <kbd>{shortcut.label}</kbd></p>}
+      {error && <p className="feedback error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function CaptureForm({ onSaved }: { onSaved: () => void }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [project, setProject] = useState("");
@@ -155,6 +189,13 @@ function SavedLibrary({ query, setQuery, revision }: {
   const [state, setState] = useState<SearchState>({ kind: "loading" });
   const [retry, setRetry] = useState(0);
 
+  // A window saved from the circle overlay appears when the Desk comes back to the front.
+  useEffect(() => {
+    const again = () => setRetry(value => value + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
+
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -269,6 +310,7 @@ export function Desk() {
           <div className="sprout" aria-hidden="true"><img src={sprout} alt="" width="350" height="350" /></div>
         </Commands>
         <div className="workspace" hidden={view !== "Screenshots"}>
+          <CaptureActions />
           <CaptureForm onSaved={() => { setQuery(""); setRevision(value => value + 1); }} />
           {view === "Screenshots" && <SavedLibrary query={query} setQuery={setQuery} revision={revision} />}
         </div>

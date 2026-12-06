@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "capabilities": ["desk"],
+      "capabilities": ["desk", "circle"],
       "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'",
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
     }

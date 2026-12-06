@@ -1,3 +1,4 @@
+pub mod capture;
 pub mod companion;
 pub mod migration;
 pub mod sessions;
@@ -16,6 +17,8 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 
 const ORIGIN: &str = "Desktop file picker";
+const WINDOW_ORIGIN: &str = "Window capture";
+const PNG_END: &[u8] = b"\0\0\0\0IEND\xae\x42\x60\x82";
 const DATABASE: &str = "screenshot-library.sqlite3";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_DECODED_BYTES: u64 = 192 * 1024 * 1024;
@@ -190,6 +193,15 @@ impl Library {
             .to_string_lossy();
         let (bytes, extension) = read_image(path)?;
         self.store(&bytes, extension, &filename, ORIGIN, project, reason)
+    }
+
+    /// Saves a window the user chose on screen, as encoded by `capture::png`.
+    pub fn save_window(&self, png: &[u8], title: &str) -> Result<Screenshot> {
+        if !png.starts_with(b"\x89PNG\r\n\x1a\n") || !png.ends_with(PNG_END) {
+            return Err(LibraryError::Input("Pip couldn't save this window."));
+        }
+        let filename = capture::window_file_name(title);
+        self.store(png, "png", &filename, WINDOW_ORIGIN, "", "")
     }
 
     fn store(
@@ -367,7 +379,7 @@ fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str)> {
     let format = image::guess_format(&bytes).map_err(|_| invalid())?;
     // Decoders can finish the pixel data before the file's terminator arrives.
     let extension = match format {
-        ImageFormat::Png if bytes.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82") => "png",
+        ImageFormat::Png if bytes.ends_with(PNG_END) => "png",
         ImageFormat::Jpeg if bytes.ends_with(&[0xff, 0xd9]) => "jpg",
         _ => return Err(invalid()),
     };

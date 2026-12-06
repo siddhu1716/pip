@@ -1,0 +1,13 @@
+{
+  "identifier": "circle",
+  "description": "The circle overlay shows the copied display, reads or asks about the circled part and saves a window the user picks. It can't reach the rest of the Desk.",
+  "windows": ["circle"],
+  "permissions": [
+    "allow-circle-frame",
+    "allow-reveal-circle",
+    "allow-close-circle",
+    "allow-read-circle",
+    "allow-ask-circle",
+    "allow-save-circle-window"
+  ]
+}

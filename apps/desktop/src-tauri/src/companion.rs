@@ -138,7 +138,7 @@ pub async fn describe_next_photo(
     }))
 }
 
-async fn local_answer(
+pub(crate) async fn local_answer(
     body: serde_json::Value,
     on_delta: Option<tauri::ipc::Channel<String>>,
 ) -> Result<String, String> {

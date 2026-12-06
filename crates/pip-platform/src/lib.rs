@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
+pub mod capture;
+#[cfg(windows)]
+mod windows_capture;
 #[cfg(windows)]
 mod windows_ocr;
 #[cfg(windows)]

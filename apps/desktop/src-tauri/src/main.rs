@@ -10,6 +10,7 @@ use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 
 mod assistant_setup;
+mod circle;
 mod companion;
 mod continuity;
 mod gmail;
@@ -183,12 +184,30 @@ async fn open_screenshot(state: DeskState<'_>, id: String) -> Result<(), String>
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, pressed, event| {
+                    use tauri_plugin_global_shortcut::ShortcutState;
+                    if *pressed == circle::shortcut() && event.state() == ShortcutState::Pressed {
+                        circle::from_shortcut(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             let profile = app.path().app_data_dir()?;
             let desk = Desk::new(&profile)?;
             let library = Arc::clone(&desk.library);
             read_text_in_background(Arc::clone(&library));
             app.manage(Mutex::new(desk));
+            app.manage(circle::Circle::default());
+            // Another app may already own the shortcut. The Desk's buttons still open the circle.
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                let registered = app.global_shortcut().register(circle::shortcut()).is_ok();
+                app.state::<circle::Circle>()
+                    .shortcut_registered(registered);
+            }
             app.manage(phone_link::PhoneLink::default());
             phone_link::resume(app.handle().clone());
             app.manage(whisper::SpeechWorkers::default());
@@ -230,6 +249,14 @@ fn main() {
             save_screenshot,
             search_screenshots,
             open_screenshot,
+            circle::circle_shortcut,
+            circle::start_circle,
+            circle::circle_frame,
+            circle::reveal_circle,
+            circle::close_circle,
+            circle::read_circle,
+            circle::ask_circle,
+            circle::save_circle_window,
             continuity::import_legacy_profile,
             continuity::latest_legacy_import,
             continuity::rollback_legacy_import,

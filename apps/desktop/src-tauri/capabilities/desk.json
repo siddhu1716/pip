@@ -33,6 +33,8 @@
     "allow-save-screenshot",
     "allow-search-screenshots",
     "allow-open-screenshot",
+    "allow-circle-shortcut",
+    "allow-start-circle",
     "allow-import-legacy-profile",
     "allow-latest-legacy-import",
     "allow-rollback-legacy-import",
