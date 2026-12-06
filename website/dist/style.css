@@ -253,7 +253,23 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .typed { display: inline-block; border-right: 2px solid var(--accent); padding-right: 2px; }
 .result { display: grid; padding: 10px 14px; border-radius: 12px; background: var(--pip-paper); font-size: .86rem; }
 .result small { color: var(--pip-muted); font-size: .74rem; }
-mark { padding: 0 2px; border-radius: 3px; background: var(--pip-pear); color: var(--pip-pine); }
+mark { border-radius: 3px; background: var(--pip-pear); color: var(--pip-pine); }
+
+/* Coding sessions, drawn like the Desk's session cards. */
+.sessions { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(40px, 6vw, 90px); padding-block: clamp(80px, 11vw, 140px); }
+.sessions-copy { display: grid; gap: 18px; }
+.sessions-copy > p:not(.eyebrow) { max-width: 46ch; color: var(--pip-muted); font-size: 1.05rem; }
+.sessions-copy .honest { padding-left: 14px; border-left: 3px solid var(--pip-pear); font-size: .92rem !important; }
+.session-list { display: grid; gap: 12px; }
+.session { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--soft-line); border-radius: 18px; background: var(--pip-card); }
+.session.attention { border-color: var(--accent); box-shadow: var(--shadow); }
+.session-top, .session-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; color: var(--pip-muted); font-size: .8rem; font-weight: 600; }
+.status { padding: 3px 10px; border-radius: 999px; background: var(--pip-paper); color: var(--pip-ink); }
+.attention .status { background: var(--pip-pear); color: var(--pip-pine); }
+.session h3 { font-size: 1rem; }
+.session .project { color: var(--pip-muted); font: 500 .82rem ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.mini-button { padding: 5px 12px; border: 1px solid var(--pip-line); border-radius: 999px; color: var(--pip-ink); }
+.attention .mini-button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 /* The dock. */
 .focus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(40px, 7vw, 110px); padding-block: clamp(80px, 11vw, 140px); }
@@ -309,7 +325,7 @@ details p { max-width: 60ch; padding-bottom: 18px; color: var(--pip-muted); }
 .made { width: 100%; }
 
 @media (max-width: 900px) {
-  .intro, .focus, .faq { grid-template-columns: minmax(0, 1fr); }
+  .intro, .focus, .faq, .sessions { grid-template-columns: minmax(0, 1fr); }
   .steps, .promises, .setup, .platforms { grid-template-columns: minmax(0, 1fr); }
   .send-demo { justify-items: center; }
   .laptop { margin-left: 0; }

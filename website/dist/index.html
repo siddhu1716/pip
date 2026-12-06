@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f6ef" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111e1a" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Send screenshots, reels, links and notes to Pip from your phone, or circle anything on your laptop. Pip keeps it all on your own computer and finds it when you ask. Free preview for Windows.">
+  <meta name="description" content="Send screenshots, reels and links to Pip from your phone, or circle anything on your laptop. Find them later on your own computer, and see which coding session needs you. Free preview for Windows.">
   <title>Pip — Send it to Pip. Pick it up later.</title>
   <link rel="icon" type="image/png" href="assets/sprout-icon.png">
   <link rel="preload" as="font" href="assets/dm-sans.woff2" type="font/woff2" crossorigin>
@@ -77,7 +77,7 @@
           <button type="button" data-avatar="robot" aria-pressed="false"><svg viewBox="0 0 200 200" aria-hidden="true"><rect class="rb-head" x="30" y="40" width="140" height="112" rx="38"/><rect class="rb-eye" x="72" y="80" width="16" height="30" rx="8"/><rect class="rb-eye" x="112" y="80" width="16" height="30" rx="8"/></svg>Robot</button>
         </div>
         <h1 id="hero-title"><span>Send it to Pip.</span> <span>Pick it up later.</span></h1>
-        <p class="lede">Screenshots, reels, links and notes from your phone, kept on your own laptop and found the moment you ask.</p>
+        <p class="lede">Send screenshots, reels and links from your phone. Find them on your laptop, and see which coding session needs you.</p>
         <a class="pill" id="get-pip" data-download href="https://github.com/siddhu1716/pip/releases/latest"><span class="pill-label">Download for Windows</span><span class="pill-go" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4"/></svg></span></a>
         <p class="note" id="get-pip-note" aria-live="polite">Free preview · Windows 10 and 11 · x64 and ARM64</p>
       </div>
@@ -89,7 +89,7 @@
         <p>Share screenshots, reels, links and notes from your phone, just like texting a friend. Pip keeps them on your laptop and finds them when you ask.</p>
         <ul class="quiet-list">
           <li>No folders. Nothing to organise.</li>
-          <li>Ask for anything later, in your own words.</li>
+          <li>Find anything later, in your own words.</li>
           <li>One useful thing each morning.</li>
         </ul>
       </div>
@@ -132,10 +132,10 @@
         <li><span>📸</span> Screenshots</li><li><span>🎬</span> Reels</li><li><span>🔗</span> Links to read</li><li><span>📝</span> Lecture notes</li><li><span>💡</span> Ideas</li><li><span>🧩</span> Code snippets</li>
       </ul></div>
       <div class="row reverse"><ul class="lane">
-        <li><span aria-hidden="true">📚</span> Books to read</li><li><span aria-hidden="true">🛠️</span> Project parts</li><li><span aria-hidden="true">🍳</span> Recipes to try</li><li><span aria-hidden="true">✈️</span> Trip plans</li><li><span aria-hidden="true">🎧</span> Talks to watch</li><li><span aria-hidden="true">🧾</span> Receipts</li>
+        <li><span aria-hidden="true">🗒️</span> Whiteboard photos</li><li><span aria-hidden="true">🐞</span> Error messages</li><li><span aria-hidden="true">📄</span> Docs to read</li><li><span aria-hidden="true">🧠</span> Papers</li><li><span aria-hidden="true">🎧</span> Talks to watch</li><li><span aria-hidden="true">🎨</span> Design references</li>
       </ul>
       <ul class="lane copy" aria-hidden="true">
-        <li><span>📚</span> Books to read</li><li><span>🛠️</span> Project parts</li><li><span>🍳</span> Recipes to try</li><li><span>✈️</span> Trip plans</li><li><span>🎧</span> Talks to watch</li><li><span>🧾</span> Receipts</li>
+        <li><span>🗒️</span> Whiteboard photos</li><li><span>🐞</span> Error messages</li><li><span>📄</span> Docs to read</li><li><span>🧠</span> Papers</li><li><span>🎧</span> Talks to watch</li><li><span>🎨</span> Design references</li>
       </ul></div>
     </section>
 
@@ -180,9 +180,38 @@
           </div>
           <p class="step-n">03</p>
           <h3>Find it by what’s inside.</h3>
-          <p>Ask from your phone or your laptop. Pip searches the words inside every screenshot, window and link, even offline.</p>
+          <p>Search from your phone or your laptop. Pip looks through the words in your screenshots and saved windows, and in the notes and links you send, even offline.</p>
         </li>
       </ol>
+    </section>
+
+    <section class="sessions wrap" id="sessions" aria-labelledby="sessions-title">
+      <div class="sessions-copy" data-reveal>
+        <p class="eyebrow">For developers · Windows</p>
+        <h2 id="sessions-title">Know which coding session <em>needs you.</em></h2>
+        <p>Pip keeps an eye on your Claude Code, Codex and GitHub Copilot sessions and shows which one is waiting for you. Open its folder or the session itself in one click, where the tool allows it.</p>
+        <p class="honest">Every status shows when Pip last heard from that session, so an old status never passes for a fresh one.</p>
+      </div>
+      <ul class="session-list" aria-label="Example coding sessions" data-reveal>
+        <li class="session attention">
+          <p class="session-top"><span class="status">Needs your input</span><span>Claude Code</span></p>
+          <h3>Fix the hinge test</h3>
+          <p class="project">desk-lamp</p>
+          <p class="session-foot"><span>Last observed 4 minutes ago</span><span class="mini-button" aria-hidden="true">Open session</span></p>
+        </li>
+        <li class="session">
+          <p class="session-top"><span class="status">Task complete</span><span>Codex</span></p>
+          <h3>Add retry to the phone queue</h3>
+          <p class="project">pip-link</p>
+          <p class="session-foot"><span>Last observed 20 minutes ago</span><span class="mini-button" aria-hidden="true">Open session</span></p>
+        </li>
+        <li class="session">
+          <p class="session-top"><span class="status">Working</span><span>Copilot in VS Code</span></p>
+          <h3>Tidy the homepage styles</h3>
+          <p class="project">website</p>
+          <p class="session-foot"><span>Last observed just now</span><span class="mini-button" aria-hidden="true">Open session</span></p>
+        </li>
+      </ul>
     </section>
 
     <section class="focus wrap" id="focus" aria-labelledby="focus-title">
@@ -254,6 +283,8 @@
       <div class="answers" data-reveal>
         <details><summary>What can I send Pip?</summary><p>Screenshots, photos, reels and other links, short videos and notes. Share them from any app on your phone, or paste and drop them into Pip Desk.</p></details>
         <details><summary>What happens if my laptop is asleep?</summary><p>Anything you send waits on your phone and goes through, oldest first, once your laptop is awake and on the same Wi-Fi.</p></details>
+        <details><summary>Can Pip find something said inside a reel?</summary><p>Not yet. Pip keeps the reel’s link and caption, plus any note you add, so you can find it by those words.</p></details>
+        <details><summary>Which coding tools does Pip watch?</summary><p>Claude Code, Codex, Copilot CLI and Copilot in VS Code, on Windows. Some waits fire no event Pip can see, which is why every status shows its age.</p></details>
         <details><summary>Does anything leave my laptop?</summary><p>Not unless you choose. Your phone sends only to the laptop you paired. Answers from a cloud model and Gmail in the morning update are opt-in.</p></details>
         <details><summary>Do I need the internet or a fast computer?</summary><p>Saving, searching and focus work offline. Answers come from a small AI model that runs on your laptop, so newer machines answer faster.</p></details>
         <details><summary>Can I change how Pip looks?</summary><p>Try the looks at the top of this page. Choosing Pip, Sprout or the robot in the apps comes next.</p></details>

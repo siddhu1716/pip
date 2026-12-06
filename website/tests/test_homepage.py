@@ -29,10 +29,12 @@ STEPS = {
 # Every other section, by heading, and what it must say.
 SECTIONS = {
     "A little companion that remembers everything you send it.": ("Where’s the hinge sketch?", "One useful thing each morning"),
+    "Know which coding session needs you.": ("Needs your input", "Last observed 4 minutes ago", "Claude Code, Codex and GitHub Copilot",
+                                              "an old status never passes for a fresh one"),
     "Tap to focus. Tap to finish.": ("25:00", "Block apps", "in development"),
     "Your memories live on your laptop.": ("no Pip account", "your own AI key"),
     "Start in three steps.": ("Send your first thing", "Windows", "Mac", "Android and iPhone"),
-    "Questions": ("When can I get the Pip dock?", "What happens if my laptop is asleep?"),
+    "Questions": ("When can I get the Pip dock?", "What happens if my laptop is asleep?", "Can Pip find something said inside a reel?"),
     FINAL: ("Free preview",),
 }
 
@@ -237,6 +239,17 @@ class HomepageTest(unittest.TestCase):
         question.focus()
         page.keyboard.press("Enter")
         expect(answer).to_be_visible()
+
+    def test_the_page_promises_only_what_pip_does_today(self):
+        page = self.open(java_script_enabled=False, viewport={"width": 1440, "height": 900})
+        page.goto(self.url)
+        text = page.locator("main").inner_text()
+        # The phone searches the laptop; answering questions from the phone isn't built yet.
+        self.assertNotIn("Ask from your phone", text)
+        self.assertIn("Search from your phone or your laptop", text)
+        # Pip keeps a reel's link and caption, not what is said inside it.
+        reel = page.locator("details").filter(has_text="Can Pip find something said inside a reel?")
+        expect(reel.locator("p")).to_contain_text("Not yet.")
 
     def test_android_preview_falls_back_when_its_build_expires(self):
         for date, available in [("2026-12-06T12:00:00Z", True), ("2027-03-07T12:00:00Z", False)]:
