@@ -291,15 +291,18 @@ struct PipChat: View {
     }
 }
 
-/// One message. Yours sit on the right in pine, Pip's on the left on a card.
+/// One message. Yours sit on the right in the accent color, Pip's on the left on a card.
 private struct ChatBubble: View {
     let entry: ChatEntry
     let thumbnail: URL?
     let sending: Bool
     let pair: () -> Void
     let remove: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     private var mine: Bool { entry.sender == .me }
+    /// The accent is pine in light mode and pear in dark mode, so your words switch from paper white to pine.
+    private var ink: Color { Color(mine ? (scheme == .dark ? "PipPine" : "PipOnPine") : "PipInk") }
 
     var body: some View {
         VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
@@ -319,8 +322,8 @@ private struct ChatBubble: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .foregroundStyle(Color(mine ? "PipOnPine" : "PipInk"))
-            .background(Color(mine ? "PipPine" : "PipCard"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(ink)
+            .background(Color(mine ? "PipAccent" : "PipCard"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 if !mine { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color("PipLine"), lineWidth: 0.5) }
             }
