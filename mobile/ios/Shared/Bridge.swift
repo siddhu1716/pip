@@ -5,6 +5,8 @@ import Security
 enum Bridge {
     static var group: String { Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String ?? "group.app.pip.personal" }
     static var defaults: UserDefaults { UserDefaults(suiteName: group)! }
+    /// The background refresh that sends waiting captures. The app runs it, and Save to Pip can schedule it.
+    static var deliveryTask: String { Bundle.main.object(forInfoDictionaryKey: "PipDeliveryTask") as? String ?? "app.pip.personal.delivery" }
     static let store: any PairingStore = KeychainPairingStore()
     /// The laptop this iPhone sends to, if it is paired.
     static var pairing: Pairing? { try? store.load() }

@@ -34,6 +34,13 @@ import AppIntents
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
+            // Leaving Pip mid-delivery still leaves a refresh scheduled for what waits.
+            .onChange(of: phase) { _, now in
+                if now == .background { CaptureDelivery.shared.schedule() }
+            }
+        }
+        .backgroundTask(.appRefresh(Bridge.deliveryTask)) {
+            await CaptureDelivery.background()
         }
     }
 }

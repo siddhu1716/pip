@@ -32,6 +32,9 @@ targets:
         PipAppGroup: $(PIP_GROUP)
         NSLocalNetworkUsageDescription: Send your captures and questions to your paired Pip laptop.
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PIP_BUNDLE).delivery"]
+        PipDeliveryTask: $(PIP_BUNDLE).delivery
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [pip]

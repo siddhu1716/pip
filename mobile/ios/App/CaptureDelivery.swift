@@ -1,3 +1,4 @@
+import BackgroundTasks
 import SwiftUI
 
 /// Sends waiting captures to the paired laptop and keeps the chat with Pip.
@@ -64,6 +65,22 @@ import SwiftUI
             await pass()
         } while again && !Task.isCancelled
         working = false
+        schedule()
+    }
+
+    /// The background refresh iOS runs while captures wait. Each send times out after 8 seconds,
+    /// and iOS cancels the pass when its time is up. The pass schedules the next one if captures still wait.
+    static func background() async { await shared.refresh() }
+
+    /// While captures wait for the paired laptop, asks iOS to wake Pip later to send them. Nothing is scheduled otherwise.
+    func schedule() {
+        guard pending > 0 else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Bridge.deliveryTask)
+            return
+        }
+        let request = BGAppRefreshTaskRequest(identifier: Bridge.deliveryTask)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
     }
 
     /// Removes a capture the laptop couldn't save, and its line.
