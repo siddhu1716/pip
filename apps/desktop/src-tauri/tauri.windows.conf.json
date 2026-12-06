@@ -1,0 +1,5 @@
+{
+  "bundle": {
+    "resources": { "generated/pip-session-reader/": "providers/" }
+  }
+}

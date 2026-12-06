@@ -2,7 +2,7 @@
 
 [Current Windows and Mac engineering handover](docs/pip-handover.md) · [Legacy product plan and acceptance](docs/product-plan.md) · [Earlier product summary in Word](website/dist/Pip-product-summary.docx)
 
-Windows and Mac development share `codex/s0-unify` for Sprint 0. Both chats test the same revision and integrate reviewed changes into `main`. The `legacy/` branches preserve the pre-migration apps.
+Windows and Mac use `main` as their permanent base and share `codex/s0-unify` for Sprint 0. Pip Desk 0.2 can bring in an older Windows library, resume a project checkpoint and keep a focus timer across restarts. The next milestone is sending an ordinary iMessage to Pip and finding the memory on the paired laptop. [Phone capture plan](docs/pip-handover.md#send-a-memory-to-pip) · [Windows import and project work](docs/windows-work-loop.md) · [Save and recover a screenshot](docs/shared-screenshot.md)
 
 Pip is a personal Windows desktop pet that remembers screenshots, reel links, and the reason you saved them. Give Pip a project and a next step. When a save matches that checkpoint, Pip brings it back to your desk. Start a focus session beside Sprout to work on your next step. Brick-style phone controls and an optional physical companion are on the roadmap.
 
@@ -10,7 +10,7 @@ Pip is a personal Windows desktop pet that remembers screenshots, reel links, an
 
 [Visit Pip on GitHub Pages](https://siddhu1716.github.io/pip/) · [Download the apps](https://github.com/siddhu1716/pip/releases/latest) · [Desktop guide](COMPANION.md) · [Android and iPhone](mobile/README.md)
 
-[Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
+[Daily commands, conversation, drafts, reminders and file search in the shared Desk](docs/daily-desktop.md) · [Desktop companion release report and remaining checks](docs/desktop-companion-report.md)
 
 **Looking for Pip on Mac?** The published native preview includes Sprout, local saves and a project checkpoint. The Apple development branch also runs the shared desktop with voice, screen explanations, timed focus, meetings and pairing. Follow the Mac setup guide to run that build. The iPhone and Android browser controller remains in device testing. [Mac preview](https://github.com/siddhu1716/pip/releases/tag/mac-preview-0.1.0) · [Mac setup and source](macos/README.md) · [Product summary and roadmap (Word)](https://siddhu1716.github.io/pip/Pip-product-summary.docx)
 

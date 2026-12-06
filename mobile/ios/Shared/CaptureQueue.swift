@@ -29,7 +29,7 @@ struct CaptureQueue {
 
     @discardableResult
     func enqueue(_ data: Data, type: String, reason: String, destination: String?) throws -> UUID {
-        guard let destination else { throw PhoneError.message("Pair your laptop in My Pip before saving captures.") }
+        guard let destination else { throw PhoneError.message("Pair Pip with your laptop first.") }
         let limit = type.hasPrefix("image/") ? 16 * 1024 * 1024 : type.hasPrefix("video/") ? 64 * 1024 * 1024 : 262144
         guard !data.isEmpty, data.count <= limit, reason.utf8.count <= 4096 else {
             throw PhoneError.message("The capture or its reason is too large or empty.")
@@ -51,6 +51,33 @@ struct CaptureQueue {
 
     func contains(_ id: UUID) -> Bool {
         FileManager.default.fileExists(atPath: root.appendingPathComponent(id.uuidString).path)
+    }
+
+    private var refusedFolder: URL { root.appendingPathComponent("Refused", isDirectory: true) }
+
+    func refused(_ id: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: refusedFolder.appendingPathComponent(id.uuidString).path)
+    }
+
+    private func refusedItems(_ destination: String?) -> [URL] {
+        guard let destination,
+              let folders = try? FileManager.default.contentsOfDirectory(at: refusedFolder, includingPropertiesForKeys: nil) else { return [] }
+        return folders.filter { folder in
+            let item = try? JSONDecoder().decode(PhoneCapture.self, from: Data(contentsOf: folder.appendingPathComponent("item.json")))
+            return item?.destination == destination
+        }
+    }
+
+    func refusedCount(_ destination: String?) -> Int { refusedItems(destination).count }
+
+    func discardRefused(_ destination: String?) throws {
+        for folder in refusedItems(destination) { try FileManager.default.removeItem(at: folder) }
+    }
+
+    /// Removes one capture the laptop refused. A capture that is still waiting stays.
+    func discard(_ id: UUID) throws {
+        guard refused(id) else { return }
+        try FileManager.default.removeItem(at: refusedFolder.appendingPathComponent(id.uuidString))
     }
 
     private func folder(_ item: PhoneCapture) -> URL { root.appendingPathComponent(item.id.uuidString) }
@@ -85,16 +112,21 @@ struct CaptureQueue {
         for item in try items() where item.destination == destination {
             try Task.checkCancellation()
             let data = try Data(contentsOf: folder(item).appendingPathComponent("body"), options: .mappedIfSafe)
-            try await send(item, data)
+            do { try await send(item, data) }
+            catch is CaptureRefused {
+                // Retrying cannot succeed. Set the capture aside so the ones after it still reach the laptop.
+                try FileManager.default.createDirectory(at: refusedFolder, withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: folder(item), to: refusedFolder.appendingPathComponent(item.id.uuidString))
+                continue
+            }
             try JSONEncoder().encode(Date()).write(to: root.appendingPathComponent(".last-" + destination), options: .atomic)
             try FileManager.default.removeItem(at: folder(item))
         }
     }
 
-    func sendPending(pairing: String) async throws {
-        guard let destination = Bridge.destination(pairing) else { return }
-        try await deliver(to: destination) { item, data in
-            _ = try await Bridge.send("capture", data: data, type: item.type, note: item.reason, pairing: pairing, timeout: 8)
+    func sendPending(pairing: Pairing) async throws {
+        try await deliver(to: pairing.destination) { item, data in
+            try await Bridge.capture(data, type: item.type, note: item.reason, pairing: pairing, timeout: 8)
         }
     }
 }

@@ -1,8 +1,8 @@
 name: Windows desktop acceptance
 on:
   push:
-    branches: [main, 'codex/g*', 'codex/windows', 'codex/macos-ios']
-    paths: ['*.py', '*.ps1', 'native/**', 'scripts/**', 'tests/**', 'phone_web/**', 'wearable/pip-stick/src/**', 'requirements-desktop.txt', 'wake_keywords.txt', '.github/workflows/desktop.yml']
+    branches: [main, codex/s0-unify]
+    paths: ['*.py', '*.ps1', 'native/**', 'scripts/**', '!scripts/desk-acceptance/**', 'tests/**', 'phone_web/**', 'wearable/pip-stick/src/**', 'requirements-desktop.txt', 'wake_keywords.txt', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read

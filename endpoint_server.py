@@ -9,12 +9,18 @@ import tempfile
 import threading
 from urllib.parse import urlsplit
 
+from endpoint_store import DeviceLimit
 from endpoint_tls import context
 
 WEB=Path(__file__).with_name("phone_web")
 STATIC={"/":("index.html","text/html; charset=utf-8"),"/phone.js":("phone.js","text/javascript"),
-        "/phone.css":("phone.css","text/css"),"/manifest.webmanifest":("manifest.webmanifest","application/manifest+json"),
+        "/phone.css":("phone.css","text/css"),"/pip-theme.css":("pip-theme.css","text/css"),"/manifest.webmanifest":("manifest.webmanifest","application/manifest+json"),
         "/sw.js":("sw.js","text/javascript"),"/sprout.png":("sprout.png","image/png")}
+# What a paired phone can ask of the full desktop.
+PHONE_FEATURES=("capture","search","ask","focus","state","voice","approvals")
+# The phone apps' share formats, with the original phone receiver's size limits.
+CAPTURE_TYPES={"text/plain":(".txt",262144),"text/uri-list":(".txt",262144),"image/png":(".png",16*1024*1024),
+               "image/jpeg":(".jpg",16*1024*1024),"video/mp4":(".mp4",64*1024*1024),"video/quicktime":(".mov",64*1024*1024)}
 
 
 def serve(home,host,port,store,inbox,focus_changed):
@@ -29,6 +35,18 @@ def serve(home,host,port,store,inbox,focus_changed):
             with inbox.display_changed:
                 inbox.display_changed.notify_all()
             super().shutdown()
+
+        def finish_request(self, request, client_address):
+            # Negotiate TLS on this connection's thread so a silent client cannot hold the accept loop.
+            request.settimeout(30)
+            try:
+                connection = tls.wrap_socket(request, server_side=True)
+            except OSError:
+                return
+            try:
+                super().finish_request(connection, client_address)
+            finally:
+                self.shutdown_request(connection)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*unused):pass
@@ -71,17 +89,20 @@ def serve(home,host,port,store,inbox,focus_changed):
             if route!="/v1/pair" and not peer:return self.respond(401,{"error":"Please pair this device."})
             try:
                 n=int(self.headers.get("Content-Length","0"))
-                maximum=2097152 if route=="/v1/voice" else 16*1024*1024 if route=="/v1/image" else 64000
+                maximum=(2097152 if route=="/v1/voice" else 16*1024*1024 if route=="/v1/image"
+                         else 64*1024*1024 if route=="/v1/capture" else 64000)
                 if n<0 or n>maximum:return self.respond(413,{"error":"Item is too large."})
                 raw=self.rfile.read(n)
                 if len(raw)!=n:raise ValueError("Incomplete request.")
-                if route in ("/v1/voice","/v1/image"):data={}
+                if route in ("/v1/voice","/v1/image","/v1/capture"):data={}
                 else:data=json.loads(raw or b"{}")
                 if not isinstance(data,dict):raise ValueError("Expected an object.")
                 if route=="/v1/pair":
                     code=data.get("code","")
                     if not isinstance(code,str):raise ValueError("Enter the pairing code.")
-                    identity=store.pair(code,required_role="phone" if data.get("delivery")=="cookie" else None)
+                    try:identity=store.pair(code,required_role="phone" if data.get("delivery")=="cookie" else None)
+                    except DeviceLimit as full:return self.respond(409,{"error":str(full)})
+                    if identity and identity["role"]=="phone":identity["features"]=list(PHONE_FEATURES)
                     if identity and data.get("delivery")=="cookie":
                         key=identity.pop("token")
                         return self.respond(201,identity,cookie=key)
@@ -138,12 +159,30 @@ def serve(home,host,port,store,inbox,focus_changed):
                     words=data.get("query","")
                     if not isinstance(words,str) or not words.strip():raise ValueError("Enter search words.")
                     return self.respond(200,{"result":inbox.respond("search",words.encode())})
-                if route in ("/v1/save","/v1/image"):
+                if route=="/v1/ask":
+                    words=data.get("query","")
+                    if not isinstance(words,str) or not words.strip():raise ValueError("Enter a question.")
+                    if not inference.acquire(blocking=False):return self.respond(429,{"error":"Pip is answering another question."})
+                    try:answer=inbox.respond("ask",words.encode())
+                    finally:inference.release()
+                    return self.respond(200,{"result":answer})
+                if route in ("/v1/save","/v1/image","/v1/capture"):
                     expected = self.headers.get("X-Pip-Device")
                     if expected is not None and expected != peer["id"]:
                         return self.respond(409, {"error":"Pairing changed. Reopen My Pip before saving."})
                     with tempfile.TemporaryDirectory() as folder:
-                        if route=="/v1/image":
+                        if route=="/v1/capture":
+                            kind=self.headers.get("Content-Type","").partition(";")[0].strip().lower()
+                            if kind not in CAPTURE_TYPES:
+                                return self.respond(415,{"error":"Share a link, a PNG or JPEG picture, or an MP4 or MOV video."})
+                            suffix,limit=CAPTURE_TYPES[kind]
+                            if len(raw)>limit:return self.respond(413,{"error":"Item is too large."})
+                            import base64
+                            note=base64.b64decode(self.headers.get("X-Pip-Note",""),validate=True).decode()
+                            if len(note)>8192:raise ValueError("The note is too long.")
+                            path=Path(folder)/("share"+suffix);path.write_bytes(raw)
+                            inbox.capture(path,note)
+                        elif route=="/v1/image":
                             if raw.startswith(b"\x89PNG\r\n\x1a\n"):ext=".png"
                             elif raw.startswith(b"\xff\xd8\xff"):ext=".jpg"
                             else:raise ValueError("Share a PNG or JPEG.")
@@ -170,7 +209,6 @@ def serve(home,host,port,store,inbox,focus_changed):
 
     server=PairedServer((host,port),Handler)
     try:
-        server.socket=tls.wrap_socket(server.socket,server_side=True)
         threading.Thread(target=server.serve_forever,daemon=True,name="Pip paired endpoints").start()
     except BaseException:
         server.server_close();raise

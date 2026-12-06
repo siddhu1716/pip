@@ -9,7 +9,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from saved_items import IMAGES, VIDEOS, tokens
+from saved_items import IMAGES, VIDEOS, PRESENTATIONS, tokens
+from phone_learning import AlreadyReceived, save_share
 
 MAX_FILE = 20_000_000
 
@@ -80,6 +81,7 @@ class TelegramInbox:
         self.bot=client.bot
         self.paused=threading.Event()
         with library.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""CREATE TABLE IF NOT EXISTS telegram_pair
                        (bot TEXT PRIMARY KEY, owner INTEGER, code TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0,
                         seen REAL NOT NULL DEFAULT 0)""")
@@ -90,12 +92,34 @@ class TelegramInbox:
                        save_id TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
                        body TEXT NOT NULL, filename TEXT NOT NULL, media_kind TEXT NOT NULL, file_id TEXT NOT NULL,
                        PRIMARY KEY(bot,owner,message_id))""")
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='telegram_fts'").fetchone():
+                db.execute("ALTER TABLE telegram_share ADD COLUMN attachment_text TEXT NOT NULL DEFAULT ''")
+                db.execute("""UPDATE telegram_share SET attachment_text=coalesce(
+                    (SELECT ocr FROM saves WHERE id=telegram_share.save_id), '') WHERE media_kind!=''""")
+                db.execute("""CREATE VIRTUAL TABLE telegram_fts USING fts5(body,filename,attachment_text,
+                    content='telegram_share',content_rowid='rowid')""")
+                db.execute("""CREATE TRIGGER telegram_search_insert AFTER INSERT ON telegram_share BEGIN
+                    INSERT INTO telegram_fts(rowid,body,filename,attachment_text)
+                    VALUES(new.rowid,new.body,new.filename,new.attachment_text); END""")
+                db.execute("""CREATE TRIGGER telegram_search_delete AFTER DELETE ON telegram_share BEGIN
+                    INSERT INTO telegram_fts(telegram_fts,rowid,body,filename,attachment_text)
+                    VALUES('delete',old.rowid,old.body,old.filename,old.attachment_text); END""")
+                db.execute("INSERT INTO telegram_fts(telegram_fts) VALUES('rebuild')")
+                import sqlite3
+                if sqlite3.sqlite_version_info >= (3, 42, 0):
+                    db.execute("INSERT INTO telegram_fts(telegram_fts,rank) VALUES('secure-delete',1)")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS telegram_search_update
+                AFTER UPDATE OF body,filename,attachment_text ON telegram_share BEGIN
+                INSERT INTO telegram_fts(telegram_fts,rowid,body,filename,attachment_text)
+                VALUES('delete',old.rowid,old.body,old.filename,old.attachment_text);
+                INSERT INTO telegram_fts(rowid,body,filename,attachment_text)
+                VALUES(new.rowid,new.body,new.filename,new.attachment_text); END""")
 
     def state(self):
         with self.lib.connection() as db:
             return db.execute("SELECT * FROM telegram_pair WHERE bot=?",(self.bot,)).fetchone()
 
-    def import_message(self, message, project):
+    def import_message(self, message, project="AIML"):
         owner, message_id = message["chat"]["id"], message["message_id"]
         with self.lib.connection() as db:
             existing = db.execute("SELECT save_id FROM telegram_share WHERE bot=? AND owner=? AND message_id=?",
@@ -113,26 +137,30 @@ class TelegramInbox:
             media=message.get("document") or message["video"]
             title=Path(media.get("file_name") or "Telegram video.mp4").name
             suffix=Path(title).suffix.lower()
-            if suffix not in IMAGES|VIDEOS:
-                raise ValueError("Send a photo, screenshot, video or text.")
+            if suffix not in IMAGES | VIDEOS | PRESENTATIONS:
+                raise ValueError("Send a photo, screenshot, video, PowerPoint or text.")
+        def receipt(db, ident):
+            # Search the attachment's own text. A private note merged on the desktop stays local.
+            changed = db.execute("""INSERT OR IGNORE INTO telegram_share
+                       (bot,owner,message_id,save_id,body,filename,media_kind,file_id,attachment_text)
+                       SELECT ?,?,?,?,?,?,?,?,CASE WHEN ? THEN ocr ELSE '' END FROM saves WHERE id=?""",
+                       (self.bot,owner,message_id,ident,body,title,kind,media["file_id"] if media else "", bool(media), ident)).rowcount
+            if not changed:
+                row = db.execute("SELECT save_id FROM telegram_share WHERE bot=? AND owner=? AND message_id=?",
+                                 (self.bot,owner,message_id)).fetchone()
+                raise AlreadyReceived(row[0])
         if media is None:
             body = message.get("text","").strip()
             if not body or body.startswith("/"):
                 return None
-            ident = self.lib.message(body, project, origin="Telegram")
+            return save_share(self.lib, "Telegram", body, project, receipt=receipt)
         else:
             if media.get("file_size",0)>MAX_FILE:
                 raise ValueError("Attachment exceeds the 20 MB inbox limit.")
             body = message.get("caption","")
             with tempfile.TemporaryDirectory() as tmp:
                 path=self.client.download(media["file_id"],Path(tmp),suffix)
-                ident = self.lib.file(path,body,project,title=title,origin="Telegram")
-        # Desktop notes can be merged with the same save. Only chat-supplied fields may be sent back.
-        with self.lib.connection() as db:
-            db.execute("""INSERT OR IGNORE INTO telegram_share
-                       (bot,owner,message_id,save_id,body,filename,media_kind,file_id) VALUES(?,?,?,?,?,?,?,?)""",
-                       (self.bot,owner,message_id,ident,body,title,kind,media["file_id"] if media else ""))
-        return ident
+                return save_share(self.lib, "Telegram", body, project, attachment=path, name=title,receipt=receipt)
 
     def recall(self, owner, query):
         terms = tokens(query)
@@ -142,19 +170,27 @@ class TelegramInbox:
         best = None
         best_score = 0
         with self.lib.connection() as db:
-            shares = db.execute("""SELECT * FROM telegram_share WHERE bot=? AND owner=? ORDER BY message_id DESC""",
-                                (self.bot,owner))
+            sql = "SELECT s.* FROM telegram_share s WHERE bot=? AND owner=?"
+            args = [self.bot, owner]
+            if 0 < len(terms) <= 128:
+                # Start with matching terms. The chat-first plan visits every message for this owner.
+                sql = """SELECT s.* FROM telegram_fts CROSS JOIN telegram_share s ON s.rowid=telegram_fts.rowid
+                         WHERE telegram_fts MATCH ? AND s.bot=? AND s.owner=?"""
+                args.insert(0, " OR ".join('"' + term + '"' for term in sorted(terms)))
+            shares = db.execute(sql + " ORDER BY message_id DESC", args)
             for share in shares:
                 image = share["media_kind"] == "photo" or Path(share["filename"]).suffix.lower() in IMAGES
                 if wants_image and not image:
                     continue
                 if wants_link and not re.search(r"https?://", share["body"], re.I):
                     continue
-                score = len(terms & tokens(share["body"] + " " + share["filename"]))
+                score = len(terms & tokens(" ".join((share["body"], share["filename"], share["attachment_text"]))))
                 if not terms and (wants_image or wants_link):
                     score = 1
                 if score > best_score:
                     best, best_score = share, score
+                    if score >= len(terms):
+                        break
         if best is None:
             return "sendMessage", {"text": "No matching share in this chat. Try asking “find my hinge screenshot” with a word you remember."}
         kind = best["media_kind"]
@@ -172,7 +208,7 @@ class TelegramInbox:
                 raise
             notices.append("Telegram could not deliver the reply to the paired chat.")
 
-    def poll(self,project):
+    def poll(self,project="AIML"):
         state=self.state()
         # Telegram can pick a random update_id after a week of inactivity.
         cursor=state["cursor"] if time.time()-state["seen"]<6*86400 else 0
@@ -208,4 +244,9 @@ class TelegramInbox:
                 db.execute("UPDATE telegram_pair SET owner=?,cursor=?,seen=? WHERE bot=?",
                            (owner,update["update_id"]+1,time.time(),self.bot))
             state=self.state()
+        if not self.paused.is_set():
+            from phone_learning import process_pending
+            _, pending = process_pending(self.lib)
+            if pending:
+                notices.append("Originals are saved. Pip will retry reading their contents.")
         return saved,notices

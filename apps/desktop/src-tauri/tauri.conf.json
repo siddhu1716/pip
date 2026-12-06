@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pip Desk",
+  "version": "0.5.2",
+  "identifier": "app.pipcompanion.desk",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Pip Desk",
+        "width": 1000,
+        "height": 740,
+        "minWidth": 560,
+        "minHeight": 500,
+        "center": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "capabilities": ["desk", "circle"],
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'",
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "resources": {
+      "../../../phone_memory.py": "phone/phone_memory.py",
+      "../../../phone_learning.py": "phone/phone_learning.py",
+      "../../../imessage_inbox.py": "phone/imessage_inbox.py",
+      "../../../messaging.py": "phone/messaging.py",
+      "../../../saved_items.py": "phone/saved_items.py",
+      "../../../slide_text.py": "phone/slide_text.py",
+      "../../../reel_audio.py": "phone/reel_audio.py",
+      "../provider/whisper-cpu.conf": "phone/whisper-cpu.conf",
+      "../../../local_dictation.py": "phone/local_dictation.py",
+      "../../../scripts/whisper_assets.py": "phone/scripts/whisper_assets.py",
+      "../../../media_context.py": "phone/media_context.py",
+      "../../../memory_archive.py": "phone/memory_archive.py",
+      "../../../memory.py": "phone/memory.py",
+      "../../../retrieval.py": "phone/retrieval.py",
+      "../../../desktop_paths.py": "phone/desktop_paths.py",
+      "../../../brain.py": "phone/brain.py",
+      "../../../capture.ps1": "phone/capture.ps1",
+      "../../../macos/desktop.py": "phone/macos/desktop.py"
+    },
+    "targets": ["nsis", "msi", "dmg"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

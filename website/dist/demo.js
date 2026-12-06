@@ -36,3 +36,20 @@ wave.addEventListener("click", () => {
     caption.textContent = "Pip’s desktop pet";
   }, 2000);
 });
+
+// Blocks below the fold fade in as they scroll into view. Without JavaScript,
+// or when reduced motion is preferred, they are simply shown.
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const reveal = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.dataset.reveal = "in";
+      reveal.unobserve(entry.target);
+    }
+  }, { rootMargin: "0px 0px -10% 0px" });
+  for (const block of document.querySelectorAll("[data-reveal]")) {
+    if (block.getBoundingClientRect().top < innerHeight) continue;
+    block.dataset.reveal = "pending";
+    reveal.observe(block);
+  }
+}

@@ -3,6 +3,10 @@ on:
   push:
     paths:
       - "mobile/ios/**"
+      - "crates/pip-core/**"
+      - "crates/pip-link/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 permissions:
@@ -10,7 +14,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
@@ -27,10 +31,38 @@ jobs:
           set -euo pipefail
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
           xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-test" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pair the shared Swift client with a real Pip Desk receiver over pinned TLS
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cargo build -p pip-link --release --locked
+          swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx13.0" \
+            mobile/ios/Shared/DockFocus.swift mobile/ios/Shared/Pairing.swift mobile/ios/Shared/Bridge.swift \
+            mobile/ios/Shared/CaptureQueue.swift mobile/ios/Checks/ReceiverClient.swift -o "$RUNNER_TEMP/pairing-client"
+          # macOS 15 grants local network access to root. Hosted runners can't grant it to other processes (actions/runner-images#10924).
+          python3 mobile/ios/Checks/https_pairing.py "$RUNNER_TEMP/pairing" sudo -n "$RUNNER_TEMP/pairing-client"
       - name: Package simulator app
         run: ditto -c -k --keepParent "$RUNNER_TEMP/pip-sim/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/Pip-Simulator.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Pip-iOS-Simulator
           path: ${{ runner.temp }}/Pip-Simulator.zip
+          retention-days: 7
+      - name: Capture the chat home and Settings on an iPhone Simulator
+        working-directory: mobile/ios
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
+          # The simulator grants Pip's app group only to a signed build. Ad hoc signing needs no team or profile.
+          xcodebuild -quiet -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-shots" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
+          python3 -u Checks/screenshots.py "$device" "$RUNNER_TEMP/pip-shots/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/iphone-ui"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-ui
+          path: ${{ runner.temp }}/iphone-ui/*.png
           retention-days: 7

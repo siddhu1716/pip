@@ -1,70 +1,44 @@
 import Foundation
 
-/// A fresh process for each phase. The Python driver supplies two temporary desktop profiles.
+/// Runs the iPhone's pairing, capture and search code against a real Pip Desk receiver over pinned TLS.
+/// mobile/ios/Checks/https_pairing.py starts the receiver, passes its pairing link and checks the laptop's library.
 @main struct ReceiverClient {
     @MainActor static func main() async throws {
-        let args = CommandLine.arguments
-        let root = URL(fileURLWithPath: args[1])
-        let pairA = args[2], pairB = args[3], stage = args[4]
-        let aFile = FocusFile(url: root.appendingPathComponent("A/state")), bFile = FocusFile(url: root.appendingPathComponent("B/state"))
-        var a = try aFile.load(), b = try bFile.load()
-        let aKey = Bridge.destination(pairA)!, bKey = Bridge.destination(pairB)!
-        let queue = CaptureQueue(root: root.appendingPathComponent("A/captures"))
-        func flush(_ file: FocusFile, _ pair: String) async throws {
-            var record = try file.load()
-            await deliverFocus(current: { record.pending }, destination: { Bridge.destination(pair) }, send: { update in
-                _ = try await Bridge.send(update.active ? "focus:on" : "focus:off", data: Data(), pairing: pair, timeout: 5)
-            }, acknowledge: { update in record.acknowledge(update); try file.write(record) })
-            if record.pending != nil { throw URLError(.cannotConnectToHost) }
-        }
-        func isFocused(_ pair: String) async throws -> Bool {
-            struct Overview: Decodable { let focus: Bool }
-            let json = try await Bridge.send("overview", data: Data(), pairing: pair, timeout: 5)
-            return try JSONDecoder().decode(Overview.self, from: Data(json.utf8)).focus
-        }
-        switch stage {
-        case "offline":
-            try a.tap("same", choice: Data("A".utf8), approved: true, destination: aKey)
-            try aFile.write(a)
-            precondition(b.session == nil)
-            try b.tap("same", choice: Data("B".utf8), approved: true, destination: bKey)
-            try bFile.write(b)
-            try queue.enqueue(Data("https://example.org/brass-hinge".utf8), type: "text/plain", reason: "Fit the lamp", destination: aKey)
-            let image = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAECAIAAADJUWIXAAAAEklEQVR4nGNkaGBABkwoPMJ8ACBAAIjhWxzpAAAAAElFTkSuQmCC")!
-            try queue.enqueue(image, type: "image/png", reason: "Measure the sleeve", destination: aKey)
-            do { try await flush(aFile, pairA); throw PhoneError.message("An offline receiver acknowledged focus.") }
-            catch URLError.cannotConnectToHost {}
-            do { try await queue.sendPending(pairing: pairA); throw PhoneError.message("An offline receiver acknowledged a capture.") }
-            catch is URLError {}
-            precondition(try! aFile.load().session?.choice == Data("A".utf8))
-            precondition(try! queue.items().count == 2)
-        case "reconnect":
-            try await flush(aFile, pairA); try await flush(bFile, pairB)
-            try await queue.sendPending(pairing: pairB)
-            precondition(try! queue.items().count == 2)
-            do {
-                try await queue.deliver(to: aKey) { item, data in
-                    _ = try await Bridge.send("capture", data: data, type: item.type, note: item.reason, pairing: pairA)
-                    throw URLError(.networkConnectionLost)
-                }
-            } catch URLError.networkConnectionLost {}
-            try await queue.sendPending(pairing: pairA)
-            precondition(try! queue.items().isEmpty)
-        case "finish":
-            let expired = try await isFocused(pairA), other = try await isFocused(pairB)
-            precondition(!expired && other && a.session?.choice == Data("A".utf8))
-            try a.tap("same", choice: nil, approved: true, destination: aKey); try aFile.write(a)
-            try await flush(aFile, pairA)
-        case "restart":
-            try a.tap("same", choice: Data("A".utf8), approved: true, destination: aKey); try aFile.write(a)
-            try await flush(aFile, pairA)
-        case "recover":
-            try a.recover(expected: a.session!.id, authenticated: true, destination: aKey)
-            try aFile.write(a); try await flush(aFile, pairA)
-            let foreign = try await Bridge.send("search", data: Data("sleeve".utf8), pairing: pairB)
-            precondition(!foreign.contains("Measure the sleeve"))
-            precondition(b.session?.choice == Data("B".utf8))
-        default: fatalError("Unknown phase")
-        }
+        let root = URL(fileURLWithPath: CommandLine.arguments[1]), link = CommandLine.arguments[2]
+        func check(_ ok: Bool, _ failure: String) throws { if !ok { throw PhoneError.message(failure) } }
+        let store = MemoryPairingStore()
+
+        // A link naming another certificate fails during the TLS handshake, before its one-time code is sent.
+        let fingerprint = try PairingLink.read(link).fingerprint
+        let forged = link.replacingOccurrences(of: fingerprint, with: String(repeating: "0", count: 64))
+        try check(forged != link, "The pairing link has no fingerprint to replace.")
+        do {
+            _ = try await Bridge.pair(forged, store: store)
+            throw PhoneError.message("Paired although the laptop's certificate differs from the link.")
+        } catch let error as URLError where error.code == .cancelled {}
+        try check(store.pairing == nil, "A refused laptop was kept.")
+        // The same one-time code still pairs, so the refused attempt never reached the laptop.
+        let pairing = try await Bridge.pair(link, store: store)
+        try check(store.pairing == pairing && pairing.features == ["capture", "search"], "Pip Desk offered \(pairing.features).")
+
+        let queue = CaptureQueue(root: root)
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAECAIAAADJUWIXAAAAEklEQVR4nGNkaGBABkwoPMJ8ACBAAIjhWxzpAAAAAElFTkSuQmCC")!
+        try queue.enqueue(png, type: "image/png", reason: "Measure the sleeve", destination: pairing.destination)
+        try queue.enqueue(Data("https://example.org/brass-hinge\nFit the lamp".utf8), type: "text/plain", reason: "",
+                          destination: pairing.destination)
+        try await queue.sendPending(pairing: pairing)
+        try check(queue.items().isEmpty && queue.refusedCount(pairing.destination) == 0, "The laptop didn't save both captures.")
+        let found = try await Bridge.answer("search", "brass hinge", pairing: pairing)
+        try check(found.contains("brass-hinge"), "Search answered: \(found)")
+
+        // After the phone is removed, a new capture stays queued on the phone.
+        try await Bridge.send("unpair", pairing: pairing, timeout: 10)
+        let late = try queue.enqueue(Data("Order brass hinges".utf8), type: "text/plain", reason: "", destination: pairing.destination)
+        do {
+            try await queue.sendPending(pairing: pairing)
+            throw PhoneError.message("The laptop accepted a removed phone.")
+        } catch is PairingRemoved {}
+        try check(queue.contains(late), "A removed phone lost its capture.")
+        print("Refused another certificate, paired over pinned TLS, saved a PNG and a link, found the link and kept a capture after removal.")
     }
 }

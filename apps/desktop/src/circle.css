@@ -1,0 +1,41 @@
+/* The circle overlay sits on a still copy of the display. Only transform and opacity animate. */
+html:has(.circle-stage), body:has(.circle-stage) { overflow: hidden; background: #000; }
+.circle-stage { position: fixed; inset: 0; cursor: crosshair; user-select: none; touch-action: none; font: 15px/1.45 "DM Sans", "Segoe UI", sans-serif; color: var(--pip-ink); }
+.circle-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.circle-dim { position: absolute; inset: 0; background: rgb(9 22 18 / .2); pointer-events: none; transition: opacity .2s; }
+.circle-stage.chosen .circle-dim { opacity: 0; }
+.circle-spot { position: absolute; border-radius: 14px; box-shadow: 0 0 0 200vmax rgb(9 22 18 / .42), 0 0 0 2px var(--pip-pear), 0 0 28px 4px rgb(217 244 147 / .55); pointer-events: none; animation: circle-pop .22s ease-out; }
+.circle-window { position: absolute; border: 3px solid var(--pip-pear); border-radius: 10px; box-shadow: 0 0 0 1px var(--pip-pine), 0 0 24px rgb(217 244 147 / .45); pointer-events: none; }
+.circle-window span { position: absolute; top: 10px; left: 10px; max-width: calc(100% - 20px); overflow: hidden; padding: 5px 11px; border-radius: 999px; background: var(--pip-pine); color: var(--pip-on-pine); font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.circle-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.circle-ink path { fill: none; stroke: url(#pip-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgb(217 244 147 / .9)); }
+.circle-bar, .circle-card, .circle-toast { background: color-mix(in srgb, var(--pip-card) 90%, transparent); border: 1px solid color-mix(in srgb, var(--pip-line) 80%, transparent); box-shadow: 0 18px 50px rgb(9 22 18 / .28); backdrop-filter: blur(18px) saturate(1.2); cursor: default; }
+.circle-bar { position: absolute; top: 18px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 7px 8px 7px 14px; border-radius: 999px; transform: translateX(-50%); animation: circle-drop .28s cubic-bezier(.2, .9, .3, 1.2); }
+.circle-bar strong { white-space: nowrap; }
+.circle-bar button { flex: none; white-space: nowrap; }
+.circle-hint { color: var(--pip-muted); font-size: 13px; white-space: nowrap; }
+.circle-stage button { border: 1px solid var(--pip-line); border-radius: 999px; padding: 6px 13px; background: var(--pip-card); color: var(--pip-ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: transform .15s; }
+.circle-stage button:hover:not(:disabled) { transform: translateY(-1px); }
+.circle-stage button:disabled { opacity: .55; cursor: default; }
+.circle-stage .circle-close { width: 32px; height: 32px; padding: 0; }
+.circle-card { position: absolute; display: grid; gap: 12px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 14px; border-radius: 20px; animation: circle-pop .24s cubic-bezier(.2, .9, .3, 1.2); }
+.circle-card header, .circle-card footer { display: flex; align-items: center; gap: 8px; }
+.circle-card header .circle-close { margin-left: auto; }
+.circle-card footer { justify-content: space-between; }
+.circle-read { display: grid; gap: 8px; justify-items: start; }
+.circle-read p { display: -webkit-box; margin: 0; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; white-space: pre-wrap; font-size: 13.5px; }
+.circle-muted { margin: 0; color: var(--pip-muted); font-size: 13px; }
+.circle-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
+.circle-card form { display: flex; gap: 8px; }
+.circle-card input { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--pip-line); border-radius: 999px; background: var(--pip-paper); color: var(--pip-ink); font: inherit; }
+.circle-card form button { width: 42px; padding: 0; border: 0; background: var(--pip-pine); color: var(--pip-on-pine); font-size: 18px; }
+.circle-answer { margin: 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: var(--pip-paper); white-space: pre-wrap; animation: circle-pop .2s ease-out; }
+.circle-error { margin: 0; color: #a33a2b; font-size: 13.5px; }
+.circle-toast { position: absolute; bottom: 28px; left: 50%; margin: 0; padding: 10px 18px; border-radius: 999px; font-weight: 650; transform: translateX(-50%); animation: circle-rise .25s ease-out; }
+.circle-toast.error { color: #a33a2b; }
+@keyframes circle-pop { from { opacity: 0; transform: scale(.96); } }
+@keyframes circle-drop { from { opacity: 0; transform: translate(-50%, -12px); } }
+@keyframes circle-rise { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-color-scheme: dark) { .circle-error, .circle-toast.error { color: #ffb4a6; } }
+@media (prefers-reduced-motion: reduce) { .circle-stage * { animation: none !important; transition: none !important; } }
+@media (max-width: 720px) { .circle-hint { display: none; } }

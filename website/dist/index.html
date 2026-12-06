@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7ef">
-  <meta name="description" content="Meet Pip and Sprout. Ask your desktop companion to open an app, find a save or pick up your last project. Explore the Windows, Mac and Android builds.">
-  <title>Pip — Your desktop companion</title>
+  <meta name="description" content="Send a screenshot, reel or note to Pip from your phone. Pip Desk keeps it on your laptop, finds it when you ask and helps you focus with Sprout. Explore the Windows, Mac and Android previews.">
+  <title>Pip — Send it to Pip. Pick it up later.</title>
   <link rel="icon" type="image/png" href="assets/sprout-icon.png">
   <link rel="preload" as="font" href="assets/dm-serif.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -20,9 +20,9 @@
   <main id="main">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="intro">
-        <p class="eyebrow"><span class="seed-dot" aria-hidden="true"></span> Your desktop companion</p>
-        <h1 id="hero-title">Pick up where<br>you <em>left off.</em></h1>
-        <p class="lede">Meet Sprout, the little face of Pip. Ask for a saved idea, open your editor or find the coding session that needs you.</p>
+        <p class="eyebrow"><span class="seed-dot" aria-hidden="true"></span> Your local-first companion</p>
+        <h1 id="hero-title">Send it to Pip.<br><em>Pick it up later.</em></h1>
+        <p class="lede">Share a screenshot, link or note from your phone. Pip keeps it on your laptop, finds it when you ask and helps you get back to work. Meet Sprout, the little face of Pip.</p>
         <div class="actions"><a class="button primary" href="#devices">Get Pip <span aria-hidden="true">↓</span></a><a class="text-link" href="#inside">Try an example <span aria-hidden="true">↘</span></a></div>
       </div>
       <figure class="specimen">
@@ -31,9 +31,134 @@
         <figcaption><span id="stage-caption" role="status">Pip’s desktop pet</span><button class="wave" type="button" hidden>Wave at Sprout <span aria-hidden="true">↗</span></button></figcaption>
       </figure>
     </section>
+    <section class="story wrap" id="send" aria-labelledby="send-title">
+      <div class="story-copy" data-reveal>
+        <p class="eyebrow">From your phone <span class="tag">Preview</span></p>
+        <h2 id="send-title">Send it like <em>a message.</em></h2>
+        <p class="story-lede">Share a screenshot, reel or note from any app. No folders, no forms. Add a few words only if you want to.</p>
+        <ul class="points">
+          <li>Laptop asleep? It waits on your phone and sends when you’re both on the same Wi-Fi.</li>
+          <li>Ask for it later in the same chat.</li>
+          <li>Nothing goes to a cloud unless you choose.</li>
+        </ul>
+      </div>
+      <figure class="stage story-visual" data-reveal aria-label="A sample chat with Pip on a phone">
+        <div class="phone lift"><div class="screen">
+          <p class="phone-top"><img src="assets/sprout-icon.png" width="30" height="30" alt=""><span><strong>Pip</strong> Laptop asleep · 1 waiting</span></p>
+          <ol class="thread">
+            <li class="day">Monday</li>
+            <li class="me"><span class="bubble shot"><svg viewBox="0 0 150 104" aria-hidden="true"><path class="grid" d="M0 26h150M0 52h150M0 78h150M30 0v104M60 0v104M90 0v104M120 0v104"/><path class="sketch" d="M28 28h36v48H28zm58 0h36v48H86zM64 34h22M64 52h22M64 70h22"/><circle class="sketch" cx="46" cy="42" r="3"/><circle class="sketch" cx="46" cy="62" r="3"/><circle class="sketch" cx="104" cy="42" r="3"/><circle class="sketch" cx="104" cy="62" r="3"/><path class="measure" d="M28 90h94"/></svg><span class="sr-only">You sent a screenshot of a hinge sketch.</span></span><span class="receipt">Delivered ✓</span></li>
+            <li class="day">Today</li>
+            <li class="me"><span class="sr-only">You:</span> <span class="bubble">Where’s the hinge sketch?</span></li>
+            <li class="pip-says"><span class="sr-only">Pip:</span> <span class="bubble">Here it is. You sent it Monday at 18:02, with your desk lamp saves.</span></li>
+            <li class="me"><span class="sr-only">You shared a link:</span> <span class="bubble link"><small>Reel</small> Friction hinges in 60 seconds</span><span class="receipt waiting">Waiting · sends when your laptop is awake</span></li>
+          </ol>
+          <p class="composer" aria-hidden="true"><span class="plus">+</span>Message Pip<span class="send">↑</span></p>
+        </div></div>
+      </figure>
+    </section>
+    <section class="story flip wrap" id="circle" aria-labelledby="circle-title">
+      <div class="story-copy" data-reveal>
+        <p class="eyebrow">On your laptop <span class="tag">Windows preview</span></p>
+        <h2 id="circle-title">Circle anything <em>on your laptop.</em></h2>
+        <p class="story-lede">Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> on Windows, circle what you’re stuck on and ask in your own words.</p>
+        <ul class="points">
+          <li>Pip answers with the model on your laptop. The circled crop is never saved.</li>
+          <li>One click saves the whole window to your library, with its text searchable.</li>
+          <li>Circling on a Mac comes next.</li>
+        </ul>
+      </div>
+      <figure class="stage story-visual circle-demo" data-reveal aria-label="Circle to ask on a laptop">
+        <div class="window lift">
+          <svg viewBox="0 0 520 290" role="img" aria-labelledby="lasso-title" aria-describedby="lasso-desc">
+            <title id="lasso-title">Circle to ask demo</title>
+            <desc id="lasso-desc">A lasso circles a Python import error in a terminal window. Pip answers about the circled line.</desc>
+            <path class="bar" d="M0 0h520v38H0z"/>
+            <g class="dots"><circle cx="22" cy="19" r="5"/><circle cx="40" cy="19" r="5"/><circle cx="58" cy="19" r="5"/></g>
+            <text class="title" x="260" y="23" text-anchor="middle">Terminal · desk-lamp</text>
+            <text x="24" y="76">$ python lamp.py</text>
+            <text class="dim" x="24" y="104">Traceback (most recent call last):</text>
+            <text class="dim" x="40" y="126">File "lamp.py", line 3, in &lt;module&gt;</text>
+            <text class="dim" x="56" y="148">import requests</text>
+            <rect class="hit" x="16" y="182" width="390" height="25" rx="6"/>
+            <text class="err" x="24" y="199" textLength="372" lengthAdjust="spacingAndGlyphs">ModuleNotFoundError: No module named 'requests'</text>
+            <text x="24" y="250">$</text>
+            <rect class="caret" x="38" y="239" width="8" height="14"/>
+            <path class="lasso" pathLength="1" d="M60 170C150 158 330 156 398 168C436 175 430 214 380 220C290 230 120 230 40 218C2 211 4 180 52 172C90 165 130 163 170 164"/>
+          </svg>
+        </div>
+        <div class="reply-card">
+          <p class="speaker">You</p>
+          <p class="reply-q">Why won’t this run?</p>
+          <p class="speaker pip"><img src="assets/sprout-icon.png" width="24" height="24" alt=""> Pip</p>
+          <p class="reply-a">Python can’t find the requests package. Install it in this project’s environment, then run it again.</p>
+          <p class="reply-meta"><span>Circle not saved</span><span class="chip">Save window</span></p>
+        </div>
+      </figure>
+    </section>
+    <section class="story wrap" id="focus" aria-labelledby="focus-title">
+      <div class="story-copy" data-reveal>
+        <p class="eyebrow">At your desk <span class="tag">Preview</span></p>
+        <h2 id="focus-title">Focus that <em>sticks.</em></h2>
+        <p class="story-lede">Tap Sprout’s dock to start a session and tap it again to finish. There’s no quick way out in between.</p>
+        <ul class="points">
+          <li>Choose apps to block. They stay blocked on your phone until you finish.</li>
+          <li>Your checkpoint waits on the laptop, so you start where you stopped.</li>
+          <li>The dock and phone app blocking are still in development.</li>
+        </ul>
+      </div>
+      <figure class="stage story-visual focus-demo" data-reveal aria-label="A focus timer and Sprout’s dock">
+        <div class="timer-card lift">
+          <p class="timer-for">Desk lamp · measure the hinge</p>
+          <p class="timer">50:00</p>
+          <p class="block-apps">Block apps <span class="switch" aria-hidden="true"></span><span class="sr-only">on</span></p>
+          <dl class="focus-stats">
+            <div><dt>Today</dt><dd>2h 10m</dd></div>
+            <div><dt>Sessions</dt><dd>3</dd></div>
+            <div><dt>Blocked</dt><dd>6 apps</dd></div>
+          </dl>
+        </div>
+        <div class="dock-card lift">
+          <div class="dock"><span class="tap-ring" aria-hidden="true"></span><img src="assets/sprout-focus.webp" width="350" height="350" loading="lazy" alt="Sprout sitting on the focus dock"></div>
+          <p>Tap to start.<br>Tap again to finish.</p>
+        </div>
+      </figure>
+    </section>
+    <section class="story flip wrap" id="memory" aria-labelledby="memory-title">
+      <div class="story-copy" data-reveal>
+        <p class="eyebrow">Over time</p>
+        <h2 id="memory-title">Remembers <em>how you work.</em></h2>
+        <p class="story-lede">Everything you send lands in one library on your laptop: screenshots, phone saves, links and the text inside them. Search it any time, even offline.</p>
+        <ul class="points">
+          <li>Add a memory plugin if you like. LearnKit learns your routines from the steps Pip takes, on your laptop and offline. Turn it on in the Desk preview. Supermemory is optional in Pip for Windows 0.6.</li>
+          <li>Each morning, a short update on what’s worth picking up. On the Desk now, on your phone next.</li>
+        </ul>
+      </div>
+      <figure class="stage story-visual memory-demo" data-reveal aria-label="Pip’s library, memory plugins and morning update">
+        <div class="library lift">
+          <p class="search-bar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><span class="sr-only">Search:</span> hinge</p>
+          <ul class="results">
+            <li><span class="kind">Phone</span><strong>Hinge sketch</strong><small>Monday 18:02 · Desk lamp</small></li>
+            <li><span class="kind">Window</span><strong>Pin sizes for friction hinges</strong><small>Tuesday · “hinge” found in its text</small></li>
+            <li><span class="kind">Link</span><strong>Hinge tolerances guide</strong><small>Wednesday · from your phone</small></li>
+          </ul>
+        </div>
+        <div class="plugins lift">
+          <h3>Memory plugins</h3>
+          <ul>
+            <li><strong>LearnKit</strong><small>Learned routines · opt-in · local and offline</small><span class="tag">Desk preview</span></li>
+            <li><strong>Supermemory</strong><small>In Pip for Windows 0.6, under Connections</small><span class="tag">Optional</span></li>
+          </ul>
+        </div>
+        <div class="morning lift">
+          <h3>Good morning</h3>
+          <p>8:00 · One thing to pick up: measure the hinge for the desk lamp.</p>
+        </div>
+      </figure>
+    </section>
     <section class="examples" id="inside" aria-labelledby="demo"><div class="wrap">
       <div class="section-heading"><h2 id="demo">Try asking <em>Pip.</em></h2><p>Explore a sample conversation.</p></div>
-      <div class="playground">
+      <div class="playground" data-reveal>
         <div class="choices" role="group" aria-label="Sample conversations" hidden>
           <button type="button" data-example="open" aria-controls="sample-open" aria-pressed="true">Open an app</button>
           <button type="button" data-example="sessions" aria-controls="sample-sessions" aria-pressed="false">Check coding sessions</button>
@@ -50,7 +175,12 @@
     </div></section>
     <section class="devices wrap" id="devices" aria-labelledby="build-title">
       <div class="section-heading"><h2 id="build-title">Pip on <em>your device.</em></h2><p>Choose a build to try.</p></div>
-      <div class="build-layout">
+      <ol class="setup" aria-label="Get started in three steps" data-reveal>
+        <li><span><strong>Install Pip Desk</strong> on your Windows PC or Mac.</span></li>
+        <li><span><strong>Pair your phone</strong> on the same Wi-Fi.</span></li>
+        <li><span><strong>Send your first thing.</strong> A screenshot is perfect.</span></li>
+      </ol>
+      <div class="build-layout" data-reveal>
         <figure class="desk-preview">
           <figcaption><strong>Inside Pip Desk</strong><span>macOS · v0.5.1</span></figcaption>
           <img src="assets/mac-desk.png" loading="lazy" width="1000" height="740" alt="The installed Mac app with a saved hinge sketch and a button to open the original.">
@@ -63,9 +193,9 @@
         </div>
       </div>
     </section>
-    <section class="notes wrap" id="next" aria-label="Privacy and development">
+    <section class="notes wrap" id="next" aria-label="Privacy and development" data-reveal>
       <article><h2>What stays local?</h2><p>Your saved originals and checkpoints live on your laptop. Familiar commands work offline. You can connect your own API key for cloud answers and choose whether to include Gmail in a briefing.</p><a class="text-link" href="https://github.com/siddhu1716/pip/blob/4baa0c5/docs/daily-desktop.md">Read the setup guide <span aria-hidden="true">↗</span></a></article>
-      <article><h2>What’s next?</h2><p>Real-phone pairing, iMessage delivery and hands-free voice on physical microphones are the next checks. The focus dock is in development.</p><a class="text-link" href="https://github.com/siddhu1716/pip/blob/4baa0c5/docs/validation/companion-interface/README.md">See the test results <span aria-hidden="true">↗</span></a></article>
+      <article><h2>What’s next?</h2><p>We’re working on pairing over Bluetooth or your phone’s hotspot, finding your laptop when its address changes, and voice calls with Pip. The focus dock is in development.</p><a class="text-link" href="https://github.com/siddhu1716/pip/blob/4baa0c5/docs/validation/companion-interface/README.md">See the test results <span aria-hidden="true">↗</span></a></article>
     </section>
   </main>
   <footer><div class="wrap foot"><a class="brand" href="#top" aria-label="Pip home"><img src="assets/sprout-icon.png" alt="" width="31" height="31">Pip</a><div><a href="Pip-product-summary.docx" download>Product brief (.docx)</a><a href="https://github.com/siddhu1716/pip">Source on GitHub <span aria-hidden="true">↗</span></a></div></div></footer>

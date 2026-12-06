@@ -1,0 +1,7 @@
+<resources>
+    <color name="pip_paper">#111e1a</color>
+    <color name="pip_card">#1c2c26</color>
+    <color name="pip_ink">#e8f1e3</color>
+    <color name="pip_muted">#b0c2b4</color>
+    <color name="pip_line">#455d50</color>
+</resources>

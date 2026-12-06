@@ -5,17 +5,23 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import queue
 import re
 import sqlite3
 import subprocess
 import tempfile
+import threading
 from urllib.parse import urlsplit, urlunsplit
 
 from memory import now
+from slide_text import PRESENTATIONS, slide_text
 
 IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".heic", ".heif"}
 VIDEOS = {".mov", ".mp4", ".m4v", ".webm"}
-SUPPORTED = IMAGES | VIDEOS | {".txt"}
+SUPPORTED = IMAGES | VIDEOS | PRESENTATIONS | {".txt"}
+# Phone transports save the original first. phone_learning.process_pending reads it later.
+# The Desk's phone inbox and its receipt index list these same origins in this order.
+PHONE_ORIGINS = ("iMessage", "Telegram", "Phone app")
 STOP = set("a an and are as at be by about did do does for from find how i in is it me my of on or pip please remember saved saves save show something that the this to was what what's where which with you your reel reels screenshot screenshots link links file files clip".split())
 
 
@@ -31,10 +37,88 @@ def split_link(shared):
     return url, remainder
 
 
+class OcrWorker:
+    """Reads screenshot text through one PowerShell process instead of starting one per image.
+
+    Most of a one-shot read was PowerShell start-up and loading Windows OCR. The worker
+    exits after a minute without requests or when this Python process closes its input.
+    """
+
+    def __init__(self, idle=60, timeout=35):
+        self.idle, self.timeout = idle, timeout
+        self.lock = threading.Lock()
+        self.proc = self.replies = None
+        self.generation = 0
+
+    def read(self, path):
+        with self.lock:
+            self.generation += 1
+            if self.proc is None or self.proc.poll() is not None:
+                self.stop()
+                self.start()
+            try:
+                self.proc.stdin.write(json.dumps(str(path)) + "\n")
+                self.proc.stdin.flush()
+                line = self.replies.get(timeout=self.timeout)
+            except queue.Empty:
+                self.stop(kill=True)
+                raise subprocess.TimeoutExpired("capture.ps1 Serve", self.timeout) from None
+            except OSError:
+                self.stop(kill=True)
+                raise
+            if line is None:
+                self.stop(kill=True)
+                raise subprocess.SubprocessError("Windows OCR stopped unexpectedly.")
+            idle = threading.Timer(self.idle, self.close_if_idle, (self.generation,))
+            idle.daemon = True
+            idle.start()
+        reply = json.loads(line)
+        if "error" in reply:
+            raise subprocess.SubprocessError(reply["error"])
+        return reply["text"].strip()
+
+    def start(self):
+        args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+                "-File", str(Path(__file__).with_name("capture.ps1")), "Serve"]
+        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
+        self.replies = queue.Queue()
+        threading.Thread(target=self.forward, args=(self.proc.stdout, self.replies), daemon=True).start()
+
+    @staticmethod
+    def forward(stream, replies):
+        with stream:
+            for line in stream:
+                replies.put(line)
+        replies.put(None)
+
+    def close_if_idle(self, generation):
+        with self.lock:
+            if generation == self.generation:
+                self.stop()
+
+    def stop(self, kill=False):
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        try:
+            if kill:
+                proc.kill()
+            proc.stdin.close()
+            proc.wait(timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            proc.kill()
+
+
+OCR = OcrWorker()
+
+
 def windows_capture(mode, path):
     if sys.platform == "darwin":
         from macos.desktop import capture
         return capture(mode, path)
+    if mode == "OCR":
+        return OCR.read(path)
     args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
             "-File", str(Path(__file__).with_name("capture.ps1")), mode, str(path)]
     return subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=35,
@@ -73,6 +157,9 @@ class SavedItems:
             db.execute("""CREATE TABLE IF NOT EXISTS source_event(
                 artefact TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
                 origin TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY(artefact,origin))""")
+            db.execute("DROP INDEX IF EXISTS phone_receipt_time")
+            db.execute("""CREATE INDEX IF NOT EXISTS phone_receipt_by_origin ON source_event(julianday(recorded_at),artefact)
+                WHERE origin IN ('iMessage','Telegram','Phone app')""")
             # Old versions assigned every new save to the desktop, including phone saves.
             db.execute("DROP TRIGGER IF EXISTS save_source")
             self.fill_missing_origins(db)
@@ -80,6 +167,8 @@ class SavedItems:
             recover_deletions(self, db)
             from retrieval import setup
             setup(db)
+            from phone_learning import setup as setup_phone_learning
+            setup_phone_learning(db)
 
     @contextmanager
     def connection(self):
@@ -112,12 +201,17 @@ class SavedItems:
                 db.execute("INSERT OR IGNORE INTO media_queue(id) VALUES(?)",(ident,))
         db.execute("INSERT OR IGNORE INTO source_event(artefact,origin,recorded_at) VALUES(?,?,?)",
                    (ident, origin, recorded_at))
+        if origin in PHONE_ORIGINS:
+            db.execute("INSERT OR IGNORE INTO phone_work(save_id) VALUES(?)", (ident,))
         return ident
 
-    def store(self, *values, origin="Pip"):
+    def store(self, *values, origin="Pip", on_save=None):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            return self.save_row(db,*values,origin=origin)
+            ident = self.save_row(db,*values,origin=origin)
+            if on_save is not None:
+                on_save(db, ident)
+            return ident
 
     def link_info(self, url):
         parts = urlsplit(url)
@@ -131,19 +225,24 @@ class SavedItems:
         ident = hashlib.sha256(canonical.encode()).hexdigest()
         return ident, title
 
-    def link(self, shared, note="", project="", *, origin="Pip"):
+    def link(self, shared, note="", project="", *, origin="Pip", on_save=None):
         url, caption = split_link(shared)
         ident, title = self.link_info(url)
-        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project, origin=origin)
+        return self.store(ident, "Link", url, title, "\n".join(filter(None,[caption,note.strip()])), project, origin=origin, on_save=on_save)
 
-    def message(self, text, project="", *, note="", origin="Pip"):
+    def message(self, text, project="", *, note="", origin="Pip", on_save=None):
         text = text.strip()
         if not text or len(text) > 65536:
             raise ValueError("Send a message of 1 to 65,536 characters.")
         if re.search(r"https?://", text, re.I):
-            return self.link(text, note=note, project=project, origin=origin)
+            try:
+                split_link(text)
+            except ValueError:
+                pass  # Text that only mentions a web address stays readable as a note.
+            else:
+                return self.link(text, note=note, project=project, origin=origin, on_save=on_save)
         ident = hashlib.sha256(("note\0" + text).encode()).hexdigest()
-        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin)
+        return self.store(ident,"Note",text,text.splitlines()[0][:72],note,project,origin=origin,on_save=on_save)
 
     def instagram_export(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -172,7 +271,7 @@ class SavedItems:
                 ids.append(self.save_row(db,ident,"Link",url,title,note,"",added=added,origin="Instagram export"))
         return ids,skipped
 
-    def file(self, path, note="", project="", title=None, *, origin="Pip"):
+    def file(self, path, note="", project="", title=None, *, origin="Pip", on_save=None):
         path = Path(path)
         ext = path.suffix.lower()
         if ext not in SUPPORTED:
@@ -180,7 +279,7 @@ class SavedItems:
         if ext == ".txt":
             if path.stat().st_size > 262144:
                 raise ValueError("A shared-link text file must be under 256 KB.")
-            return self.link(path.read_text(encoding="utf-8-sig"), note, project, origin=origin)
+            return self.link(path.read_text(encoding="utf-8-sig"), note, project, origin=origin,on_save=on_save)
         digest = hashlib.sha256()
         # Read a single snapshot. Only publish to the library after the full copy succeeds.
         before = path.stat()
@@ -199,9 +298,12 @@ class SavedItems:
             ident = digest.hexdigest()
             with self.connection() as db:
                 existing = db.execute("SELECT source FROM saves WHERE id=?", (ident,)).fetchone()
-            kind = "Image" if ext in IMAGES else "Video"
+            kind = "Presentation" if ext in PRESENTATIONS else "Image" if ext in IMAGES else "Video"
             ocr = ""
-            if kind == "Image" and not existing:
+            phone_share = origin in PHONE_ORIGINS
+            if kind == "Presentation" and not existing and not phone_share:
+                ocr = slide_text(temp, ext)
+            if kind == "Image" and not existing and not phone_share:
                 try:
                     ocr = windows_capture("OCR", temp)
                 except (subprocess.SubprocessError, OSError):
@@ -215,6 +317,8 @@ class SavedItems:
                     raise ValueError("This media ID already belongs to a different kind of save.")
                 dest = self.media / name
                 self.save_row(db, ident, kind, dest.name, title or path.name, note, project, ocr, origin=origin)
+                if on_save is not None:
+                    on_save(db, ident)
                 install_original(temp, dest, ident, rollback)
                 db.commit()
                 rollback.pop_all()
@@ -252,9 +356,9 @@ class SavedItems:
                 failed.append(f"{path.name}: {exc}")
         return imported, failed
 
-    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False):
+    def search(self, query="", limit=120, *, project="", kind="", since="", semantic=False, origin="", unassigned_only=False, topic=None, phone_only=False):
         from retrieval import search
-        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only)
+        return search(self, query, limit, project, kind, since, semantic, origin, unassigned_only=unassigned_only, topic=topic, phone_only=phone_only)
 
     def related(self, query):
         rows = self.search(query, limit=3)
@@ -273,7 +377,8 @@ class SavedItems:
         if item.get("analysis"):
             lines.append("Preview: " + item["analysis"][:text_limit])
         if item["ocr"]:
-            lines.append("Text read from image: " + item["ocr"][:text_limit])
+            label = {"Presentation": "Slide text: ", "Video": "Clip transcript: "}.get(item["kind"], "Text read from image: ")
+            lines.append(label + item["ocr"][:text_limit])
         if item["kind"] != "Note":
             lines.append(item["source"] if item["kind"] == "Link" else str(self.media / item["source"]))
         else:

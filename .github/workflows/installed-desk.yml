@@ -1,0 +1,139 @@
+name: Verify installed screenshot Desk
+on:
+  workflow_call:
+    inputs:
+      package_run:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      package_run:
+        description: Optional package run with identical application source
+        required: false
+        type: string
+      qualify_speech:
+        description: Run 100 synthetic spoken commands in the installed Windows x64 MSI
+        type: boolean
+        default: false
+  push:
+    branches: [main, codex/s0-unify]
+    paths: ['scripts/desk-acceptance/**', '.github/workflows/installed-desk.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select packages from this branch with identical application source
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.package_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The receiver is packaged from outside the Tauri workspace. Compare every
+          # mapped file before treating an older build as identical to this checkout.
+          python - <<'PY' > "$RUNNER_TEMP/pip-package-inputs"
+          import json
+          from pathlib import Path
+          root = Path.cwd()
+          config = root / "apps/desktop/src-tauri/tauri.conf.json"
+          for source in json.loads(config.read_text())["bundle"]["resources"]:
+              print((config.parent / source).resolve().relative_to(root))
+          PY
+          mapfile -t resources < "$RUNNER_TEMP/pip-package-inputs"
+          candidates=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/shared-desk.yml/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.head_sha,.event,.head_repository.full_name] | @tsv')
+          while IFS=$'\t' read -r run sha event repo; do
+            [[ -n "$run" && "$repo" == "$GITHUB_REPOSITORY" ]] || continue
+            [[ "$event" == push || "$event" == workflow_dispatch ]] || continue
+            [[ -z "$REQUESTED" || "$REQUESTED" == "$run" ]] || continue
+            git merge-base --is-ancestor "$sha" HEAD || continue
+            git diff --quiet "$sha" HEAD -- Cargo.lock Cargo.toml crates apps/desktop macos/SpeechInput.swift website/dist/assets phone_web/pip-theme.css scripts/whisper_assets.py scripts/setup_local.py scripts/model_download.py "${resources[@]}" || continue
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name')
+            grep -qx Pip-Desk-x86_64-pc-windows-msvc <<< "$names" || continue
+            grep -qx Pip-Desk-aarch64-pc-windows-msvc <<< "$names" || continue
+            grep -qx Pip-Desk-universal-apple-darwin <<< "$names" || continue
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            echo "Testing packages from run $run, application commit $sha."
+            exit 0
+          done <<< "$candidates"
+          if [[ -n "$REQUESTED" ]]; then echo "Matching application packages are unavailable."; exit 1; fi
+          echo "Application source changed. The package workflow will call this test after it builds."
+  installed:
+    needs: packages
+    if: needs.packages.outputs.run != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows x64 NSIS, os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, installer: nsis}
+          - {name: Windows x64 MSI, os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, installer: msi}
+          - {name: Windows ARM64 NSIS, os: windows-11-arm, target: aarch64-pc-windows-msvc, arch: arm64, installer: nsis}
+          - {name: Windows ARM64 MSI, os: windows-11-arm, target: aarch64-pc-windows-msvc, arch: arm64, installer: msi}
+          - {name: Intel Mac, os: macos-15-intel, target: universal-apple-darwin}
+    name: Installed ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ inputs.qualify_speech && matrix.name == 'Windows x64 MSI' && 45 || 20 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.packages.outputs.run }}
+          name: Pip-Desk-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/bundle
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Install Windows package and drive the offline Desk
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PIP_DESK_EXPECTED_ARCH: ${{ matrix.arch }}
+          PIP_DESK_INSTALLER: ${{ matrix.installer }}
+          PIP_QA_VOICE_TRIALS: ${{ inputs.qualify_speech && '100' || '1' }}
+        run: ./scripts/desk-acceptance/windows-install.ps1 -Bundle "target/${{ matrix.target }}/release/bundle"
+      - name: Install universal DMG and drive the Mac Desk
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          disk=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          test "${#disk[@]}" -eq 1
+          mount="$RUNNER_TEMP/pip-dmg"
+          mkdir "$mount"
+          hdiutil attach -nobrowse -mountpoint "$mount" "${disk[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/Pip Desk.app" "/Applications/Pip Desk.app"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "/Applications/Pip Desk.app/Contents/Info.plist")
+          lipo "/Applications/Pip Desk.app/Contents/MacOS/$exe" -verify_arch x86_64 arm64
+          voice="/Applications/Pip Desk.app/Contents/Resources/providers/mac-voice"
+          lipo "$voice" -verify_arch x86_64 arm64
+          "$voice" --languages
+          phone="/Applications/Pip Desk.app/Contents/Resources/phone"
+          python -I "$phone/phone_memory.py" --profile "$RUNNER_TEMP/phone-profile" setup
+          python -I scripts/desk-acceptance/phone_memory_test.py "$phone"
+          bash scripts/desk-acceptance/macos/run.sh "$RUNNER_TEMP/desk-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Desk-acceptance-${{ matrix.target }}${{ matrix.installer && format('-{0}', matrix.installer) || '' }}
+          path: ${{ runner.temp }}/desk-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

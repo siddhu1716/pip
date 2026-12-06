@@ -57,6 +57,13 @@ def intent(question):
     question = question.strip()[:1200]
     if not question or _ACTION.match(question):
         return "chat"
+    # A complete checkpoint request is independent of the language model.
+    # Extra qualifiers can change the subject and still go through the router.
+    if question.casefold().rstrip("?.!").strip() in {
+        "where did i leave off", "where was i", "resume my work", "resume my project",
+        "what was i working on", "show my last checkpoint",
+    }:
+        return "checkpoint"
     if explicit_search(question):
         return "search"
 
@@ -69,7 +76,8 @@ def intent(question):
         "model": "pip-router",
         "messages": messages,
         "temperature": 0,
-        "max_tokens": 6,
+        "max_tokens": 1,
+        "cache_prompt": True,
         "grammar": 'root ::= "A" | "B" | "C"',
         "chat_template_kwargs": {"enable_thinking": False},
     }
