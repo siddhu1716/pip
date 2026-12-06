@@ -2,13 +2,17 @@
 
 ## Learning inbox in Pip Desk
 
-Pip stores incoming learning material on the paired laptop. **AIML** is the default collection. A phone sends a file, caption or link. Open **Phone inbox** in Pip Desk, search for a word from the item, then choose **Open original** or **Open link**. Use **Refresh inbox** to load new arrivals while this view is open.
+Pip stores incoming learning material on the paired laptop. **AIML** is the default collection. A phone sends a file, caption or link. In Pip Desk it appears on **Home** with everything else you saved, and under **Phone**. Search for a word from the item, then choose **Open original** or **Open link**. Use **Refresh inbox** under **Phone** to load new arrivals while that view is open.
 
 ### Pair your phone with Pip Desk
 
-In **Phone inbox**, choose **Receive from phones**, then **Pair a phone**. Scan the code with the phone's camera to open the Pip app and pair. You can also copy the link into Pip on the phone. After that, **Share → Save to Pip** on the phone sends a screenshot, photo, link, MP4 or MOV straight to this laptop. A note is optional. Captures arrive as **Phone app** in the Phone inbox. On Windows the Desk reads the words in a screenshot as soon as it arrives.
+In **Phone**, choose **Receive from phones**, then **Pair a phone**. Scan the code with the phone's camera to open the Pip app and pair. You can also paste the link into the phone's Pip **Settings**. After that, share a screenshot, photo, link, MP4 or MOV to **Pip** from any app. It goes straight to this laptop without opening Pip or asking for a note. The Pip app itself is one chat with Pip: type a note or link, or tap **+** to take a photo or attach one or a video. A message that ends with "?" searches your laptop and Pip replies in the chat. Each sent item shows **Waiting**, **Sending…**, **Delivered ✓**, or **Remove** when the laptop couldn't save it. Captures arrive as **Phone app** in the library. On Windows the Desk reads the words in a screenshot as soon as it arrives.
+
+If the laptop is asleep, off or on another network, captures wait on the phone and send automatically, oldest first, once it is reachable. You don't need to send them again. Pip retries while the app is open, after you share something and in the background: Android uses a scheduled job that needs a network, and iPhone uses background app refresh, which iOS runs when it chooses. After an Android phone restarts, waiting captures send the next time you open Pip or share something. Questions need the laptop awake and aren't queued.
 
 The phone and laptop must be on the same home or office network. The Desk receives on the laptop's private address at port 47634 only while **Receive from phones** is on, and it turns receiving back on when it next starts. The connection is HTTPS. The phone trusts only the certificate named in the code it scanned. A code works once and expires after five minutes. A laptop pairs up to three phones, and **Remove** ends a phone's access immediately. Pip Desk receives by itself, so pairing, capture and search need no Python on Windows or a Mac. The first time, Windows or macOS may ask whether Pip Desk can accept connections on private networks. Allow it for phones to reach the laptop. Topic suggestions, clip transcripts and optional link previews use the Python runtime that the Windows installer includes. On a Mac they need Python 3.12 with the Mac desktop requirements, as for the setup below. Without them a capture is still saved and searchable by its note or link. Phones paired with an earlier Desk pair once more, because the Desk now creates its own certificate.
+
+The pairing code holds the laptop's address on that network. If the address changes, for example on a different Wi-Fi, show a new code and pair again. Pairing over Bluetooth, using the phone's hotspot and finding the laptop after its address changes are planned for the next phase.
 
 ### One-time setup
 
