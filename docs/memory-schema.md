@@ -12,6 +12,12 @@ Pip Desk stores explicitly selected images in `screenshot-library.sqlite3` under
 
 The file picker gives the interface a temporary selection token. Saving records only the filename from the selected path. **Open original** takes a content ID, verifies the stored bytes and materializes a copy under `originals/` for the system viewer. The database and these copies persist in the local user profile. This milestone reads and writes its own database. The legacy mappings and migration acceptance cases below are for the next stage. [Schema](../crates/pip-core/src/schema.sql) · [Workflow](shared-screenshot.md)
 
+Desk 0.5.2 adds three origins to `captures` without changing its tables. **Window capture** is a PNG of a window or screen the user picked in the circle overlay, named after the window's title. **Pasted image** and **Dropped file** keep the picture's own name, without folders, and the extension of what it contains. A save no longer asks for a project or reason first. **Add a note** later updates that capture's project, reason and searchable text in place. If the new note makes it identical to an earlier capture of the same picture, the later capture is removed and the earlier one is kept. A circled part is never stored. [Saving tests](../crates/pip-core/tests/saving.rs) · [Capture tests](../crates/pip-core/tests/capture.rs)
+
+### Memory plugins
+
+Pip's own library is always on: the screenshot library above, the phone inbox and imported saves, searched together on Home. LearnKit is optional procedural memory that learns the steps Pip takes for a request. It keeps its records in its own database, outside the Desk profile, and Pip reads them only through LearnKit's read-only MCP tools. Supermemory remains an opt-in connection of the Windows 0.6 desktop and its local mirror. Pip Desk doesn't send anything to it. [Data boundaries](threat-model.md)
+
 ## Phase 0 inventory
 
 | Input | Records and semantics to retain |
