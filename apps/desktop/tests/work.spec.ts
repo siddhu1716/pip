@@ -62,6 +62,20 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("typing into a view you just opened stays there, even when a frame is late", async ({ page }) => {
+  // A busy machine can draw the next frame late. The view's heading takes focus only if focus hasn't moved on.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = callback => window.setTimeout(() => callback(performance.now()), 150);
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Focus", exact: true }).click();
+  const project = page.getByLabel("Checkpoint project");
+  await project.click();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await page.keyboard.type("Desk lamp");
+  await expect(project).toHaveValue("Desk lamp");
+});
+
 test("resume a checkpoint and retain its focus deadline through restart and completion", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Focus", exact: true }).click();

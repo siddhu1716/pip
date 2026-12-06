@@ -178,7 +178,6 @@ function Result({ item, query, onChanged }: { item: Screenshot; query: string; o
   const [project, setProject] = useState(item.project);
   const [reason, setReason] = useState(item.reason);
   const [noting, setNoting] = useState(false);
-  const why = useRef<HTMLTextAreaElement>(null);
   const savedAt = new Date(item.createdAt * 1000);
   const needle = query.trim().toLocaleLowerCase();
   const matched = needle && [
@@ -217,7 +216,6 @@ function Result({ item, query, onChanged }: { item: Screenshot; query: string; o
     setProject(item.project);
     setReason(item.reason);
     setEditing(true);
-    requestAnimationFrame(() => why.current?.focus());
   }
 
   return (
@@ -230,8 +228,9 @@ function Result({ item, query, onChanged }: { item: Screenshot; query: string; o
       <div className="provenance"><strong>{item.filename}</strong><span>{item.origin}</span></div>
       {editing ? (
         <form className="note-form" onSubmit={note} aria-label={`Note for ${item.filename}`}>
+          {/* Focus moves in as the form opens, so it can't follow a click into Project a frame later. */}
           <label>Why I saved this
-            <textarea ref={why} rows={2} value={reason} maxLength={2000} readOnly={noting} placeholder="What will you want to remember?"
+            <textarea autoFocus rows={2} value={reason} maxLength={2000} readOnly={noting} placeholder="What will you want to remember?"
                       onChange={event => setReason(event.target.value)} />
           </label>
           <label>Project <span className="optional" aria-hidden="true">optional</span>
@@ -363,7 +362,12 @@ export function Desk() {
   function navigate(next: View) {
     setAssistantOptions(false);
     setView(next);
-    requestAnimationFrame(() => heading.current?.focus());
+    // The new view's heading takes focus on the next frame, unless focus has already moved on.
+    const from = document.activeElement;
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body || now === from) heading.current?.focus();
+    });
   }
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);

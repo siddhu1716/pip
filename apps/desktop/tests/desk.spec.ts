@@ -235,3 +235,19 @@ test("saving with the keyboard leaves focus where you move it next, even when a 
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await expect(page.getByRole("searchbox")).toBeFocused();
 });
+
+test("a note goes into the field you clicked, even when a frame is late", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = callback => window.setTimeout(() => callback(performance.now()), 150);
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add a screenshot" }).click();
+  const result = page.getByRole("article").filter({ hasText: "hinge.png" });
+  await result.getByRole("button", { name: "Add a note" }).click();
+  const project = result.getByRole("textbox", { name: "Project", exact: true });
+  await project.click();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await page.keyboard.type("Desk lamp");
+  await expect(project).toHaveValue("Desk lamp");
+  await expect(result.getByRole("textbox", { name: "Why I saved this" })).toHaveValue("");
+});
