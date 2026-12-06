@@ -7,8 +7,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.WindowInsets;
@@ -17,15 +15,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
-import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.Key;
-import java.security.KeyStore;
-import java.security.MessageDigest;
-import java.security.cert.Certificate;
-import java.security.cert.CertificateException;
-import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -35,10 +26,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.*;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -274,89 +261,12 @@ public final class PipActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null) attach(data.getData(),getContentResolver().getType(data.getData()));
     }
-    private static boolean pinned(Certificate certificate, String fingerprint) {
-        try {
-            StringBuilder hex=new StringBuilder();
-            for(byte b:MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded())) hex.append(Integer.toHexString((b&0xff)|0x100).substring(1));
-            return hex.toString().equalsIgnoreCase(fingerprint);
-        } catch(GeneralSecurityException e){return false;}
-    }
-    private static HttpsURLConnection request(String base, String fingerprint, String route) throws GeneralSecurityException, IOException {
-        X509TrustManager pin=new X509TrustManager(){
-            @Override public void checkClientTrusted(X509Certificate[] chain,String auth) throws CertificateException {throw new CertificateException("Pip trusts only its paired laptop.");}
-            @Override public void checkServerTrusted(X509Certificate[] chain,String auth) throws CertificateException {
-                if(chain==null || chain.length==0 || !pinned(chain[0],fingerprint)) throw new CertificateException("This isn't the paired laptop.");
-            }
-            @Override public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
-        };
-        SSLContext tls=SSLContext.getInstance("TLS");
-        tls.init(null,new TrustManager[]{pin},null);
-        HttpsURLConnection conn=(HttpsURLConnection)new URL(base+"/v1/"+route).openConnection();
-        conn.setSSLSocketFactory(tls.getSocketFactory());
-        // The laptop's certificate may not name the address the phone dials. The pin identifies it instead.
-        conn.setHostnameVerifier((host,session)->{
-            try {Certificate[] peer=session.getPeerCertificates();return peer.length>0 && pinned(peer[0],fingerprint);}
-            catch(SSLPeerUnverifiedException e){return false;}
-        });
-        conn.setInstanceFollowRedirects(false);
-        conn.setConnectTimeout(6000); conn.setReadTimeout(150000);
-        conn.setRequestMethod("POST"); conn.setDoOutput(true);
-        return conn;
-    }
-    private static int exchange(HttpsURLConnection conn, String type, byte[] body) throws IOException {
-        conn.setRequestProperty("Content-Type",type);
-        conn.setFixedLengthStreamingMode(body.length);
-        try(OutputStream out=conn.getOutputStream()){out.write(body);}
-        return conn.getResponseCode();
-    }
-    private static String read(HttpsURLConnection conn) throws IOException {
-        InputStream stream=conn.getResponseCode()<400?conn.getInputStream():conn.getErrorStream();
-        if(stream==null) return "";
-        StringBuilder result=new StringBuilder();
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null){result.append(line).append("\n");}}
-        return result.toString();
-    }
-    private static String problem(Exception e) {
-        return e instanceof SSLHandshakeException ? "Pip couldn't verify your laptop. Pair again with a new code." : e.getMessage();
-    }
-    private static SecretKey pairingKey() throws GeneralSecurityException, IOException {
-        KeyStore keys=KeyStore.getInstance("AndroidKeyStore");
-        keys.load(null);
-        Key key=keys.getKey("pip-pairing",null);
-        if(key instanceof SecretKey) return (SecretKey)key;
-        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder("pip-pairing",KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
-        return generator.generateKey();
-    }
-    private static String[] seal(String token) throws GeneralSecurityException, IOException {
-        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE,pairingKey());
-        byte[] sealed=cipher.doFinal(token.getBytes(StandardCharsets.UTF_8));
-        return new String[]{Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP),Base64.encodeToString(sealed,Base64.NO_WRAP)};
-    }
-    private static String unseal(String iv, String sealed) throws GeneralSecurityException, IOException {
-        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE,pairingKey(),new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));
-        return new String(cipher.doFinal(Base64.decode(sealed,Base64.NO_WRAP)),StandardCharsets.UTF_8);
-    }
-    private static String laptopAddress(String value) {
-        if(value==null) return null;
-        try {
-            URI target=new URI(value);
-            String host=target.getHost(), path=target.getRawPath();
-            boolean valid="https".equals(target.getScheme()) && host!=null && host.matches("(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)[0-9.]+")
-                && target.getPort()>0 && target.getPort()<65536 && target.getRawUserInfo()==null
-                && (path==null || path.isEmpty() || path.equals("/")) && target.getRawQuery()==null && target.getRawFragment()==null;
-            return valid?"https://"+host+":"+target.getPort():null;
-        } catch(URISyntaxException e){return null;}
-    }
     private void pair(String text) {
         if(busy) return;
         Uri link=Uri.parse(text.trim());
         if("http".equals(link.getScheme())) {reportResult(OLD_LINK);return;}
         boolean pip="pip".equals(link.getScheme()) && "pair".equals(link.getHost());
-        String base=pip?laptopAddress(link.getQueryParameter("u")):null, code=pip?link.getQueryParameter("c"):null,
+        String base=pip?Link.laptopAddress(link.getQueryParameter("u")):null, code=pip?link.getQueryParameter("c"):null,
             pin=pip?link.getQueryParameter("f"):null, named=pip?link.getQueryParameter("n"):null;
         if(base==null || code==null || !code.matches("[A-Za-z0-9_-]{16,64}") || pin==null || !pin.matches("[0-9A-Fa-f]{64}")) {
             reportResult("This isn't a complete Pip pairing link. "+HOW_TO_PAIR);return;
@@ -366,9 +276,9 @@ public final class PipActivity extends Activity {
         worker.execute(() -> {
             HttpsURLConnection conn=null;
             try {
-                conn=request(base,fingerprint,"pair");
-                int status=exchange(conn,"application/json",new JSONObject().put("code",code).toString().getBytes(StandardCharsets.UTF_8));
-                String body=read(conn);
+                conn=Link.request(base,fingerprint,"pair");
+                int status=Link.exchange(conn,"application/json",new JSONObject().put("code",code).toString().getBytes(StandardCharsets.UTF_8));
+                String body=Link.read(conn);
                 if(status==401) throw new IOException("This code expired or was already used. Show a new code on your laptop.");
                 if(status==409) throw new IOException(new JSONObject(body).optString("error","Your laptop refused this phone."));
                 if(status==400) throw new IOException("Your laptop couldn't read this code. Show a new code on your laptop.");
@@ -378,7 +288,7 @@ public final class PipActivity extends Activity {
                 Set<String> features=new HashSet<>();
                 JSONArray offered=device.getJSONArray("features");
                 for(int i=0;i<offered.length();i++) features.add(offered.getString(i));
-                String[] sealed=seal(device.getString("token"));
+                String[] sealed=Link.seal(device.getString("token"));
                 if(!paired().edit().clear().putString("url",base).putString("fingerprint",fingerprint).putString("device",device.getString("id"))
                         .putString("token_iv",sealed[0]).putString("sealed_token",sealed[1]).putString("name",name).putStringSet("features",features).commit())
                     throw new IOException("This phone couldn't save the pairing. Pair again.");
@@ -387,7 +297,7 @@ public final class PipActivity extends Activity {
                     pairing.setText(""); showPairing(); reportResult("Paired with "+name+".");
                     overview.post(()->{if(!isDestroyed())refresh();});
                 });
-            } catch(Exception e){runOnUiThread(()->reportResult(problem(e)));}
+            } catch(Exception e){runOnUiThread(()->reportResult(Link.problem(e)));}
             finally {if(conn!=null)conn.disconnect();runOnUiThread(()->busy=false);}
         });
     }
@@ -408,9 +318,9 @@ public final class PipActivity extends Activity {
             HttpsURLConnection conn=null;
             try {
                 String token;
-                try {token=unseal(iv,sealed);}
+                try {token=Link.unseal(iv,sealed);}
                 catch(GeneralSecurityException | IOException | IllegalArgumentException e){throw new IOException("This phone can't unlock its pairing. Pair again.");}
-                conn=request(base,fingerprint,route);
+                conn=Link.request(base,fingerprint,route);
                 conn.setRequestProperty("Authorization","Bearer "+token);
                 conn.setRequestProperty("X-Pip-Device",device);
                 int status;
@@ -436,14 +346,14 @@ public final class PipActivity extends Activity {
                     } finally {staging.delete();}
                     status=conn.getResponseCode();
                 }
-                else if(route.equals("capture")) status=exchange(conn,"text/plain",text.getBytes(StandardCharsets.UTF_8));
+                else if(route.equals("capture")) status=Link.exchange(conn,"text/plain",text.getBytes(StandardCharsets.UTF_8));
                 else {
                     JSONObject body=new JSONObject();
                     if(route.equals("focus")) body.put("request_id",UUID.randomUUID().toString()).put("active",action.equals("focus:on"));
                     else if(!route.equals("state")) body.put("query",text);
-                    status=exchange(conn,"application/json",body.toString().getBytes(StandardCharsets.UTF_8));
+                    status=Link.exchange(conn,"application/json",body.toString().getBytes(StandardCharsets.UTF_8));
                 }
-                String result=read(conn);
+                String result=Link.read(conn);
                 if(status==401){paired().edit().clear().apply();throw new IOException("Your laptop removed this phone. Pair again.");}
                 if(status==404) throw new IOException("Your laptop doesn't offer that yet.");
                 if(route.equals("capture") && (status==400 || status==411 || status==413 || status==415))
@@ -460,7 +370,7 @@ public final class PipActivity extends Activity {
             } catch(Exception e){runOnUiThread(()->{
                 if(route.equals("state")) overview.setText("Laptop unavailable. Check pairing and Wi-Fi.");
                 if(!paired().contains("sealed_token")) showPairing();
-                reportResult(problem(e));
+                reportResult(Link.problem(e));
             });}
             finally {if(conn!=null)conn.disconnect();runOnUiThread(()->busy=false);}
         });
