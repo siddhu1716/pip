@@ -1,4 +1,6 @@
 //! Local provider metadata. No conversation content or executable paths are stored.
+//! A Claude Code permission request waiting for a phone keeps its one-line detail until it is
+//! answered, withdrawn or expired.
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -97,7 +99,11 @@ impl Index {
           CREATE TABLE IF NOT EXISTS hook_sources(name TEXT PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS live_events(source TEXT NOT NULL,id TEXT NOT NULL,status TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(source,id));
           CREATE TABLE IF NOT EXISTS observations(source TEXT NOT NULL, id TEXT NOT NULL, project TEXT NOT NULL,
-          title TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, editor_scheme TEXT, PRIMARY KEY(source,id));")?;
+          title TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, editor_scheme TEXT, PRIMARY KEY(source,id));
+          CREATE TABLE IF NOT EXISTS approve_sources(name TEXT PRIMARY KEY);
+          CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY, session TEXT NOT NULL, project TEXT NOT NULL,
+          tool TEXT NOT NULL, detail TEXT NOT NULL, risk TEXT NOT NULL, asked INTEGER NOT NULL, expires INTEGER NOT NULL, decision TEXT);
+          CREATE TABLE IF NOT EXISTS phone_watch(id INTEGER PRIMARY KEY CHECK(id=1), at INTEGER NOT NULL);")?;
         if !tx.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('observations') WHERE name='editor_scheme')", [], |r| r.get::<_,bool>(0))? {
             tx.execute_batch("ALTER TABLE observations ADD COLUMN editor_scheme TEXT")?;
         }
@@ -107,6 +113,8 @@ impl Index {
     fn connect(&self) -> rusqlite::Result<Connection> {
         let db = Connection::open(&self.path)?;
         db.busy_timeout(Duration::from_secs(3))?;
+        // Deleted approval details are overwritten, not left in free pages.
+        db.pragma_update(None, "secure_delete", true)?;
         Ok(db)
     }
     pub fn enabled(&self) -> rusqlite::Result<Vec<Source>> {
@@ -127,6 +135,9 @@ impl Index {
             tx.execute("DELETE FROM hook_sources WHERE name=?", [source.name()])?;
             tx.execute("DELETE FROM live_events WHERE source=?", [source.name()])?;
             tx.execute("DELETE FROM observations WHERE source=?", [source.name()])?;
+            if source == Source::Claude {
+                tx.execute_batch("DELETE FROM approve_sources; DELETE FROM approvals;")?;
+            }
         }
         tx.commit()
     }
@@ -149,6 +160,9 @@ impl Index {
         } else {
             tx.execute("DELETE FROM hook_sources WHERE name=?", [source.name()])?;
             tx.execute("DELETE FROM live_events WHERE source=?", [source.name()])?;
+            if source == Source::Claude {
+                tx.execute_batch("DELETE FROM approve_sources; DELETE FROM approvals;")?;
+            }
         }
         tx.commit()
     }
@@ -235,4 +249,89 @@ impl Index {
             params![source.name(), id], read_observation,
         ).optional()
     }
+
+    pub fn approvals_on(&self) -> rusqlite::Result<bool> {
+        self.connect()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM approve_sources WHERE name='claude')",
+            [],
+            |r| r.get(0),
+        )
+    }
+    /// Phones can answer Claude Code's permission requests. Requires Claude Code's live status,
+    /// whose events withdraw a request the session no longer needs.
+    pub fn set_approvals(&self, on: bool) -> rusqlite::Result<()> {
+        let mut db = self.connect()?;
+        let tx = db.transaction()?;
+        if on {
+            tx.execute(
+                "INSERT OR IGNORE INTO approve_sources SELECT name FROM hook_sources WHERE name='claude'",
+                [],
+            )?;
+        } else {
+            tx.execute_batch("DELETE FROM approve_sources; DELETE FROM approvals;")?;
+        }
+        tx.commit()
+    }
+    /// The requests a phone can still answer, or `None` while the option is off. Each call
+    /// records that a phone is watching, which is when the hook waits for an answer.
+    pub fn waiting(&self, now: i64) -> rusqlite::Result<Option<Vec<Approval>>> {
+        let mut db = self.connect()?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        if !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM approve_sources WHERE name='claude')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Ok(None);
+        }
+        tx.execute(
+            "INSERT INTO phone_watch(id,at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at",
+            [now],
+        )?;
+        // A hook that was stopped can't remove its own request. The grace keeps a late answer readable.
+        tx.execute("DELETE FROM approvals WHERE expires<?", [now - 15])?;
+        let found = tx
+            .prepare(
+                "SELECT a.id,a.project,COALESCE(o.title,''),a.tool,a.detail,a.risk,a.expires FROM approvals a
+                 LEFT JOIN observations o ON o.source='claude' AND o.id=a.session
+                 WHERE a.decision IS NULL AND a.expires>? ORDER BY a.asked,a.id",
+            )?
+            .query_map([now], |r| {
+                Ok(Approval {
+                    id: r.get(0)?,
+                    project: r.get(1)?,
+                    title: r.get(2)?,
+                    tool: r.get(3)?,
+                    detail: r.get(4)?,
+                    risk: r.get(5)?,
+                    expires: r.get(6)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        tx.commit()?;
+        Ok(Some(found))
+    }
+    /// Records the first answer to a request that is still waiting.
+    pub fn answer(&self, id: &str, allow: bool, now: i64) -> rusqlite::Result<bool> {
+        let changed = self.connect()?.execute(
+            "UPDATE approvals SET decision=? WHERE id=? AND decision IS NULL AND expires>?
+             AND EXISTS(SELECT 1 FROM approve_sources WHERE name='claude')",
+            params![if allow { "allow" } else { "deny" }, id, now],
+        )?;
+        Ok(changed == 1)
+    }
+}
+
+/// A Claude Code permission request waiting for an answer from a phone.
+#[derive(Debug, Clone, Serialize)]
+pub struct Approval {
+    pub id: String,
+    pub project: String,
+    /// Empty until Pip has seen the session.
+    pub title: String,
+    pub tool: String,
+    pub detail: String,
+    /// "low" for read-only tools, otherwise "high".
+    pub risk: String,
+    pub expires: i64,
 }

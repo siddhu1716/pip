@@ -206,11 +206,8 @@ fn start(app: &AppHandle) -> Result<Receiver, String> {
     let host = pip_link::lan_address().ok_or(
         "Connect this laptop to a home or office Wi-Fi or wired network to receive from your phone.",
     )?;
-    let profile = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| STOPPED)?
-        .join("phone-inbox");
+    let data = app.path().app_data_dir().map_err(|_| STOPPED)?;
+    let profile = data.join("phone-inbox");
     let (wake, waiting) = mpsc::channel();
     let saved = wake.clone();
     let receiver = Receiver::start(Options {
@@ -222,6 +219,8 @@ fn start(app: &AppHandle) -> Result<Receiver, String> {
         saved: Arc::new(move |_: Saved| {
             let _ = saved.send(());
         }),
+        // Without the index, phones see approvals as off.
+        approvals: pip_core::sessions::Index::open(&data).ok(),
     })?;
     let learning = Learning::find(app, &profile);
     // The reader stops when the receiver, which holds the other sender, is gone.

@@ -216,3 +216,39 @@ test.describe("Codex usage", () => {
     await expect(brief).not.toContainText("Weekly");
   });
 });
+test("answer Claude Code permission prompts from a paired phone", async ({ page }) => {
+  await page.addInitScript(() => {
+    let state = { enabled: ["claude"], hooks: [] as string[], approvals: false, rows: [], notices: [], available: true };
+    const calls: unknown[] = [];
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      async invoke(cmd: string, args: Record<string, unknown> = {}) {
+        if (cmd === "session_state" || cmd === "refresh_sessions") return state;
+        if (cmd === "enable_phone_approvals") {
+          calls.push(args);
+          sessionStorage.setItem("approval-calls", JSON.stringify(calls));
+          // Pip turns on Claude Code's live status with approvals. Its events withdraw stale requests.
+          state = { ...state, approvals: args.enabled === true, hooks: args.enabled ? ["claude"] : state.hooks };
+          return state;
+        }
+        return [];
+      },
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Assistant options" }).click();
+  await page.getByText("Live provider events").click();
+  const phone = page.getByRole("checkbox", { name: "Answer permission prompts from my phone" });
+  await expect(phone).not.toBeChecked();
+  await expect(page.getByText(/asks your paired phone first.*90 seconds/)).toBeVisible();
+  await phone.check();
+  await expect(phone).toBeChecked();
+  const live = page.locator("details", { hasText: "Live provider events" }).getByRole("checkbox", { name: "Claude Code" });
+  await expect(live).toBeChecked();
+  await phone.uncheck();
+  await expect(phone).not.toBeChecked();
+  await expect(live).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("approval-calls") ?? "[]"))).toEqual([
+    { enabled: true },
+    { enabled: false },
+  ]);
+});

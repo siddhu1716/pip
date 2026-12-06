@@ -48,6 +48,8 @@ type Snapshot = {
   rows: Row[];
   notices: string[];
   limits?: Limit[];
+  /** Paired phones can answer Claude Code's permission prompts. */
+  approvals?: boolean;
 };
 type Filter = { attention: boolean; providers?: Source[]; term?: string };
 
@@ -1121,6 +1123,44 @@ export function Commands({
                     {names[source]}
                   </label>
                 ))}
+              {data.enabled.includes("claude") && (
+                <>
+                  <label className="source-choice">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={data.approvals ?? false}
+                      onChange={async (e) => {
+                        const enabled = e.target.checked;
+                        setBusy(true);
+                        revision.current++;
+                        try {
+                          setData(
+                            await invoke<Snapshot>("enable_phone_approvals", {
+                              enabled,
+                            }),
+                          );
+                        } catch (error) {
+                          report(
+                            errorMessage(
+                              error,
+                              "Couldn’t change phone approvals.",
+                            ),
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                    Answer permission prompts from my phone
+                  </label>
+                  <p>
+                    While Pip is open on your phone, Claude Code asks your
+                    paired phone first. With no answer within 90 seconds, it
+                    asks in the terminal.
+                  </p>
+                </>
+              )}
             </details>
           )}
           {data && !data.available && (

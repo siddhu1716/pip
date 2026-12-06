@@ -166,3 +166,78 @@ fn a_session_unheard_from_for_half_an_hour_is_no_longer_called_working() {
     // A question or permission prompt keeps waiting for the person, however long ago it was asked.
     assert_eq!(row(waiting).status, Status::NeedsInput);
 }
+/// Records a request the way Pip's Claude Code hook does.
+fn ask(home: &std::path::Path, id: &str, session: &str, detail: &str, expires: i64) {
+    let db = rusqlite::Connection::open(home.join("coding-sessions.sqlite3")).unwrap();
+    db.execute(
+        "INSERT INTO approvals(id,session,project,tool,detail,risk,asked,expires) VALUES(?,?,'pip','Bash',?,'high',?,?)",
+        rusqlite::params![id, session, detail, expires - 90, expires],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_phone_answers_a_waiting_claude_request_once() {
+    let home = tempdir().unwrap();
+    let index = Index::open(home.path()).unwrap();
+    let now = 1_767_225_600;
+    let session = "00000000-0000-4000-8000-000000000001";
+    // Off until the person turns it on, and only with Claude Code's live status, whose events
+    // withdraw a request the session no longer needs.
+    assert!(index.waiting(now).unwrap().is_none());
+    index.enable(Source::Claude, true).unwrap();
+    index.set_approvals(true).unwrap();
+    assert!(!index.approvals_on().unwrap());
+    index.set_hook(Source::Claude, true).unwrap();
+    index.set_approvals(true).unwrap();
+    assert!(index.approvals_on().unwrap());
+
+    assert!(index.waiting(now).unwrap().unwrap().is_empty());
+    let db = rusqlite::Connection::open(home.path().join("coding-sessions.sqlite3")).unwrap();
+    let watched = || db.query_row("SELECT at FROM phone_watch", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(watched(), now, "The hook waits only while a phone is watching.");
+
+    index
+        .replace(Source::Claude, &[observation(Source::Claude, session, Status::NeedsInput, now)])
+        .unwrap();
+    ask(home.path(), "first", session, "cargo test -p pip-link", now + 90);
+    ask(home.path(), "stale", session, "cargo build", now - 1);
+    let waiting = index.waiting(now + 5).unwrap().unwrap();
+    assert_eq!(watched(), now + 5);
+    assert_eq!(waiting.len(), 1, "An expired request is no longer shown.");
+    let first = &waiting[0];
+    assert_eq!(
+        (first.id.as_str(), first.project.as_str(), first.title.as_str(), first.tool.as_str()),
+        ("first", "pip", "Pip", "Bash")
+    );
+    assert_eq!((first.detail.as_str(), first.risk.as_str(), first.expires), ("cargo test -p pip-link", "high", now + 90));
+
+    assert!(index.answer("first", true, now + 6).unwrap());
+    assert!(!index.answer("first", false, now + 7).unwrap(), "The first answer wins.");
+    assert!(!index.answer("stale", true, now + 7).unwrap());
+    assert!(!index.answer("missing", true, now + 7).unwrap());
+    let decision: String = db
+        .query_row("SELECT decision FROM approvals WHERE id='first'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(decision, "allow");
+    assert!(index.waiting(now + 8).unwrap().unwrap().is_empty());
+
+    // Turning the option off clears every waiting request and its detail.
+    ask(home.path(), "second", session, "rm -rf target-fixture", now + 90);
+    index.set_approvals(false).unwrap();
+    assert!(index.waiting(now + 9).unwrap().is_none());
+    let left: i64 = db.query_row("SELECT COUNT(*) FROM approvals", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 0);
+    drop(db);
+    let bytes = std::fs::read(home.path().join("coding-sessions.sqlite3")).unwrap();
+    assert!(!bytes.windows(18).any(|w| w == b"rm -rf target-fixt"), "A cleared request left its command on disk.");
+
+    // Turning off Claude Code's live status, or Claude Code itself, also turns the option off.
+    index.set_approvals(true).unwrap();
+    index.set_hook(Source::Claude, false).unwrap();
+    assert!(!index.approvals_on().unwrap());
+    index.set_hook(Source::Claude, true).unwrap();
+    index.set_approvals(true).unwrap();
+    index.enable(Source::Claude, false).unwrap();
+    assert!(!index.approvals_on().unwrap());
+}

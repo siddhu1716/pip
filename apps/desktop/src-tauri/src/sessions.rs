@@ -80,6 +80,8 @@ pub struct Snapshot {
     notices: Vec<String>,
     /// Codex usage windows, while Codex sessions are enabled.
     limits: Vec<Limit>,
+    /// Paired phones can answer Claude Code's permission prompts.
+    approvals: bool,
     available: bool,
     mac_voice: bool,
     local_chat: bool,
@@ -128,6 +130,7 @@ impl Sessions {
             rows: self.index.rows().map_err(|e| e.to_string())?,
             notices,
             limits,
+            approvals: self.index.approvals_on().map_err(|e| e.to_string())?,
             available: cfg!(windows),
             mac_voice: cfg!(target_os = "macos"),
             local_chat: true,
@@ -243,17 +246,41 @@ impl Sessions {
             .iter()
             .any(|s| *s != source && matches!(s, Source::Copilot | Source::VsCode));
         if family == "claude" || !shared {
-            let mut cmd = Command::new(&self.reader);
-            cmd.arg("-I").arg(self.reader.with_file_name("reader.py"));
-            let data = serde_json::to_vec(
-                &json!({"mode":"hooks","family":family,"profile":self.profile,"enabled":enabled}),
-            )
-            .map_err(|_| "Invalid profile")?;
-            run_child(cmd, data, Duration::from_secs(8))?;
+            self.helper(json!({"mode":"hooks","family":family,"profile":self.profile,"enabled":enabled}))?;
+        }
+        if source == Source::Claude && !enabled && self.index.approvals_on().unwrap_or(true) {
+            // Phone approvals rely on these events to withdraw requests.
+            self.index.set_approvals(false).map_err(|e| e.to_string())?;
+            self.helper(json!({"mode":"approvals","profile":self.profile,"enabled":false}))?;
         }
         self.index
             .set_hook(source, enabled)
             .map_err(|e| e.to_string())
+    }
+    fn configure_approvals(&self, enabled: bool) -> Result<(), String> {
+        if !enabled {
+            // Off takes effect at once, even if Claude Code's settings can't be changed now.
+            self.index.set_approvals(false).map_err(|e| e.to_string())?;
+            return self.helper(json!({"mode":"approvals","profile":self.profile,"enabled":false}));
+        }
+        if !self
+            .index
+            .enabled()
+            .map_err(|e| e.to_string())?
+            .contains(&Source::Claude)
+        {
+            return Err("Enable Claude Code first.".into());
+        }
+        self.configure_hooks(Source::Claude, true)?;
+        self.helper(json!({"mode":"approvals","profile":self.profile,"enabled":true}))?;
+        self.index.set_approvals(true).map_err(|e| e.to_string())
+    }
+    /// Changes provider settings through the bundled helper.
+    fn helper(&self, request: Value) -> Result<(), String> {
+        let mut cmd = Command::new(&self.reader);
+        cmd.arg("-I").arg(self.reader.with_file_name("reader.py"));
+        let data = serde_json::to_vec(&request).map_err(|_| "Invalid profile")?;
+        run_child(cmd, data, Duration::from_secs(8)).map(|_| ())
     }
 }
 pub fn run_child(mut cmd: Command, data: Vec<u8>, timeout: Duration) -> Result<Vec<u8>, String> {
@@ -345,6 +372,15 @@ pub fn enable_session_hooks(
 ) -> Result<Snapshot, String> {
     let _guard = state.scan.lock().map_err(|_| "Reopen Pip.")?;
     state.configure_hooks(source, enabled)?;
+    state.snapshot()
+}
+#[tauri::command(async)]
+pub fn enable_phone_approvals(
+    state: State<'_, Sessions>,
+    enabled: bool,
+) -> Result<Snapshot, String> {
+    let _guard = state.scan.lock().map_err(|_| "Reopen Pip.")?;
+    state.configure_approvals(enabled)?;
     state.snapshot()
 }
 #[tauri::command(async)]
@@ -478,5 +514,71 @@ mod tests {
             ]
         );
         assert!(limits_from(&json!({"label": "not a list"})).is_empty());
+    }
+
+    /// Runs Pip's real Claude Code hook against the Desk's own index, as Claude Code would.
+    #[cfg(windows)]
+    #[test]
+    fn claude_code_receives_the_answer_given_on_a_phone() {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let python = manifest.join("generated/pip-session-reader/python.exe");
+        let script = manifest.join("../provider/session_hooks.py");
+        let home = tempfile::tempdir().unwrap();
+        let index = Index::open(home.path()).unwrap();
+        index.enable(Source::Claude, true).unwrap();
+        index.set_hook(Source::Claude, true).unwrap();
+        index.set_approvals(true).unwrap();
+        let ask = || {
+            let mut hook = Command::new(&python)
+                .arg("-I")
+                .arg(&script)
+                .args(["--approve", "claude"])
+                .arg(home.path())
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let payload = json!({
+                "session_id": "00000000-0000-4000-8000-000000000001",
+                "cwd": "C:\\work\\pip",
+                "hook_event_name": "PermissionRequest",
+                "tool_name": "Bash",
+                "tool_input": {"command": "cargo test -p pip-link"}
+            });
+            hook.stdin.take().unwrap().write_all(payload.to_string().as_bytes()).unwrap();
+            hook
+        };
+        let answer = |hook: std::process::Child| {
+            let done = hook.wait_with_output().unwrap();
+            assert!(done.status.success());
+            String::from_utf8(done.stdout).unwrap()
+        };
+
+        // No phone has asked yet, so Claude Code asks in the terminal straight away.
+        assert_eq!(answer(ask()), "");
+
+        for (allow, expected) in [
+            (true, json!({"behavior": "allow"})),
+            (false, json!({"behavior": "deny", "message": "Denied from Pip on your phone.", "interrupt": false})),
+        ] {
+            index.waiting(unix_now()).unwrap();
+            let hook = ask();
+            let request = (0..100)
+                .find_map(|_| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    index.waiting(unix_now()).unwrap().unwrap().pop()
+                })
+                .expect("The hook didn't reach the Desk.");
+            assert_eq!(
+                (request.project.as_str(), request.tool.as_str(), request.detail.as_str()),
+                ("pip", "Bash", "cargo test -p pip-link")
+            );
+            assert!(index.answer(&request.id, allow, unix_now()).unwrap());
+            let output: Value = serde_json::from_str(&answer(hook)).unwrap();
+            assert_eq!(
+                output,
+                json!({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": expected}})
+            );
+        }
     }
 }

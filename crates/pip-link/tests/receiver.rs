@@ -1,5 +1,6 @@
 //! Acceptance: a phone pairs with Pip Desk on the local network and its captures reach the Desk's phone inbox.
 use base64::{engine::general_purpose::STANDARD, Engine};
+use pip_core::sessions::{Index, Source};
 use pip_link::{KeyStore, MemoryKeys, Options, Receiver, Saved};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -37,6 +38,7 @@ fn start(profile: &Path, keys: Arc<MemoryKeys>) -> Receiver {
         name: "Sid's laptop".into(),
         keys,
         saved: Arc::new(|_: Saved| {}),
+        approvals: None,
     })
     .unwrap()
 }
@@ -196,6 +198,7 @@ fn a_paired_phone_saves_to_the_desk_inbox_until_it_is_removed() {
         name: "Sid's laptop".into(),
         keys: Arc::new(MemoryKeys::default()),
         saved: Arc::new(move |saved: Saved| seen.lock().unwrap().push(saved.kind)),
+        approvals: None,
     })
     .unwrap();
     let invite = receiver.invite("Sid's iPhone").unwrap();
@@ -218,7 +221,7 @@ fn a_paired_phone_saves_to_the_desk_inbox_until_it_is_removed() {
             201,
             &json!("Sid's iPhone"),
             &json!("phone"),
-            &json!(["capture", "search"])
+            &json!(["capture", "search", "approve"])
         )
     );
     assert_eq!(
@@ -282,6 +285,85 @@ fn a_paired_phone_saves_to_the_desk_inbox_until_it_is_removed() {
 }
 
 #[test]
+fn a_paired_phone_answers_a_waiting_claude_code_request() {
+    let dir = tempdir().unwrap();
+    let sessions = Index::open(dir.path()).unwrap();
+    let receiver = Receiver::start(Options {
+        profile: dir.path().join("phone-inbox"),
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        port: 0,
+        name: "Sid's laptop".into(),
+        keys: Arc::new(MemoryKeys::default()),
+        saved: Arc::new(|_: Saved| {}),
+        approvals: Some(Index::open(dir.path()).unwrap()),
+    })
+    .unwrap();
+    let mut phone = PinnedPhone::new(&receiver.invite("Sid's iPhone").unwrap().link);
+    assert_eq!(phone.pair().0, 201);
+
+    let (status, off) = phone.json("approvals", json!({}));
+    assert_eq!(
+        (status, &off["enabled"], &off["approvals"]),
+        (200, &json!(false), &json!([]))
+    );
+    sessions.enable(Source::Claude, true).unwrap();
+    sessions.set_hook(Source::Claude, true).unwrap();
+    sessions.set_approvals(true).unwrap();
+    let (_, on) = phone.json("approvals", json!({}));
+    let now = on["now"].as_i64().unwrap();
+    assert_eq!((&on["enabled"], &on["approvals"]), (&json!(true), &json!([])));
+
+    // Recorded the way Pip's Claude Code hook records it.
+    let db = Connection::open(dir.path().join("coding-sessions.sqlite3")).unwrap();
+    db.execute(
+        "INSERT INTO approvals(id,session,project,tool,detail,risk,asked,expires)
+         VALUES('3sXvYbP0VQ6nH1m9cW2aKe8u','00000000-0000-4000-8000-000000000001','pip','Bash','cargo test -p pip-link','high',?1,?1+90)",
+        [now],
+    )
+    .unwrap();
+    let (status, list) = phone.json("approvals", json!({}));
+    assert_eq!(status, 200);
+    assert_eq!(
+        list["approvals"],
+        json!([{
+            "id": "3sXvYbP0VQ6nH1m9cW2aKe8u",
+            "project": "pip",
+            "title": "",
+            "tool": "Bash",
+            "detail": "cargo test -p pip-link",
+            "risk": "high",
+            "expires": now + 90
+        }])
+    );
+
+    let id = "3sXvYbP0VQ6nH1m9cW2aKe8u";
+    assert_eq!(phone.json("approve", json!({ "id": id })).0, 400);
+    assert_eq!(phone.json("approve", json!({ "id": id, "allow": "yes" })).0, 400);
+    assert_eq!(
+        phone.json("approve", json!({ "id": id, "allow": true })),
+        (200, json!({ "answered": true }))
+    );
+    let (status, again) = phone.json("approve", json!({ "id": id, "allow": false }));
+    assert_eq!(
+        (status, again["error"].as_str().unwrap()),
+        (410, "This request was already answered or has expired.")
+    );
+    let decision: String = db
+        .query_row("SELECT decision FROM approvals", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(decision, "allow");
+
+    let stranger = PinnedPhone {
+        token: "not-a-token".into(),
+        ..PinnedPhone::new(&receiver.invite("Someone else").unwrap().link)
+    };
+    assert_eq!(stranger.json("approvals", json!({})).0, 401);
+    assert_eq!(stranger.json("approve", json!({ "id": id, "allow": true })).0, 401);
+    assert!(receiver.revoke(&phone.id).unwrap());
+    assert_eq!(phone.json("approvals", json!({})).0, 401);
+}
+
+#[test]
 fn a_laptop_pairs_at_most_three_phones() {
     let dir = tempdir().unwrap();
     let keys = Arc::new(MemoryKeys::default());
@@ -341,6 +423,7 @@ fn the_certificate_fits_in_windows_credential_manager() {
         name: "N".repeat(64),
         keys: keys.clone(),
         saved: Arc::new(|_: Saved| {}),
+        approvals: None,
     })
     .unwrap();
     // Credential Manager keeps 2,560 bytes, 1,280 UTF-16 characters. A LAN address adds 8.

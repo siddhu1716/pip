@@ -352,6 +352,7 @@ fn main() {
             sessions::open_session_project,
             sessions::enable_session_source,
             sessions::enable_session_hooks,
+            sessions::enable_phone_approvals,
             sessions::refresh_sessions,
             sessions::reopen_session,
             windows::launch_app,

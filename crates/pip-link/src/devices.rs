@@ -36,7 +36,7 @@ pub struct Identity {
     token: String,
     role: &'static str,
     name: String,
-    features: [&'static str; 2],
+    features: [&'static str; 3],
 }
 
 pub enum Paired {

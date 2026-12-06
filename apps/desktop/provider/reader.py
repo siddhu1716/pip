@@ -649,6 +649,11 @@ if __name__ == "__main__":
                 request["family"], Path(request["profile"]), request["enabled"]
             )
             rows, notice = [], ""
+        elif request.get("mode") == "approvals":
+            from session_hooks import approvals
+
+            approvals(Path(request["profile"]), request["enabled"])
+            rows, notice = [], ""
         else:
             rows, notice = discover(
                 request["source"],

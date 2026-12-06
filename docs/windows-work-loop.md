@@ -9,6 +9,7 @@ Pip Desk 0.3 adds spoken commands and a shared view of your Windows coding sessi
 3. Enable the coding tools you use. Pip looks for their local sessions across projects. Optional provider hooks add live status where supported. Ask **Which of my coding sessions need me?** to see permission and input requests. **Turn finished** means the assistant finished a reply. **Task complete** requires an explicit completion signal. [Windows measurements and provider coverage](validation/windows-command-performance.md)
 4. Every status shows when Pip last observed it. Where Claude Code writes its own status files, Pip uses them: a prompt that fires no hook shows **Needs your input**, and a session whose process ended mid-turn shows **Interrupted**. Pip stops calling a session **Working** after 30 minutes without news and shows **Status unavailable** with the age instead. A waiting prompt keeps showing until it is answered.
 5. With Codex sessions enabled, the session list also shows each Codex usage window, for example **Codex 5-hour limit: 82% used · resets at 2:20 PM**. Pip asks the local Codex runtime at most every five minutes. The morning update mentions a window only once it is 80% used.
+6. To answer Claude Code's permission prompts from your phone, open **Live provider events** and turn on **Answer permission prompts from my phone**. While Pip is open on your paired phone, Claude Code asks there first. With no answer within 90 seconds, it asks in the terminal. [How phone approvals work](phone-approvals.md)
 
 ## Import and resume
 

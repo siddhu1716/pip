@@ -19,7 +19,7 @@ import Foundation
         try check(store.pairing == nil, "A refused laptop was kept.")
         // The same one-time code still pairs, so the refused attempt never reached the laptop.
         let pairing = try await Bridge.pair(link, store: store)
-        try check(store.pairing == pairing && pairing.features == ["capture", "search"], "Pip Desk offered \(pairing.features).")
+        try check(store.pairing == pairing && pairing.features == ["capture", "search", "approve"], "Pip Desk offered \(pairing.features).")
 
         let queue = CaptureQueue(root: root)
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAECAIAAADJUWIXAAAAEklEQVR4nGNkaGBABkwoPMJ8ACBAAIjhWxzpAAAAAElFTkSuQmCC")!

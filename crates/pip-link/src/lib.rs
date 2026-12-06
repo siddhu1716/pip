@@ -1,6 +1,6 @@
 //! Pip Desk's receiver for phones paired on the local network. It serves the phone apps'
-//! pairing, capture and search contract over HTTPS with a pinned certificate, and saves each
-//! capture into the phone library with the rules of the Python transports.
+//! pairing, capture, search and approval contract over HTTPS with a pinned certificate, and
+//! saves each capture into the phone library with the rules of the Python transports.
 mod devices;
 mod http;
 mod identity;
@@ -16,6 +16,7 @@ use devices::{Devices, Paired, Peer};
 use http::{Failure, Request};
 use pip_core::{
     migration::phone::{Capture, PhoneInbox},
+    sessions::Index,
     LibraryError,
 };
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
@@ -36,7 +37,7 @@ use std::{
 
 /// The port the phone apps expect Pip Desk on.
 pub const PORT: u16 = 47634;
-const FEATURES: [&str; 2] = ["capture", "search"];
+const FEATURES: [&str; 3] = ["capture", "search", "approve"];
 const INVITE_SECONDS: u64 = 300;
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// A phone sends its request as soon as it connects.
@@ -79,6 +80,8 @@ pub struct Options {
     pub keys: Arc<dyn KeyStore>,
     /// Runs on a request thread after each capture is saved.
     pub saved: Arc<dyn Fn(Saved) + Send + Sync>,
+    /// The Desk's coding-session index, where Claude Code permission requests wait for a phone.
+    pub approvals: Option<Index>,
 }
 
 /// A pairing link for one phone. Its code works once, within five minutes.
@@ -92,6 +95,7 @@ struct Shared {
     inbox: Arc<PhoneInbox>,
     devices: Devices,
     saved: Arc<dyn Fn(Saved) + Send + Sync>,
+    approvals: Option<Index>,
     tls: Arc<ServerConfig>,
     active: AtomicUsize,
 }
@@ -130,6 +134,7 @@ impl Receiver {
             inbox,
             devices,
             saved: options.saved,
+            approvals: options.approvals,
             tls: identity.tls,
             active: AtomicUsize::new(0),
         });
@@ -446,6 +451,7 @@ fn answer(
     let feature = match route.as_str() {
         "/v1/capture" | "/v1/save" | "/v1/image" => "capture",
         "/v1/search" => "search",
+        "/v1/approvals" | "/v1/approve" => "approve",
         _ => "",
     };
     if !matches!(route.as_str(), "/v1/pair" | "/v1/unpair") && !FEATURES.contains(&feature) {
@@ -476,6 +482,8 @@ fn answer(
             reply(403, "This action requires a paired phone.")
         }
         ("/v1/search", Some(_)) => search(shared, &raw),
+        ("/v1/approvals", Some(_)) => approvals(shared),
+        ("/v1/approve", Some(_)) => approve(shared, &raw),
         (route, Some(peer)) => capture(shared, &request, route, &peer, &raw),
     })
 }
@@ -530,6 +538,41 @@ fn search(shared: &Shared, raw: &[u8]) -> (u16, Value) {
             };
             (200, json!({ "result": result }))
         }
+        Err(_) => reply(503, UNAVAILABLE),
+    }
+}
+
+/// Claude Code permission requests a phone can answer. Asking also tells the hook a phone is watching.
+fn approvals(shared: &Shared) -> (u16, Value) {
+    let now = now();
+    let waiting = match &shared.approvals {
+        Some(index) => index.waiting(now),
+        None => Ok(None),
+    };
+    match waiting {
+        Ok(found) => (
+            200,
+            json!({ "enabled": found.is_some(), "now": now, "approvals": found.unwrap_or_default() }),
+        ),
+        Err(_) => reply(503, UNAVAILABLE),
+    }
+}
+
+fn approve(shared: &Shared, raw: &[u8]) -> (u16, Value) {
+    let data = object(raw).unwrap_or_default();
+    let (Some(id), Some(allow)) = (
+        data.get("id").and_then(Value::as_str),
+        data.get("allow").and_then(Value::as_bool),
+    ) else {
+        return reply(400, INVALID);
+    };
+    let answered = match &shared.approvals {
+        Some(index) => index.answer(id, allow, now()),
+        None => Ok(false),
+    };
+    match answered {
+        Ok(true) => (200, json!({ "answered": true })),
+        Ok(false) => reply(410, "This request was already answered or has expired."),
         Err(_) => reply(503, UNAVAILABLE),
     }
 }

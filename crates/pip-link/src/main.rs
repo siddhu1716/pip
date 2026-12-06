@@ -52,6 +52,7 @@ fn main() -> ExitCode {
         name: laptop_name(),
         keys: Arc::new(MemoryKeys::default()),
         saved: Arc::new(|_: Saved| {}),
+        approvals: None,
     }) {
         Ok(receiver) => receiver,
         Err(error) => {
