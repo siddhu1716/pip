@@ -59,7 +59,7 @@ public final class PipActivity extends Activity {
     private static final String ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it.";
     private static final Pattern WEB = Pattern.compile("https?://\\S+",Pattern.CASE_INSENSITIVE);
     private static final int PICK = 1, CAMERA = 2;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(), keeper = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Outbox.Entry> entries = new ArrayList<>();
     private final LruCache<String,Bitmap> pictures = new LruCache<String,Bitmap>((int)Math.min(Runtime.getRuntime().maxMemory()/8,32L<<20)) {
@@ -88,7 +88,7 @@ public final class PipActivity extends Activity {
     private Uri attached;
     private File photo, attachedFile;
     private String attachedType, laptopStatus;
-    private boolean busy, staging, focusing, dark;
+    private boolean busy, focusing, dark;
 
     /** The laptop answered, but not with what was asked for. */
     private static final class Answer extends Exception {
@@ -446,7 +446,7 @@ public final class PipActivity extends Activity {
         Outbox.unlisten(changed);
         super.onStop();
     }
-    @Override protected void onDestroy(){worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);worker.shutdown();keeper.shutdown();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("message",message.getText().toString());
@@ -528,7 +528,7 @@ public final class PipActivity extends Activity {
         });
     }
     private void updateSend() {
-        boolean ready=!staging && (attached!=null || message.getText().toString().trim().length()>0);
+        boolean ready=attached!=null || message.getText().toString().trim().length()>0;
         send.setEnabled(ready);
         send.setBackground(new RippleDrawable(ColorStateList.valueOf(0x304f815c),oval(ready?R.color.pip_pine:R.color.pip_line),null));
         send.setImageTintList(ColorStateList.valueOf(getColor(ready?R.color.pip_on_pine:R.color.pip_muted)));
@@ -636,10 +636,13 @@ public final class PipActivity extends Activity {
     private void capture(String note) {
         Uri file=attached;
         String type=attachedType;
+        File taken=attachedFile;
         Context app=getApplicationContext();
-        staging=true;
-        updateSend();
-        new Thread(() -> {
+        // As in any chat, the message leaves the composer at once. It comes back if Pip can't keep it.
+        attachedFile=null;
+        detach();
+        message.setText("");
+        keeper.execute(() -> {
             String problem=null;
             try {
                 if(file==null) Outbox.text(app,note);
@@ -649,19 +652,22 @@ public final class PipActivity extends Activity {
                         Outbox.media(app,input,type,note);
                     }
                 }
+                if(taken!=null) taken.delete();
                 Outbox.deliver(app);
-            } catch(IOException | SecurityException e) {
-                problem=e.getMessage();
+            } catch(IOException | RuntimeException e) {
+                // Another app's provider can fail in any way, with or without a message.
+                problem=e.getMessage()!=null ? e.getMessage() : "The shared file is unavailable.";
             }
             String failed=problem;
             if(failed!=null) Outbox.say(app,failed,null);
             ui(() -> {
-                staging=false;
-                if(failed==null) {message.setText("");detach();}
-                updateSend();
+                if(failed!=null) {
+                    if(message.getText().length()==0) message.setText(note);
+                    if(attached==null && file!=null) attach(file,type,taken);
+                }
                 toLatest();
             });
-        },"Pip capture").start();
+        });
     }
 
     private void pick() {

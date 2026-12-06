@@ -46,16 +46,17 @@ public final class ShareActivity extends Activity {
     /** Keeps each shared item and returns what went wrong, if anything did. */
     private static String keep(Context app, Intent shared, List<String> items) {
         String action=shared.getAction(), type=shared.getType()==null ? "" : shared.getType();
-        CharSequence text=shared.getCharSequenceExtra(Intent.EXTRA_TEXT);
-        List<Uri> files=new ArrayList<>();
-        if(Intent.ACTION_SEND_MULTIPLE.equals(action)) {
-            ArrayList<Parcelable> streams=shared.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-            if(streams!=null) for(Parcelable stream:streams) if(stream instanceof Uri) files.add((Uri)stream);
-        } else if(Intent.ACTION_SEND.equals(action) && !type.startsWith("text/")) {
-            Parcelable stream=shared.getParcelableExtra(Intent.EXTRA_STREAM);
-            if(stream instanceof Uri) files.add((Uri)stream);
-        }
         try {
+            CharSequence text=shared.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            List<Uri> files=new ArrayList<>();
+            if(Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                // The sending app decides what the list holds, so each item is checked, not cast.
+                ArrayList<?> streams=shared.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if(streams!=null) for(Object stream:streams) if(stream instanceof Uri) files.add((Uri)stream);
+            } else if(Intent.ACTION_SEND.equals(action) && !type.startsWith("text/")) {
+                Parcelable stream=shared.getParcelableExtra(Intent.EXTRA_STREAM);
+                if(stream instanceof Uri) files.add((Uri)stream);
+            }
             if(files.isEmpty()) {
                 if(!Intent.ACTION_SEND.equals(action) || text==null) return NOTHING;
                 items.add(Outbox.text(app,text.toString()).item);
@@ -66,12 +67,17 @@ public final class ShareActivity extends Activity {
             String problem=null;
             for(Uri file:files) {
                 try {items.add(media(app,file,type,note));}
-                catch(IOException | SecurityException e) {problem=e.getMessage();}
+                catch(IOException | RuntimeException e) {problem=reason(e);}
             }
             return problem;
-        } catch(IOException e) {
-            return e.getMessage();
+        } catch(IOException | RuntimeException e) {
+            return reason(e);
         }
+    }
+
+    /** Another app's provider can fail in any way, with or without a message. */
+    private static String reason(Exception e) {
+        return e.getMessage()!=null ? e.getMessage() : "The shared file is unavailable.";
     }
 
     private static String media(Context app, Uri file, String shared, String note) throws IOException {
