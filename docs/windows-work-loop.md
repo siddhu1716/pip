@@ -7,6 +7,7 @@ Pip Desk 0.3 adds spoken commands and a shared view of your Windows coding sessi
 1. Select **Commands and sessions**. Type **Open VS Code** or **Open Downloads**, or choose **Talk**, wait for **Listening**, speak and choose **Finish speaking**. Both commands run locally. To hear Pip's response, select **Read replies aloud with a local voice**.
 2. For the more accurate English recognizer, open **Command preferences** and install the English Whisper pack. With **Automatic** selected, Pip uses the pack as soon as it is ready.
 3. Enable the coding tools you use. Pip looks for their local sessions across projects. Optional provider hooks add live status where supported. Ask **Which of my coding sessions need me?** to see permission and input requests. **Turn finished** means the assistant finished a reply. **Task complete** requires an explicit completion signal. [Windows measurements and provider coverage](validation/windows-command-performance.md)
+4. Every status shows when Pip last observed it. Where Claude Code writes its own status files, Pip uses them: a prompt that fires no hook shows **Needs your input**, and a session whose process ended mid-turn shows **Interrupted**. Pip stops calling a session **Working** after 30 minutes without news and shows **Status unavailable** with the age instead. A waiting prompt keeps showing until it is answered.
 
 ## Import and resume
 

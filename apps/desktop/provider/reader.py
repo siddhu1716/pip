@@ -138,7 +138,9 @@ def copilot(root, previous):
     return rows, ""
 
 
-def claude(root, previous):
+def claude(root, previous, live=None):
+    # Claude Code keeps <pid>.json status files next to its projects folder.
+    live = claude_live(root.parent / "sessions") if live is None else live
     paths = {p.stem: p for p in root.glob("*/*.jsonl") if uid(p.stem)}
     signatures = {}
     for ident, path in paths.items():
@@ -154,7 +156,7 @@ def claude(root, previous):
             for ident, signature in signatures.items()
         )
     ):
-        return list(previous.values()), ""
+        return [settled(r, live) for r in previous.values()], ""
     from claude_agent_sdk import list_sessions
 
     rows = []
@@ -166,7 +168,7 @@ def claude(root, previous):
         signature = signatures.get(ident, str(item.last_modified))
         cached = previous.get(ident)
         if cached and cached.get("signature") == signature:
-            rows.append(cached)
+            rows.append(settled(cached, live))
             continue
         status, at = "unknown", stamp(item.last_modified)
         for event in tail(path) if path else ():
@@ -196,19 +198,117 @@ def claude(root, previous):
             if value:
                 status, at = value, stamp(event.get("timestamp")) or at
         rows.append(
-            dict(
-                row(
-                    "claude",
-                    ident,
-                    item.custom_title or "Claude session",
-                    item.cwd,
-                    status,
-                    at,
+            settled(
+                dict(
+                    row(
+                        "claude",
+                        ident,
+                        item.custom_title or "Claude session",
+                        item.cwd,
+                        status,
+                        at,
+                    ),
+                    signature=signature,
+                    evidence=[status, stamp(at)],
                 ),
-                signature=signature,
+                live,
             )
         )
     return rows, "" if root.is_dir() else "No local Claude Code session store found."
+
+
+CLAUDE_LIVE = {"busy": "working", "shell": "working", "waiting": "needsInput", "idle": "idle"}
+
+
+def process_alive(pid, start=None):
+    """Whether this process still runs. `start` is its creation time as a Windows FILETIME."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+        return True
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        # Access denied means it exists, for example an elevated Claude Code.
+        return ctypes.get_last_error() == 5
+    try:
+        code = wintypes.DWORD()
+        if not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value != 259:  # STILL_ACTIVE
+            return False
+        if start is None:
+            return True
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+            return True
+        created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+        # Windows can give a dead session's process ID to another program.
+        return abs(created - start) < 10_000_000
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def claude_live(folder, alive=process_alive):
+    """Claude Code's own status files: session id -> (status, at, running).
+
+    A session that was killed leaves its file behind, so a file only counts as current while its
+    process runs. Only the status fields are kept.
+    """
+    found = {}
+    if not folder.is_dir():
+        return found
+    for path in folder.glob("*.json"):
+        try:
+            if path.stat().st_size > 65536:
+                continue
+            record = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, UnicodeError, RecursionError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        ident, pid = uid(record.get("sessionId")), record.get("pid")
+        if not ident or type(pid) is not int or pid <= 0:
+            continue
+        start = record.get("procStart")
+        start = int(start) if str(start).isdigit() else None
+        at = stamp(record.get("statusUpdatedAt") or record.get("updatedAt") or 0)
+        current = (CLAUDE_LIVE.get(record.get("status")), at, alive(pid, start))
+        earlier = found.get(ident)
+        # A resumed session can leave an older file behind. Trust a running one, then the newest.
+        if earlier and (earlier[2], earlier[1]) >= (current[2], current[1]):
+            continue
+        found[ident] = current
+    return found
+
+
+def settle(status, at, live):
+    """The transcript's last status, corrected by Claude Code's own status file when there is one."""
+    if not live:
+        return status, at
+    live_status, live_at, running = live
+    if running:
+        return (live_status, max(at, live_at)) if live_status else (status, at)
+    # The process has gone, so a turn still marked active ended without finishing.
+    if status in ("working", "needsInput"):
+        return "interrupted", max(at, live_at)
+    return status, at
+
+
+def settled(record, live):
+    status, at = record.get("evidence") or (record.get("status"), record.get("at"))
+    status, at = settle(status, at, live.get(record.get("id")))
+    return dict(record, status=status, at=at)
 
 
 def folder_path(uri):

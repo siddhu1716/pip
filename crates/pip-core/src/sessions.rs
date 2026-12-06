@@ -217,7 +217,10 @@ impl Index {
            ranked AS (SELECT *, row_number() OVER (
            PARTITION BY CASE WHEN source='vsCode' THEN 'copilot' ELSE source END,id
            ORDER BY (status!=0) DESC,at DESC,source ASC) AS rank FROM activity)
-           SELECT r.source,r.id,r.project,r.title,r.status,r.at,r.editor_scheme,peer.source
+           SELECT r.source,r.id,r.project,r.title,
+             -- Activity unheard of for half an hour is no longer claimed. A waiting prompt still waits.
+             CASE WHEN r.status=1 AND r.at<CAST(strftime('%s','now') AS INTEGER)-1800 THEN 0 ELSE r.status END,
+             r.at,r.editor_scheme,peer.source
            FROM ranked r LEFT JOIN observations peer ON peer.id=r.id
              AND peer.source=CASE r.source WHEN 'copilot' THEN 'vsCode' WHEN 'vsCode' THEN 'copilot' END
            WHERE r.rank=1 ORDER BY (r.status=2) DESC,r.at DESC,r.title,r.id")?;
