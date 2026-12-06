@@ -221,3 +221,17 @@ test("the capture row and library remain reachable on a narrow viewport", async 
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("saving with the keyboard leaves focus where you move it next, even when a frame is late", async ({ page }) => {
+  // A busy machine can draw the next frame late. Focus returns to the button only if nothing else has it.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = callback => window.setTimeout(() => callback(performance.now()), 150);
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add a screenshot" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Save or ask" }).getByRole("status")).toHaveText("Saved hinge.png.");
+  await page.keyboard.press("Tab");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});

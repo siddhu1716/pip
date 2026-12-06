@@ -124,7 +124,11 @@ function CaptureActions({ onSaved }: { onSaved: () => void }) {
       setError(errorMessage(cause, "Couldn’t save this screenshot. Try again."));
     } finally {
       setAdding(false);
-      requestAnimationFrame(() => addButton.current?.focus());
+      // The file dialog can leave nothing focused. Return to the button then, but never take focus
+      // from wherever the keyboard has moved since.
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) addButton.current?.focus();
+      });
     }
   }
 
