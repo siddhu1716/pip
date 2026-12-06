@@ -53,7 +53,7 @@ jobs:
           retention-days: 7
       - name: Capture the chat home and Settings on an iPhone Simulator
         working-directory: mobile/ios
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"

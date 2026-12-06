@@ -3,9 +3,9 @@
     python3 -u mobile/ios/Checks/screenshots.py DEVICE APP OUT
 
 DEVICE is a simulator UDID. APP is a Debug Pip.app signed with its entitlements: the simulator grants the app group
-only to a signed app, and ad hoc signing is enough. OUT receives the PNGs: the empty chat and Settings before pairing,
+only to a signed app, and ad hoc signing is enough. OUT receives the PNGs: Settings and the empty chat before pairing,
 then a chat with history in light and dark appearance. The history is written into the app group the way Pip and
-Save to Pip keep it.
+Save to Pip keep it. A screen that stays blank is relaunched with longer waits, then Pip's log is printed.
 """
 import hashlib
 import json
@@ -22,10 +22,8 @@ BUNDLE = "app.pip.personal"
 GROUP = "group." + BUNDLE
 # Foundation encodes a date as seconds since 1 January 2001.
 FOUNDATION_EPOCH = 978307200
-# Time for SwiftUI to draw after launch, including the Settings sheet's presentation.
-SETTLE = 6
-# A second launch is tried only within this many seconds of the first.
-BUDGET = 45
+# Seconds after a launch before Pip's screen is checked. A blank screen is relaunched with the next, longer wait.
+WAITS = (8, 20, 40)
 
 
 def log(message):
@@ -87,41 +85,73 @@ def blank(path):
             small.unlink()
 
 
-def shoot(device, path, pid):
-    """Screenshots a running Pip. While the screen is blank, takes it again twice more, 4 s apart.
-    Returns whether a screenshot was kept."""
-    kept = False
-    for take in range(3):
-        time.sleep(SETTLE if take == 0 else 4)
-        if not alive(pid):
-            return False
-        if simctl("io", device, "screenshot", "--type=png", str(path), check=False, timeout=60).returncode != 0:
-            continue
-        kept = True
-        if not blank(path):
-            return True
-        if take < 2:
-            log(f"{path.name} looks blank, taking it again.")
-    if kept:
-        log(f"::warning::{path.name} still looks blank after three screenshots.")
-    return kept
+def launch(device, *arguments):
+    """Starts Pip afresh. Returns its process ID, or None if it didn't start."""
+    simctl("terminate", device, BUNDLE, check=False, timeout=20)
+    launched = simctl("launch", "--terminate-running-process", device, BUNDLE, *arguments, check=False, timeout=60)
+    # `simctl launch` prints "app.pip.personal: 1234".
+    pid = launched.stdout.strip().rpartition(": ")[2]
+    if launched.returncode == 0 and pid.isdigit():
+        return int(pid)
+    log(f"Pip didn't launch. {launched.stderr.strip()}")
+    return None
+
+
+def diagnose(device, pid, work):
+    """Why Pip might not have drawn: its log for the last 2 minutes, launchd's entry for it, and its threads."""
+    log("::group::Pip's log for the last 2 minutes (last 80 lines)")
+    shown = simctl("spawn", device, "log", "show", "--last", "2m", "--style", "compact",
+                   "--predicate", 'process == "Pip"', check=False, timeout=180)
+    for line in (shown.stdout or shown.stderr).splitlines()[-80:]:
+        log(line)
+    log("::endgroup::")
+    log("launchctl list | grep -i pip:")
+    for line in simctl("spawn", device, "launchctl", "list", check=False).stdout.splitlines():
+        if "pip" in line.lower():
+            log("  " + line)
+    if pid is None or not alive(pid):
+        return
+    # A 1-second sample shows whether Pip's main thread is drawing or waiting on something.
+    report = work / "pip-sample.txt"
+    try:
+        subprocess.run(["sample", str(pid), "1", "-file", str(report)], capture_output=True, timeout=120)
+        graph = report.read_text(errors="replace").split("Call graph:", 1)[1].splitlines()[:60]
+        log("::group::Pip's threads, sampled for 1 s (first 60 lines)")
+        for line in graph:
+            log(line)
+        log("::endgroup::")
+    except (OSError, IndexError, subprocess.TimeoutExpired) as error:
+        log(f"Couldn't sample Pip: {error!r}")
+    finally:
+        if report.exists():
+            report.unlink()
 
 
 def capture(device, path, *arguments):
-    """Launches Pip and saves a screenshot once it has drawn. Launches once more if Pip isn't running."""
+    """Launches Pip and saves a screenshot once it has drawn. A blank screen, or a Pip that isn't running, gets a real
+    relaunch and a longer wait: the checks come 8, 20 and 40 s after their launches."""
     started = time.monotonic()
-    for attempt in (1, 2):
-        simctl("terminate", device, BUNDLE, check=False, timeout=20)
-        launched = simctl("launch", device, BUNDLE, *arguments, check=False, timeout=30)
-        # `simctl launch` prints "app.pip.personal: 1234".
-        pid = launched.stdout.strip().rpartition(": ")[2]
-        if launched.returncode == 0 and pid.isdigit() and shoot(device, path, int(pid)):
-            log(f"Captured {path.name} in {time.monotonic() - started:.0f} s")
+    pid, kept = None, False
+    for wait in WAITS:
+        pid = launch(device, *arguments)
+        if pid is None:
+            continue
+        time.sleep(wait)
+        if not alive(pid):
+            log(f"Pip stopped within {wait} s of launching for {path.name}.")
+            continue
+        if simctl("io", device, "screenshot", "--type=png", str(path), check=False, timeout=60).returncode != 0:
+            log(f"The simulator didn't take {path.name}.")
+            continue
+        kept = True
+        if not blank(path):
+            log(f"Captured {path.name} {wait} s after its launch ({time.monotonic() - started:.0f} s in all)")
             return
-        log(f"Pip wasn't on screen for {path.name} (attempt {attempt}). {launched.stderr.strip()}")
-        if time.monotonic() - started > BUDGET:
-            break
-    raise SystemExit(f"Couldn't capture {path.name}.")
+        log(f"{path.name} was blank {wait} s after its launch.")
+    diagnose(device, pid, path.parent)
+    if not kept:
+        raise SystemExit(f"Couldn't capture {path.name}.")
+    log(f"::warning::{path.name} was still blank after three launches.")
 
 
 def new_id():
@@ -179,7 +209,7 @@ def main(device, app, out):
     simctl("ui", device, "appearance", "light", check=False)
     log(f"Installed the signed build in {time.monotonic() - started:.0f} s")
     # A new build's first launch is slow, so it isn't the one captured.
-    simctl("launch", device, BUNDLE, check=False, timeout=60)
+    launch(device)
     time.sleep(10)
     simctl("terminate", device, BUNDLE, check=False, timeout=20)
     found = simctl("get_app_container", device, BUNDLE, GROUP, check=False)
@@ -189,8 +219,9 @@ def main(device, app, out):
             shutil.rmtree(group / name, ignore_errors=True)
     log(f"Warmed up in {time.monotonic() - started:.0f} s")
 
-    capture(device, out / "chat-empty-light.png")
+    # Settings comes first, so Pip has drawn once before the empty chat, the first screen a new owner sees.
     capture(device, out / "settings-light.png", "-PipOpenSettings", "YES")
+    capture(device, out / "chat-empty-light.png")
     simctl("terminate", device, BUNDLE, check=False, timeout=20)
     if group is None:
         raise SystemExit(f"Pip has no app group on the simulator, so its build wasn't signed: {found.stderr.strip()}")
