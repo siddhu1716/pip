@@ -38,6 +38,10 @@ import AppIntents
             .onChange(of: phase) { _, now in
                 if now == .background { CaptureDelivery.shared.schedule() }
             }
+            #if DEBUG
+            // CI's simulator screenshots open Settings at launch with `-PipOpenSettings YES`.
+            .onAppear { if UserDefaults.standard.bool(forKey: "PipOpenSettings") { settings = true } }
+            #endif
         }
         .backgroundTask(.appRefresh(Bridge.deliveryTask)) {
             await CaptureDelivery.background()
