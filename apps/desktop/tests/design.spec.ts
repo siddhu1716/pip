@@ -89,6 +89,25 @@ test("iPhone uses the same palette as Android and the Desk", async () => {
   expect(await iphone("PipAccent")).toEqual([light.pine, dark.pear]);
 });
 
+test("the website uses the same palette as the apps", async () => {
+  const read = (path: string) => readFile(resolve(root, path), "utf8");
+  const tokens = (source: string, pattern: RegExp) => Object.fromEntries(
+    [...source.matchAll(pattern)].map(([, token, color]) => [token.replace(/_/g, "-"), color.toLowerCase()]),
+  );
+  const android = async (folder: string) =>
+    tokens(await read(`mobile/android/app/src/main/res/${folder}/colors.xml`), /<color name="pip_(\w+)">(#[0-9a-f]{6})<\/color>/gi);
+  const light = await android("values");
+  const dark = { ...light, ...(await android("values-night")) };
+  const css = await read("website/dist/style.css");
+  const night = css.indexOf("@media (prefers-color-scheme: dark)");
+  const site = tokens(css.slice(0, night), /--pip-([a-z-]+):\s*(#[0-9a-f]{6})/gi);
+  const nightRoot = css.indexOf(":root", night);
+  const siteDark = { ...site, ...tokens(css.slice(nightRoot, css.indexOf("}", nightRoot)), /--pip-([a-z-]+):\s*(#[0-9a-f]{6})/gi) };
+  expect(Object.keys(site).length).toBeGreaterThanOrEqual(8);
+  expect(site).toEqual(light);
+  expect(siteDark).toEqual(dark);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`phone pairing and Android use the same ${scheme} palette`, async ({ page }) => {
     const css = await readFile(resolve(root, "phone_web/pip-theme.css"), "utf8");
