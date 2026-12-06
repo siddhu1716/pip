@@ -41,8 +41,9 @@ impl Launcher {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            // CREATE_NO_WINDOW: no console flashes over the Desk.
-            command.creation_flags(0x0800_0000);
+            // CREATE_NO_WINDOW, so no console flashes over the Desk, and BELOW_NORMAL_PRIORITY_CLASS,
+            // so LearnKit's slow start never competes with Pip or the local model.
+            command.creation_flags(0x0800_0000 | 0x0000_4000);
         }
         command
     }
@@ -213,10 +214,23 @@ impl Mcp {
             "initialize",
             json!({"protocolVersion": "2024-11-05", "capabilities": {},
                    "clientInfo": {"name": "pip-desk", "version": env!("CARGO_PKG_VERSION")}}),
-            Duration::from_secs(30),
+            Duration::from_secs(120),
         )?;
         mcp.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))?;
+        // LearnKit's first answer can take a minute or more on a laptop. Pay that here, in the
+        // background, rather than during someone's question. Later answers take milliseconds.
+        let _ = mcp.tool(
+            "learnkit_procedures",
+            json!({"query": "", "limit": 1}),
+            Duration::from_secs(300),
+        );
         Ok(mcp)
+    }
+
+    /// Whether the server is still running. A late answer is skipped by its ID, so a slow
+    /// server stays in use.
+    fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
     }
 
     fn send(&mut self, message: &Value) -> Result<(), String> {
@@ -315,6 +329,8 @@ fn learned(item: &Value) -> Option<Learned> {
         .get("trigger")
         .and_then(Value::as_str)
         .or_else(|| item.get("task_type").and_then(Value::as_str))?;
+    // LearnKit labels triggers "Tasks like: start work". Settings shows the request.
+    let trigger = trigger.strip_prefix("Tasks like: ").unwrap_or(trigger);
     let steps = item
         .get("tool_sequence")?
         .as_array()?
@@ -481,8 +497,10 @@ impl Memory {
         match mcp.tool(name, arguments, wait) {
             Ok(values) => Some(values),
             Err(_) => {
-                // A server that stalls is replaced on the next request.
-                state.mcp = None;
+                // A slow server stays in use; one that stopped is started again next time.
+                if !mcp.alive() {
+                    state.mcp = None;
+                }
                 None
             }
         }
@@ -567,8 +585,17 @@ mod tests {
             ],
         };
         let started = Instant::now();
+        // LearnKit learns procedures that succeeded, so every step here succeeds.
+        let succeeded: Vec<Step> = steps()
+            .into_iter()
+            .map(|step| Step { ok: true, ..step })
+            .collect();
         for _ in 0..3 {
-            let routine = Routine::new("start work".into(), steps(), "Opening VS Code.".into());
+            let routine = Routine::new(
+                "start work".into(),
+                succeeded.clone(),
+                "Opening VS Code.".into(),
+            );
             record(&launcher, &routine.unwrap()).unwrap();
         }
         eprintln!("recorded three requests in {:?}", started.elapsed());
@@ -703,6 +730,11 @@ mod tests {
                 uses: 3
             }]
         );
+        // A slow answer is skipped, but the server stays up and the next recall still works.
+        assert_eq!(memory.recall("a slow question about work"), None);
+        assert!(memory.state.lock().unwrap().mcp.is_some());
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(memory.recall("start work").is_some());
     }
 
     #[test]

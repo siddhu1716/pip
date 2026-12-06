@@ -6,6 +6,7 @@
 import json
 import os
 import sys
+import time
 
 log_path, args = sys.argv[1], sys.argv[2:]
 if args[:2] == ["plugin", "hook"]:
@@ -37,10 +38,12 @@ elif args[:1] == ["mcp"]:
             name = message["params"]["name"]
             arguments = message["params"]["arguments"]
             if name == "learnkit_context":
+                if "slow" in arguments["task"]:
+                    time.sleep(3)
                 text = CONTEXT if "work" in arguments["task"] else ""
                 result = {"content": [{"type": "text", "text": text}], "isError": False}
             else:
-                procedure = {"id": "s1", "task_type": "start work", "trigger": "start work",
+                procedure = {"id": "s1", "task_type": "start work", "trigger": "Tasks like: start work",
                              "tool_sequence": ["launch_app", "open_focus"], "confidence": 0.9,
                              "reuse_count": 3, "status": "active"}
                 result = {"content": [{"type": "text", "text": json.dumps(procedure)}], "isError": False}
