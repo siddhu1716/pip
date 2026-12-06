@@ -9,7 +9,7 @@ struct PairingLink: Equatable {
     let fingerprint: String
     let name: String
 
-    static let outdated = "This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone inbox, then Pair a phone, and scan the new code."
+    static let outdated = "This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone, then Pair a phone, and scan the new code."
     private static let invalid = "Scan the pairing code that Pip Desk shows on your laptop, or paste its whole link."
     private static let privateIPv4 = #"^(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}$"#
 

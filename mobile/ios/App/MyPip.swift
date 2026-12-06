@@ -46,7 +46,7 @@ struct MyPip: View {
                     if busy { ProgressView() }
                     if !status.isEmpty { Text(status).accessibilityLabel(status) }
                 } header: { Text("Pair your laptop") } footer: {
-                    Text("On your laptop open Pip Desk → Phone inbox → Pair a phone, then scan the code with your iPhone camera. You can also paste the pairing link here.")
+                    Text("On your laptop open Pip Desk → Phone → Pair a phone, then scan the code with your iPhone camera. You can also paste the pairing link here.")
                 }
                 .listRowBackground(Color("PipCard"))
                 Section("Delivery") {
