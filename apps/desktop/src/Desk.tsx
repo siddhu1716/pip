@@ -14,8 +14,8 @@ import { phoneInbox, profile } from "./work";
 import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
 import type { Screenshot } from "./library";
-import sprout from "../../../website/dist/assets/sprout-wave.webp";
-import sproutIcon from "../../../website/dist/assets/sprout-icon.png";
+import { Avatar, LookChoice, useLook } from "./Look";
+import type { Look } from "./Look";
 
 type Shortcut = { label: string; registered: boolean };
 
@@ -328,10 +328,11 @@ function SavedLibrary({ query, setQuery, revision, onChanged }: {
   );
 }
 
-function Settings() {
+function Settings({ look, setLook }: { look: Look; setLook: (look: Look) => void }) {
   const shortcut = useShortcut();
   return (
     <>
+      <LookChoice look={look} choose={setLook} />
       <section className="settings-card" aria-labelledby="shortcut-heading">
         <h2 id="shortcut-heading">Circle to ask</h2>
         {shortcut === null ? <p>Checking the shortcut…</p>
@@ -351,13 +352,14 @@ const views = {
   Files: ["Find files", "Search the folders you choose."],
   Phone: ["Phone", "Pair your phone and find what you sent to Pip."],
   Focus: ["Focus", "Leave a next step and pick up where you stopped."],
-  Settings: ["Settings", "Shortcuts, memory and bringing in an earlier Pip."],
+  Settings: ["Settings", "Your Pip’s look, shortcuts, memory and bringing in an earlier Pip."],
 } as const;
 type View = keyof typeof views;
 
 export function Desk() {
   const [view, setView] = useState<View>("Home");
   const [assistantOptions, setAssistantOptions] = useState(false);
+  const [look, setLook] = useLook();
   const heading = useRef<HTMLHeadingElement>(null);
   function navigate(next: View) {
     setAssistantOptions(false);
@@ -397,7 +399,7 @@ export function Desk() {
     <>
       <header className="topbar">
         <div className="shell flex items-center justify-between gap-4">
-          <div className="brand"><img src={sproutIcon} alt="" />Pip</div>
+          <div className="brand"><Avatar look={look} size={33} />Pip</div>
           <span className="local-status"><span aria-hidden="true" />Memories on this device</span>
         </div>
       </header>
@@ -410,7 +412,7 @@ export function Desk() {
             <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
             <p>{views[view][1]}</p>
           </div>
-          <div className="sprout" aria-hidden="true"><img src={sprout} alt="" width="350" height="350" /></div>
+          <div className="hero-avatar" aria-hidden="true"><Avatar look={look} hero /></div>
         </Commands>
         {view === "Home" && <div className="workspace">
           <CaptureActions onSaved={() => { setQuery(""); refresh(); }} />
@@ -418,7 +420,7 @@ export function Desk() {
         </div>}
         {view === "Focus" && <ProjectWork />}
         {view === "Phone" && <><PhoneLink /><ImportedLibrary revision={0} fromPhone /></>}
-        {view === "Settings" && <Settings />}
+        {view === "Settings" && <Settings look={look} setLook={setLook} />}
         {view === "My day" && <Day {...day} initial={dayDraft}/>}
         {view === "Files" && <Files initial={fileQuery.query} onlyPhotos={fileQuery.photos}/>}
       </main>
