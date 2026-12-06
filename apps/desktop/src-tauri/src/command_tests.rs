@@ -119,3 +119,12 @@ fn another_command_can_use_the_desk_while_the_viewer_opens_a_screenshot() {
     }))
     .unwrap();
 }
+
+#[test]
+fn a_pasted_name_is_decoded_from_its_header_and_bad_escapes_stay_literal() {
+    assert_eq!(
+        percent_decoded("Screenshot%202026-12-07%20%E2%80%94%20lamp.png"),
+        "Screenshot 2026-12-07 — lamp.png"
+    );
+    assert_eq!(percent_decoded("100%25 sure %zz %4"), "100% sure %zz %4");
+}

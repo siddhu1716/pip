@@ -326,3 +326,33 @@ kbd { padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
   .capture-action:hover { transform: translateY(-1px); }
 }
 @media (max-width: 600px) { .capture-action { flex: 1 1 100%; } .shortcut-hint { display: none; } }
+
+/* Home: a compact greeting, one row of ways to save, then one library. */
+.workspace { grid-template-columns: minmax(0, 1fr); }
+.capture-actions { position: relative; }
+.capture-action { flex: 1 1 210px; }
+.capture-action:disabled { opacity: .7; }
+.capture-actions .feedback:empty { display: none; }
+.drop-veil { position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; border: 2px dashed var(--pip-ring); border-radius: 24px; background: color-mix(in srgb, var(--pip-pear) 35%, transparent); color: var(--pip-pine); font: 400 clamp(24px, 3vw, 36px)/1 var(--display); pointer-events: none; }
+.library .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.note-form { display: grid; gap: 10px; margin-top: 12px; }
+.note-form label { display: grid; gap: 5px; font-weight: 650; font-size: .88rem; }
+.note-form .optional { color: var(--muted); font-weight: 500; font-size: .78rem; }
+.note-form input, .note-form textarea { box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: .93rem; }
+.note-form textarea { resize: vertical; }
+.note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.note-actions .save-button { width: auto; min-height: 40px; margin: 0; padding-inline: 18px; }
+.settings-card { margin: 0 0 18px; padding: 20px; border: 1px solid var(--line); border-radius: var(--pip-radius); background: var(--card); }
+.settings-card h2 { margin: 0 0 8px; font: 1.5rem/1.2 var(--display); }
+.settings-card p { margin: .4rem 0; }
+.settings-note { color: var(--muted); font-size: .88rem; }
+@media (min-width: 601px) {
+  .hero { min-height: 0; padding: 20px clamp(20px, 3vw, 40px); gap: 14px; }
+  .hero h1 { font-size: clamp(32px, 3.4vw, 46px); }
+  .hero-copy, .hero form { max-width: calc(100% - 180px); }
+  .expanded .hero form { max-width: 100%; }
+  .sprout { width: 170px; }
+  .sprout::before { width: 150px; right: calc(50% - 75px); top: calc(50% - 75px); }
+  .sprout::after { width: 120px; right: calc(50% - 60px); top: calc(50% - 60px); }
+  .sprout img { width: 112px; }
+}

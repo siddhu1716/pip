@@ -204,6 +204,68 @@ impl Library {
         self.store(png, "png", &filename, WINDOW_ORIGIN, "", "")
     }
 
+    /// Saves a picture pasted or dropped into the Desk. Its name keeps only the last path part.
+    pub fn save_image(&self, bytes: &[u8], name: &str, origin: &str) -> Result<Screenshot> {
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err(LibraryError::Input(
+                "Choose a screenshot of 64 MiB or less.",
+            ));
+        }
+        let extension = image_extension(bytes)?;
+        let filename = capture::picture_file_name(name, extension);
+        self.store(bytes, extension, &filename, origin, "", "")
+    }
+
+    /// Replaces a save's project and note. If an earlier save of the same picture already
+    /// has them, the two become one.
+    pub fn annotate(&self, capture_id: i64, project: &str, reason: &str) -> Result<Screenshot> {
+        let (project, reason) = (project.trim(), reason.trim());
+        if project.chars().count() > 200 || reason.chars().count() > 2000 {
+            return Err(LibraryError::Input(
+                "Keep the project under 200 characters and the note under 2,000.",
+            ));
+        }
+        let mut db = self.connect(false)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (id, filename, origin): (String, String, String) = tx
+            .query_row(
+                "SELECT id, filename, origin FROM captures WHERE capture_id=?1",
+                [capture_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?
+            .ok_or(LibraryError::Input("Pip couldn't find that save."))?;
+        let earlier: Option<i64> = tx
+            .query_row(
+                "SELECT capture_id FROM captures WHERE id=?1 AND filename=?2 AND project=?3
+                 AND reason=?4 AND origin=?5 AND capture_id<>?6",
+                params![id, filename, project, reason, origin, capture_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let kept = match earlier {
+            Some(earlier) => {
+                tx.execute("DELETE FROM captures WHERE capture_id=?1", [capture_id])?;
+                earlier
+            }
+            None => {
+                let search_text = format!("{filename}\n{project}\n{reason}").to_lowercase();
+                tx.execute(
+                    "UPDATE captures SET project=?2, reason=?3, search_text=?4 WHERE capture_id=?1",
+                    params![capture_id, project, reason, search_text],
+                )?;
+                capture_id
+            }
+        };
+        let capture = tx.query_row(
+            &format!("SELECT {COLUMNS} FROM captures WHERE capture_id=?1"),
+            [kept],
+            read_capture,
+        )?;
+        tx.commit()?;
+        Ok(capture)
+    }
+
     fn store(
         &self,
         bytes: &[u8],
@@ -376,7 +438,14 @@ fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str)> {
             "The screenshot changed while Pip was saving it. Pick it again.",
         ));
     }
-    let format = image::guess_format(&bytes).map_err(|_| invalid())?;
+    let extension = image_extension(&bytes)?;
+    Ok((bytes, extension))
+}
+
+/// The file extension of a complete PNG or JPEG that decodes within Pip's limits.
+fn image_extension(bytes: &[u8]) -> Result<&'static str> {
+    let invalid = || LibraryError::Input("Choose a complete PNG or JPEG screenshot.");
+    let format = image::guess_format(bytes).map_err(|_| invalid())?;
     // Decoders can finish the pixel data before the file's terminator arrives.
     let extension = match format {
         ImageFormat::Png if bytes.ends_with(PNG_END) => "png",
@@ -387,7 +456,7 @@ fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str)> {
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
     limits.max_alloc = Some(MAX_DECODED_BYTES);
-    let mut reader = ImageReader::with_format(Cursor::new(&bytes), format);
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
     reader.limits(limits);
     reader.decode().map_err(|err| match err {
         image::ImageError::Limits(_) => {
@@ -395,5 +464,5 @@ fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str)> {
         }
         _ => invalid(),
     })?;
-    Ok((bytes, extension))
+    Ok(extension)
 }

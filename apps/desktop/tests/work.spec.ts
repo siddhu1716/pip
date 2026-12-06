@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
         if (stored.focus && stored.focus.endedAt === null && stored.focus.deadline <= now) {
           stored.focus.endedAt = stored.focus.deadline;
         }
-        if (cmd === "search_screenshots") return [];
+        if (cmd === "search_screenshots" || cmd === "search_phone_items") return [];
         if (cmd === "save_checkpoint") {
           const row = { id: args.requestId, project: args.project, nextStep: args.nextStep, createdAt: now };
           stored.checkpoints = [row]; stored.resumed = row;
@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
 
 test("resume a checkpoint and retain its focus deadline through restart and completion", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Project work", exact: true }).click();
+  await page.getByRole("button", { name: "Focus", exact: true }).click();
   await page.getByLabel("Checkpoint project").fill("Desk lamp");
   await page.getByLabel("Next step", { exact: true }).fill("Measure the brass hinge");
   await page.getByRole("button", { name: "Save checkpoint" }).click();
@@ -72,7 +72,7 @@ test("resume a checkpoint and retain its focus deadline through restart and comp
   await page.getByRole("button", { name: "Start focus", exact: true }).click();
   await expect(page.getByText("Focus active", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Project work", exact: true }).click();
+  await page.getByRole("button", { name: "Focus", exact: true }).click();
   await expect(page.getByText("Focus active", { exact: true })).toBeVisible();
   await expect(page.getByRole("timer")).toHaveText("25:00");
   await capture(page, "desk-project-work.png");
@@ -89,7 +89,7 @@ test("resume a checkpoint and retain its focus deadline through restart and comp
 
 test("confirm a retry and rollback, search imported notes and explicitly open the original link", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile import" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const choose = page.getByRole("button", { name: "Choose old Pip folder" });
   const confirm = page.getByRole("button", { name: "Confirm import" });
   await choose.click();
@@ -106,7 +106,7 @@ test("confirm a retry and rollback, search imported notes and explicitly open th
   const search = page.getByRole("searchbox", { name: "Search imported saves" });
   await search.fill("socket");
   await expect(page.getByText("A note about the socket")).toBeVisible();
-  await expect(page.getByText("Phone", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Phone", { exact: true })).toBeVisible();
   await capture(page, "desk-profile-import.png");
 
   await search.fill("hinge");
@@ -124,11 +124,11 @@ test("confirm a retry and rollback, search imported notes and explicitly open th
 
 test("find and open an imported save from the everyday Desk after leaving the import screen", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile import" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Choose old Pip folder" }).click();
   await page.getByRole("button", { name: "Confirm import" }).click();
   await expect(page.getByText("Profile imported.")).toBeVisible();
-  await page.getByRole("button", { name: "Screenshots", exact: true }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search saved screenshots" });
   await search.fill("spacing");
   const saved = page.getByRole("article").filter({ hasText: "Hinge specification" });
@@ -137,11 +137,11 @@ test("find and open an imported save from the everyday Desk after leaving the im
   await expect(saved.getByText("Matched reason")).toBeVisible();
   await saved.getByRole("button", { name: "Open link" }).click();
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("opened")!))).toEqual({ importId: 4, id: "l" });
-  await page.getByRole("button", { name: "Profile import" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Undo import" }).click();
   await page.getByRole("button", { name: "Confirm rollback" }).click();
   await expect(page.getByText("Import rolled back.")).toBeVisible();
-  await page.getByRole("button", { name: "Screenshots", exact: true }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(search).toHaveValue("spacing");
   await expect(page.getByText("No matching screenshots")).toBeVisible();
   await expect(saved).toHaveCount(0);

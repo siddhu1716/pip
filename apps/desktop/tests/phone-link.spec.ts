@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Phone inbox" }).click();
+  await page.getByRole("button", { name: "Phone", exact: true }).click();
 });
 
 test("pair a phone with a one-use code, see it paired, then remove it", async ({ page }) => {

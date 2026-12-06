@@ -16,7 +16,7 @@ test("find a phone share and reopen the received deck by its ID", async ({page})
     };
   });
   await page.goto("/");
-  await page.getByRole("button", {name:"Phone inbox"}).click();
+  await page.getByRole("button", {name:"Phone", exact:true}).click();
   await page.getByRole("searchbox", {name:"Search phone shares"}).fill("gradient");
   await expect(page.getByText("Lecture 2.pptx")).toBeVisible();
   await expect(page.getByText("Telegram", {exact:true})).toBeVisible();

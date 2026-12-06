@@ -181,6 +181,71 @@ async fn open_screenshot(state: DeskState<'_>, id: String) -> Result<(), String>
     open(&state, &id, pip_platform::open_original).await
 }
 
+/// Decodes the header form of a file name. Invalid escapes stay as they are.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let pair = bytes
+            .get(at + 1..at + 3)
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match (bytes[at], pair) {
+            (b'%', Some(byte)) => {
+                decoded.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                decoded.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
+/// Saves a picture pasted or dropped into the Desk, in one step.
+#[tauri::command(async)]
+fn save_image_bytes(
+    state: DeskState<'_>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Screenshot, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Paste or drop a PNG or JPEG picture.".into());
+    };
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    };
+    let origin = match header("x-pip-origin") {
+        Some("drop") => "Dropped file",
+        _ => "Pasted image",
+    };
+    let name = percent_decoded(header("x-pip-filename").unwrap_or_default());
+    let library = Arc::clone(&desk(&state)?.library);
+    let saved = library
+        .save_image(bytes, &name, origin)
+        .map_err(|error| error.to_string())?;
+    read_text_in_background(library);
+    Ok(saved)
+}
+
+#[tauri::command]
+async fn annotate_screenshot(
+    state: DeskState<'_>,
+    capture_id: i64,
+    project: String,
+    reason: String,
+) -> Result<Screenshot, String> {
+    with_library(&state, move |library| {
+        library.annotate(capture_id, &project, &reason)
+    })
+    .await
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -249,6 +314,8 @@ fn main() {
             save_screenshot,
             search_screenshots,
             open_screenshot,
+            save_image_bytes,
+            annotate_screenshot,
             circle::circle_shortcut,
             circle::start_circle,
             circle::circle_frame,

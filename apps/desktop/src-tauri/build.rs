@@ -30,6 +30,8 @@ fn main() {
         "save_screenshot",
         "search_screenshots",
         "open_screenshot",
+        "save_image_bytes",
+        "annotate_screenshot",
         "circle_shortcut",
         "start_circle",
         "circle_frame",

@@ -44,7 +44,7 @@ test("dark navigation keeps its label and selection colors in sync", async ({ pa
   }));
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Desk views" });
-  const first = navigation.getByRole("button", { name: "Screenshots" });
+  const first = navigation.getByRole("button", { name: "Home" });
   const next = navigation.getByRole("button", { name: "My day" });
   const selectedColors = await first.evaluate(button => {
     const style = getComputedStyle(button);

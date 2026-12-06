@@ -1,36 +1,60 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { capture } from "./capture";
+
+// A 1×1 PNG, enough for the renderer to hand over a picture's bytes.
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 test.beforeEach(async ({ page }) => {
   // The native suites check the actual file picker, SQLite profile and original bytes.
   // This fixture checks only what the shared renderer asks the native commands to do.
   await page.addInitScript(() => {
     const host = window as unknown as Record<string, unknown>;
+    type Row = { captureId: number; id: string; filename: string; origin: string; project: string; reason: string; createdAt: number };
+    const read = (): Row[] => JSON.parse(sessionStorage.getItem("fixture.library") ?? "[]");
+    const write = (rows: Row[]) => sessionStorage.setItem("fixture.library", JSON.stringify(rows));
     host.__TAURI_INTERNALS__ = {
-      async invoke(command: string, args: Record<string, string> = {}) {
-        const rows = JSON.parse(sessionStorage.getItem("fixture.library") ?? "[]");
+      async invoke(command: string, args: Record<string, unknown> | Uint8Array = {}, options?: { headers?: Record<string, string> }) {
+        const rows = read();
         if (sessionStorage.getItem("fixture.fail") === command) {
           sessionStorage.removeItem("fixture.fail");
           throw "The library is busy. Try again.";
         }
-        if (command === "search_legacy_items") return [];
+        const add = (filename: string, origin: string) => {
+          const item = { captureId: rows.length + 1, id: "capture-" + (rows.length + 1), filename, origin, project: "", reason: "",
+            createdAt: 1796256000 + rows.length };
+          write([...rows, item]);
+          return item;
+        };
+        if (command === "search_legacy_items" || command === "search_phone_items") return [];
+        if (command === "circle_shortcut") return { label: "Ctrl Alt Space", registered: true };
         if (command === "pick_screenshot") {
           if (sessionStorage.getItem("fixture.cancel")) return null;
           return { token: "chosen-file", filename: "hinge.png" };
         }
         if (command === "save_screenshot") {
-          if (args.token !== "chosen-file") throw new Error("Choose the screenshot again.");
-          const item = { captureId: 1, id: "capture-1", filename: "hinge.png", origin: "Desktop file picker",
-            project: args.project, reason: args.reason, createdAt: 1796256000 };
-          sessionStorage.setItem("fixture.library", JSON.stringify([item]));
-          return item;
+          const { token, project, reason } = args as Record<string, string>;
+          if (token !== "chosen-file" || project !== "" || reason !== "") throw new Error("Unexpected save " + JSON.stringify(args));
+          return add("hinge.png", "Desktop file picker");
+        }
+        if (command === "save_image_bytes") {
+          if (!(args instanceof Uint8Array) || args.length !== 70) throw new Error("Expected the picture's bytes.");
+          const headers = options?.headers ?? {};
+          return add(decodeURIComponent(headers["x-pip-filename"]),
+            headers["x-pip-origin"] === "drop" ? "Dropped file" : "Pasted image");
+        }
+        if (command === "annotate_screenshot") {
+          const { captureId, project, reason } = args as { captureId: number; project: string; reason: string };
+          const next = rows.map(row => row.captureId === captureId ? { ...row, project, reason } : row);
+          write(next);
+          return next.find(row => row.captureId === captureId);
         }
         if (command === "search_screenshots") {
-          return rows.filter((item: { filename: string; project: string; reason: string }) =>
-            [item.filename, item.project, item.reason].join("\n").toLowerCase().includes(args.query.toLowerCase()));
+          const query = (args as { query: string }).query.toLowerCase();
+          return rows.filter(item => [item.filename, item.project, item.reason].join("\n").toLowerCase().includes(query)).reverse();
         }
         if (command === "open_screenshot") {
-          sessionStorage.setItem("fixture.opened", args.id);
+          sessionStorage.setItem("fixture.opened", (args as { id: string }).id);
           return;
         }
         throw new Error("Unexpected command " + command);
@@ -39,7 +63,21 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("save a chosen screenshot with intent, reload, search and open its original", async ({ page }) => {
+async function hand(page: Page, kind: "paste" | "drop", name: string, target = "document") {
+  await page.evaluate(([kind, name, encoded, target]) => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], name, { type: "image/png" }));
+    const at = target === "document" ? document : document.querySelector(target)!;
+    if (kind === "paste") at.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    else {
+      document.dispatchEvent(new DragEvent("dragover", { dataTransfer: data, bubbles: true, cancelable: true }));
+      document.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+    }
+  }, [kind, name, PNG, target]);
+}
+
+test("add a screenshot in one step, note why later, reload, search and open its original", async ({ page }) => {
   const remoteRequests: string[] = [];
   page.on("request", request => {
     if (!request.url().startsWith("http://127.0.0.1:4173/") && !request.url().startsWith("data:")) {
@@ -48,12 +86,16 @@ test("save a chosen screenshot with intent, reload, search and open its original
   });
   await page.goto("/");
   await expect(page.getByText("No screenshots saved yet")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project", exact: true })).toHaveCount(0);
   await capture(page, "desk-empty.png");
-  await page.getByRole("button", { name: "Choose screenshot" }).click();
-  await expect(page.getByText("hinge.png", { exact: true })).toBeVisible();
-  await page.getByRole("textbox", { name: "Project", exact: true }).fill("Desk lamp");
-  await page.getByRole("textbox", { name: "Why I saved this" }).fill("Remember the brass retaining hinge");
-  await page.getByRole("button", { name: "Save screenshot" }).click();
+  await page.getByRole("button", { name: "Add a screenshot" }).click();
+  await expect(page.getByRole("region", { name: "Save or ask" }).getByRole("status")).toHaveText("Saved hinge.png.");
+  const result = page.getByRole("article").filter({ hasText: "hinge.png" });
+  await result.getByRole("button", { name: "Add a note" }).click();
+  await expect(result.getByRole("textbox", { name: "Why I saved this" })).toBeFocused();
+  await result.getByRole("textbox", { name: "Why I saved this" }).fill("Remember the brass retaining hinge");
+  await result.getByRole("textbox", { name: "Project", exact: true }).fill("Desk lamp");
+  await result.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Remember the brass retaining hinge", { exact: true })).toBeVisible();
 
   await page.reload();
@@ -61,24 +103,22 @@ test("save a chosen screenshot with intent, reload, search and open its original
   await search.fill("not present");
   await expect(page.getByText("No matching screenshots")).toBeVisible();
   await search.fill("retaining hinge");
-  const result = page.getByRole("article").filter({ hasText: "Remember the brass retaining hinge" });
-  await expect(result.getByText("hinge.png", { exact: true })).toBeVisible();
-  await expect(result.getByText("Desk lamp", { exact: true })).toBeVisible();
-  await expect(result.getByText("Desktop file picker", { exact: true })).toBeVisible();
-  await expect(result.getByText("Matched reason")).toBeVisible();
+  const found = page.getByRole("article").filter({ hasText: "Remember the brass retaining hinge" });
+  await expect(found.getByText("hinge.png", { exact: true })).toBeVisible();
+  await expect(found.getByText("Desk lamp", { exact: true })).toBeVisible();
+  await expect(found.getByText("Desktop file picker", { exact: true })).toBeVisible();
+  await expect(found.getByText("Matched reason")).toBeVisible();
+  await expect(found.getByRole("button", { name: "Edit note" })).toBeVisible();
   await capture(page, "desk-search.png");
-  await result.getByRole("button", { name: "Open original" }).click();
+  await found.getByRole("button", { name: "Open original" }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.opened"))).toBe("capture-1");
   expect(remoteRequests).toEqual([]);
 });
 
-test("save a screenshot without a project or note, then find it by its file name", async ({ page }) => {
+test("a screenshot saved without a project or note is found by its file name", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Choose screenshot" }).click();
-  const form = page.getByRole("region", { name: "Save a screenshot" });
-  await expect(form.getByRole("textbox", { name: "Project", exact: true })).not.toHaveAttribute("required");
-  await form.getByRole("button", { name: "Save screenshot" }).click();
-  await expect(form.getByRole("status")).toHaveText("Saved hinge.png.");
+  await page.getByRole("button", { name: "Add a screenshot" }).click();
+  await expect(page.getByRole("region", { name: "Save or ask" }).getByRole("status")).toHaveText("Saved hinge.png.");
   await page.getByRole("searchbox", { name: "Search saved screenshots" }).fill("hinge");
   const result = page.getByRole("article").filter({ hasText: "hinge.png" });
   await expect(result.getByRole("heading", { name: "hinge.png" })).toBeVisible();
@@ -86,23 +126,42 @@ test("save a screenshot without a project or note, then find it by its file name
   await expect(result.getByText("Matched filename")).toBeVisible();
 });
 
-test("cancel, failed writes and failed searches have recoverable states", async ({ page }) => {
+test("paste or drop a picture to save it at once, while pasting into a field stays text", async ({ page }) => {
   await page.goto("/");
-  const save = page.getByRole("button", { name: "Save screenshot" });
-  await expect(save).toBeDisabled();
-  await page.getByRole("button", { name: "Choose screenshot" }).click();
-  const project = page.getByRole("textbox", { name: "Project", exact: true });
-  await expect(project).toBeFocused();
-  await project.fill("Desk lamp");
-  await page.getByRole("textbox", { name: "Why I saved this" }).fill("Use this finish");
+  const status = page.getByRole("region", { name: "Save or ask" }).getByRole("status");
+  await hand(page, "paste", "Screenshot 2026-12-07 101500.png");
+  await expect(status).toHaveText("Saved Screenshot 2026-12-07 101500.png.");
+  await expect(page.getByRole("article").filter({ hasText: "Pasted image" })).toBeVisible();
+  await hand(page, "drop", "hinge sketch.png");
+  await expect(status).toHaveText("Saved hinge sketch.png.");
+  await expect(page.getByRole("article").filter({ hasText: "Dropped file" })).toBeVisible();
+  await hand(page, "paste", "ignored.png", "input[type=search]");
+  await expect(page.getByRole("article")).toHaveCount(2);
+});
+
+test("cancel, failed saves, notes, searches and opens have recoverable states", async ({ page }) => {
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add a screenshot" });
   await page.evaluate(() => sessionStorage.setItem("fixture.cancel", "yes"));
-  await page.getByRole("button", { name: "Change screenshot" }).click();
-  await expect(page.getByText("hinge.png", { exact: true })).toBeVisible();
-  await page.evaluate(() => sessionStorage.setItem("fixture.fail", "save_screenshot"));
-  await save.click();
+  await add.click();
+  await expect(add).toBeEnabled();
+  await expect(page.getByText("No screenshots saved yet")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.evaluate(() => { sessionStorage.removeItem("fixture.cancel"); sessionStorage.setItem("fixture.fail", "save_screenshot"); });
+  await add.click();
   await expect(page.getByRole("alert")).toHaveText("The library is busy. Try again.");
+  await add.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const result = page.getByRole("article").filter({ hasText: "hinge.png" });
+  await result.getByRole("button", { name: "Add a note" }).click();
+  const project = result.getByRole("textbox", { name: "Project", exact: true });
+  await project.fill("Desk lamp");
+  await result.getByRole("textbox", { name: "Why I saved this" }).fill("Use this finish");
+  await page.evaluate(() => sessionStorage.setItem("fixture.fail", "annotate_screenshot"));
+  await result.getByRole("button", { name: "Save note" }).click();
+  await expect(result.getByRole("alert")).toHaveText("The library is busy. Try again.");
   await expect(project).toHaveValue("Desk lamp");
-  await save.click();
+  await result.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByRole("article").getByText("Use this finish")).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem("fixture.fail", "search_screenshots"));
   await page.getByRole("searchbox").fill("finish");
@@ -116,7 +175,7 @@ test("cancel, failed writes and failed searches have recoverable states", async 
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.opened"))).toBe("capture-1");
 });
 
-test("the form and library remain reachable on a narrow viewport", async ({ page }) => {
+test("the capture row and library remain reachable on a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await expect(page.getByText("No screenshots saved yet")).toBeVisible();
@@ -124,15 +183,15 @@ test("the form and library remain reachable on a narrow viewport", async ({ page
   await expect(page.getByRole("button", { name: "Assistant options" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByText("Set up Pip", { exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Circle to ask" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Save a window" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Choose screenshot" })).toBeFocused();
+  for (const name of ["Circle to ask", "Save a window", "Add a screenshot"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name })).toBeFocused();
+  }
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Project", exact: true })).toBeFocused();
-  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Save or ask" }).getByRole("status")).toHaveText("Saved hinge.png.");
+  await expect(page.getByRole("button", { name: "Add a screenshot" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("searchbox")).toBeFocused();
   const tabs = page.getByRole("navigation").getByRole("button");
   for (const tab of await tabs.all()) {
     const box = await tab.boundingBox();

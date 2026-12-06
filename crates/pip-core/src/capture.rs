@@ -103,9 +103,9 @@ pub fn jpeg(width: u32, height: u32, rgba: &[u8], longest: u32) -> Vec<u8> {
     encoded
 }
 
-/// A file name made from a window's title, without characters file systems reject.
-pub(crate) fn window_file_name(title: &str) -> String {
-    let cleaned: String = title
+/// Characters file systems reject become spaces, and runs of space become one.
+fn clean_name(name: &str) -> String {
+    let cleaned: String = name
         .chars()
         .map(|c| {
             if c.is_control() || "<>:\"/\\|?*".contains(c) {
@@ -117,6 +117,30 @@ pub(crate) fn window_file_name(title: &str) -> String {
         .collect();
     let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
     let short: String = joined.chars().take(80).collect();
-    let name = short.trim_matches(|c| c == '.' || c == ' ');
-    format!("{}.png", if name.is_empty() { "Window" } else { name })
+    short.trim_matches(|c| c == '.' || c == ' ').to_owned()
+}
+
+/// A file name made from a window's title.
+pub(crate) fn window_file_name(title: &str) -> String {
+    let name = clean_name(title);
+    format!("{}.png", if name.is_empty() { "Window" } else { &name })
+}
+
+/// A pasted or dropped picture keeps its own name, without folders, and gets the extension of
+/// what it actually contains.
+pub(crate) fn picture_file_name(name: &str, extension: &str) -> String {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let stem = match last.rsplit_once('.') {
+        Some((stem, _)) if !stem.trim().is_empty() => stem,
+        _ => last,
+    };
+    let stem = clean_name(stem);
+    format!(
+        "{}.{extension}",
+        if stem.is_empty() {
+            "Pasted image"
+        } else {
+            &stem
+        }
+    )
 }
