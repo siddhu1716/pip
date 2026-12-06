@@ -156,3 +156,63 @@ test("keep the named coding providers when a status question uses the optional m
   await expect(rows).toHaveCount(1);
   await expect(page.getByText("codex task · Needs your input")).toBeVisible();
 });
+
+test.describe("Codex usage", () => {
+  test.use({ timezoneId: "UTC", locale: "en-US" });
+
+  // Monday 7 December 2026, 10:00 UTC.
+  const now = Date.parse("2026-12-07T10:00:00Z");
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  const limits = [
+    { label: "5-hour", used_percent: 82.4, resets_at: at("2026-12-07T14:20:00Z"), window_minutes: 300 },
+    { label: "Weekly", used_percent: 31, resets_at: at("2026-12-10T09:00:00Z"), window_minutes: 10080 },
+    // A window that has already reset is old news.
+    { label: "2-day", used_percent: 99, resets_at: at("2026-12-06T10:00:00Z"), window_minutes: 2880 },
+  ];
+
+  test("the session list says how much Codex use is left and when it resets", async ({ page }) => {
+    await page.clock.setFixedTime(now);
+    await page.addInitScript((limits) => {
+      const row = { source: "codex", id: "s2", title: "Add retry", project: "C:/work/pip-link", status: "turnFinished", at: 1796637600 };
+      (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+        async invoke(cmd: string) {
+          if (cmd === "session_state" || cmd === "refresh_sessions")
+            return { enabled: ["codex"], rows: [row], notices: [], available: true, limits };
+          return [];
+        },
+      };
+    }, limits);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Assistant options" }).click();
+    await page.getByRole("textbox", { name: "Ask Pip" }).fill("show my sessions");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const usage = page.getByRole("region", { name: "Codex usage" });
+    await expect(usage).toContainText(/Codex 5-hour limit: 82% used · resets at 2:20\sPM/);
+    await expect(usage).toContainText(/Codex Weekly limit: 31% used · resets Thursday at 9:00\sAM/);
+    await expect(usage).not.toContainText("2-day");
+  });
+
+  test("the morning update mentions a Codex limit only when it is nearly used up", async ({ page }) => {
+    await page.clock.setFixedTime(now);
+    await page.addInitScript((limits) => {
+      (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+        async invoke(cmd: string) {
+          if (cmd === "session_state" || cmd === "refresh_sessions")
+            return { enabled: ["codex"], rows: [], notices: [], available: true, local_chat: true, limits };
+          if (cmd === "phone_brief") return [];
+          if (cmd === "gmail_brief") return null;
+          if (cmd === "cloud_connected" || cmd === "gmail_connected") return false;
+          return [];
+        },
+      };
+    }, limits);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Assistant options" }).click();
+    const field = page.getByRole("textbox", { name: "Ask Pip" });
+    await field.fill("give me my morning briefing");
+    await field.press("Enter");
+    const brief = page.locator(".commands-panel .feedback").first();
+    await expect(brief).toContainText(/Codex’s 5-hour limit is 82% used and resets at 2:20\sPM\./);
+    await expect(brief).not.toContainText("Weekly");
+  });
+});

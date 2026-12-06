@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "./library";
+import { limitsWorthMentioning, type Limit } from "./usage";
 
 function localDay(date: Date) {
   return [
@@ -17,7 +18,7 @@ export async function readBriefing(includeMail: boolean, now = new Date()) {
   yesterday.setDate(yesterday.getDate() - 1);
   const day = localDay(yesterday);
 
-  const [phone, email] = await Promise.allSettled([
+  const [phone, email, sessions] = await Promise.allSettled([
     invoke<string[]>("phone_brief", { day }),
     includeMail
       ? invoke<string[] | null>("gmail_brief", {
@@ -25,6 +26,7 @@ export async function readBriefing(includeMail: boolean, now = new Date()) {
           end: today.getTime() / 1000,
         })
       : Promise.resolve(null),
+    invoke<{ limits?: Limit[] }>("session_state"),
   ]);
   const parts = [
     phone.status === "rejected"
@@ -43,6 +45,9 @@ export async function readBriefing(includeMail: boolean, now = new Date()) {
         ? "From Gmail: " + email.value.join(". ") + "."
         : "No inbox messages from yesterday.",
     );
+  // Only a Codex limit that is nearly used up is worth a line. Session state is local.
+  if (sessions.status === "fulfilled")
+    parts.push(...limitsWorthMentioning(sessions.value?.limits, now.getTime()));
   return parts.join(" ");
 }
 

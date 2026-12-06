@@ -20,6 +20,57 @@ pub struct Sessions {
     watches: Mutex<crate::provider_watch::Watches>,
     cached: Mutex<HashMap<String, Value>>,
     notices: Mutex<HashMap<String, String>>,
+    usage: Mutex<Usage>,
+}
+/// One Codex usage window: how much is used and when it resets.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Limit {
+    label: String,
+    used_percent: f64,
+    resets_at: i64,
+    window_minutes: i64,
+}
+#[derive(Default)]
+struct Usage {
+    asked: i64,
+    limits: Vec<Limit>,
+}
+/// Codex is asked for its limits at most this often.
+const LIMITS_EVERY: i64 = 300;
+
+impl Usage {
+    fn due(&self, now: i64) -> bool {
+        now - self.asked >= LIMITS_EVERY || now < self.asked
+    }
+}
+
+/// Only well-formed windows from the reader reach the Desk.
+fn limits_from(value: &Value) -> Vec<Limit> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let label = item["label"].as_str()?.trim();
+            let used = item["used_percent"].as_f64().filter(|p| p.is_finite())?;
+            let resets_at = item["resets_at"].as_i64().unwrap_or(0);
+            let window = item["window_minutes"].as_i64().unwrap_or(0);
+            (!label.is_empty() && label.len() <= 40).then(|| Limit {
+                label: label.into(),
+                used_percent: used.clamp(0.0, 1000.0),
+                resets_at: if (0..=253_402_300_799).contains(&resets_at) { resets_at } else { 0 },
+                window_minutes: if (0..=525_600).contains(&window) { window } else { 0 },
+            })
+        })
+        .take(4)
+        .collect()
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 #[derive(Serialize)]
 pub struct Snapshot {
@@ -27,6 +78,8 @@ pub struct Snapshot {
     hooks: Vec<Source>,
     rows: Vec<Observation>,
     notices: Vec<String>,
+    /// Codex usage windows, while Codex sessions are enabled.
+    limits: Vec<Limit>,
     available: bool,
     mac_voice: bool,
     local_chat: bool,
@@ -49,11 +102,17 @@ impl Sessions {
             watches: Mutex::default(),
             cached: Mutex::default(),
             notices: Mutex::default(),
+            usage: Mutex::default(),
         })
     }
     fn snapshot(&self) -> Result<Snapshot, String> {
         let notes = self.notices.lock().map_err(|_| "Reopen Pip.")?;
         let enabled = self.index.enabled().map_err(|e| e.to_string())?;
+        let limits = if enabled.contains(&Source::Codex) {
+            self.usage.lock().map_err(|_| "Reopen Pip.")?.limits.clone()
+        } else {
+            Vec::new()
+        };
         let notices = enabled
             .iter()
             .filter_map(|s| {
@@ -68,6 +127,7 @@ impl Sessions {
             hooks: self.index.hooks().map_err(|e| e.to_string())?,
             rows: self.index.rows().map_err(|e| e.to_string())?,
             notices,
+            limits,
             available: cfg!(windows),
             mac_voice: cfg!(target_os = "macos"),
             local_chat: true,
@@ -83,7 +143,9 @@ impl Sessions {
             .get(key)
             .cloned()
             .unwrap_or(json!({}));
-        let data = serde_json::to_vec(&json!({"source":source,"previous":prev}))
+        let now = unix_now();
+        let ask = source == Source::Codex && self.usage.lock().map_err(|_| "Reopen Pip.")?.due(now);
+        let data = serde_json::to_vec(&json!({"source":source,"previous":prev,"limits":ask}))
             .map_err(|_| "Invalid metadata")?;
         let mut cmd = Command::new(&self.reader);
         cmd.arg("-I").arg(self.reader.with_file_name("reader.py"));
@@ -94,6 +156,14 @@ impl Sessions {
         let output = run_child(cmd, data, Duration::from_secs(40))?;
         let message: Value = serde_json::from_slice(&output)
             .map_err(|_| "The provider returned unreadable metadata.")?;
+        if ask {
+            let mut usage = self.usage.lock().map_err(|_| "Reopen Pip.")?;
+            usage.asked = now;
+            // A read that failed keeps the last windows; the Desk hides any that have since reset.
+            if message.get("limits").is_some() {
+                usage.limits = limits_from(&message["limits"]);
+            }
+        }
         let records = message["rows"]
             .as_array()
             .ok_or("The provider could not read session metadata.")?;
@@ -310,6 +380,10 @@ pub fn enable_session_source(
         .lock()
         .map_err(|_| "Reopen Pip.")?
         .remove(source.name());
+    if source == Source::Codex {
+        // Turning Codex off forgets its usage; turning it on asks again.
+        *state.usage.lock().map_err(|_| "Reopen Pip.")? = Usage::default();
+    }
     state.snapshot()
 }
 #[tauri::command(async)]
@@ -369,4 +443,40 @@ pub fn reopen_session(
         .map_err(|e| e.to_string())?
         .ok_or("Refresh sessions and choose again.")?;
     super::windows::reopen(&row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codex_is_asked_for_its_limits_at_most_every_five_minutes() {
+        let mut usage = Usage::default();
+        assert!(usage.due(1_800_000_000));
+        usage.asked = 1_800_000_000;
+        assert!(!usage.due(1_800_000_000 + LIMITS_EVERY - 1));
+        assert!(usage.due(1_800_000_000 + LIMITS_EVERY));
+        // A clock set back doesn't silence the limits until it catches up.
+        assert!(usage.due(1_700_000_000));
+    }
+
+    #[test]
+    fn only_well_formed_limit_windows_reach_the_desk() {
+        let value = json!([
+            {"label": "5-hour", "used_percent": 82.5, "resets_at": 1_800_003_600, "window_minutes": 300},
+            {"label": "Weekly", "used_percent": 5000.0, "resets_at": -1, "window_minutes": 99_999_999},
+            {"label": "", "used_percent": 10.0},
+            {"label": "No number", "used_percent": "lots"},
+            {"label": "x".repeat(41), "used_percent": 10.0},
+            "not a window"
+        ]);
+        assert_eq!(
+            limits_from(&value),
+            vec![
+                Limit { label: "5-hour".into(), used_percent: 82.5, resets_at: 1_800_003_600, window_minutes: 300 },
+                Limit { label: "Weekly".into(), used_percent: 1000.0, resets_at: 0, window_minutes: 0 },
+            ]
+        );
+        assert!(limits_from(&json!({"label": "not a list"})).is_empty());
+    }
 }
