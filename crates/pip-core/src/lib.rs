@@ -184,15 +184,27 @@ impl Library {
     }
 
     pub fn save_screenshot(&self, path: &Path, project: &str, reason: &str) -> Result<Screenshot> {
-        // Both are optional. An empty value records that the user didn't supply one.
-        let project = project.trim();
-        let reason = reason.trim();
         let filename = path
             .file_name()
             .ok_or(LibraryError::Input("Pick a screenshot file."))?
             .to_string_lossy();
         let (bytes, extension) = read_image(path)?;
-        let id = format!("{:x}", Sha256::digest(&bytes));
+        self.store(&bytes, extension, &filename, ORIGIN, project, reason)
+    }
+
+    fn store(
+        &self,
+        bytes: &[u8],
+        extension: &str,
+        filename: &str,
+        origin: &str,
+        project: &str,
+        reason: &str,
+    ) -> Result<Screenshot> {
+        // Both are optional. An empty value records that the user didn't supply one.
+        let project = project.trim();
+        let reason = reason.trim();
+        let id = format!("{:x}", Sha256::digest(bytes));
         let search_text = format!("{filename}\n{project}\n{reason}").to_lowercase();
 
         // SQLite commits the original and its capture together. A retry reuses both.
@@ -206,11 +218,11 @@ impl Library {
             "INSERT INTO captures(id, filename, project, reason, origin, created_at, search_text)
              VALUES (?1, ?2, ?3, ?4, ?5, unixepoch(), ?6)
              ON CONFLICT(id, filename, project, reason, origin) DO NOTHING",
-            params![id, filename.as_ref(), project, reason, ORIGIN, search_text],
+            params![id, filename, project, reason, origin, search_text],
         )?;
         let capture = tx.query_row(
             &format!("SELECT {COLUMNS} FROM captures WHERE id=?1 AND filename=?2 AND project=?3 AND reason=?4 AND origin=?5"),
-            params![id, filename.as_ref(), project, reason, ORIGIN],
+            params![id, filename, project, reason, origin],
             read_capture,
         )?;
         tx.commit()?;
