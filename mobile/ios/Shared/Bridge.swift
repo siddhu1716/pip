@@ -64,6 +64,8 @@ enum Bridge {
         let (_, status) = try await post("capture", to: pairing.url, fingerprint: pairing.fingerprint, body: data, type: type,
                                          headers: headers, timeout: timeout)
         if [400, 411, 413, 415].contains(status) { throw CaptureRefused(status: status) }
+        // The laptop no longer recognises this phone's pairing. The capture waits until the phone pairs again.
+        if [403, 409].contains(status) { throw PairingRemoved() }
         try check(status)
     }
 

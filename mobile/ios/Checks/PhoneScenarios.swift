@@ -185,6 +185,13 @@ private final class StubLaptop: URLProtocol {
     do { try await queue.sendPending(pairing: pairing); throw PhoneError.message("A busy laptop acknowledged a capture.") }
     catch is URLError {}
     try require(queue.contains(waiting) && !queue.refused(waiting), "A busy laptop's capture was set aside")
+    // A laptop that no longer recognises this phone isn't refusing the capture either. It waits until the phone pairs again.
+    for status in [401, 403, 409] {
+        StubLaptop.statuses = ["text/plain": status]
+        do { try await queue.sendPending(pairing: pairing); throw PhoneError.message("A \(status) reply acknowledged a capture.") }
+        catch is PairingRemoved {}
+        try require(queue.contains(waiting) && !queue.refused(waiting), "A \(status) reply set the capture aside")
+    }
     try queue.discardRefused(a)
     try require(queue.refusedCount(a) == 0 && !queue.refused(unreadable) && queue.contains(waiting), "Removing refused captures failed")
 }
