@@ -17,6 +17,7 @@ import time
 import uuid
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[3]
 BUNDLE = "app.pip.personal"
 GROUP = "group." + BUNDLE
 # Foundation encodes a date as seconds since 1 January 2001.
@@ -41,6 +42,10 @@ def simctl(*args, check=True, timeout=60):
     return done
 
 
+def sips(*args):
+    return subprocess.run(["sips", *args], capture_output=True, timeout=60)
+
+
 def alive(pid):
     """Simulator apps are Mac processes, so the ID that `simctl launch` prints can be checked here."""
     try:
@@ -52,54 +57,98 @@ def alive(pid):
     return True
 
 
+def blank(path):
+    """Whether a screenshot is one flat color between the status bar and the home indicator, as before Pip draws.
+    sips shrinks it to 32 by 64 uncompressed pixels. Without them, a PNG under 120 KB counts as blank."""
+    small = path.with_name(path.stem + "-small.bmp")
+    try:
+        if sips("-s", "format", "bmp", "-z", "64", "32", str(path), "--out", str(small)).returncode != 0:
+            raise ValueError("sips couldn't shrink the screenshot")
+        data = small.read_bytes()
+        start = int.from_bytes(data[10:14], "little")
+        width = int.from_bytes(data[18:22], "little", signed=True)
+        height = int.from_bytes(data[22:26], "little", signed=True)
+        depth = int.from_bytes(data[28:30], "little") // 8
+        if depth not in (3, 4) or width <= 0 or height == 0:
+            raise ValueError("unexpected bitmap")
+        stride = (width * depth + 3) // 4 * 4
+        rows = abs(height)
+        levels = []
+        for row in range(rows):
+            # Bitmap rows run bottom-up unless the height is negative.
+            line = rows - 1 - row if height > 0 else row
+            if rows * 0.1 <= line <= rows * 0.95:
+                levels += [sum(data[start + row * stride + x * depth:][:3]) for x in range(width)]
+        return max(levels) - min(levels) < 30
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return path.stat().st_size < 120_000
+    finally:
+        if small.exists():
+            small.unlink()
+
+
+def shoot(device, path, pid):
+    """Screenshots a running Pip. While the screen is blank, takes it again twice more, 4 s apart.
+    Returns whether a screenshot was kept."""
+    kept = False
+    for take in range(3):
+        time.sleep(SETTLE if take == 0 else 4)
+        if not alive(pid):
+            return False
+        if simctl("io", device, "screenshot", "--type=png", str(path), check=False, timeout=60).returncode != 0:
+            continue
+        kept = True
+        if not blank(path):
+            return True
+        if take < 2:
+            log(f"{path.name} looks blank, taking it again.")
+    if kept:
+        log(f"::warning::{path.name} still looks blank after three screenshots.")
+    return kept
+
+
 def capture(device, path, *arguments):
-    """Launches Pip, gives it a moment to draw and saves one screenshot. Launches once more if Pip isn't running."""
+    """Launches Pip and saves a screenshot once it has drawn. Launches once more if Pip isn't running."""
     started = time.monotonic()
     for attempt in (1, 2):
         simctl("terminate", device, BUNDLE, check=False, timeout=20)
         launched = simctl("launch", device, BUNDLE, *arguments, check=False, timeout=30)
         # `simctl launch` prints "app.pip.personal: 1234".
         pid = launched.stdout.strip().rpartition(": ")[2]
-        if launched.returncode == 0 and pid.isdigit():
-            time.sleep(SETTLE)
-            if alive(int(pid)):
-                shot = simctl("io", device, "screenshot", "--type=png", str(path), check=False, timeout=60)
-                if shot.returncode == 0 and alive(int(pid)):
-                    log(f"Captured {path.name} in {time.monotonic() - started:.0f} s")
-                    return
+        if launched.returncode == 0 and pid.isdigit() and shoot(device, path, int(pid)):
+            log(f"Captured {path.name} in {time.monotonic() - started:.0f} s")
+            return
         log(f"Pip wasn't on screen for {path.name} (attempt {attempt}). {launched.stderr.strip()}")
         if time.monotonic() - started > BUDGET:
             break
     raise SystemExit(f"Couldn't capture {path.name}.")
 
 
-def png_width(path):
-    return int.from_bytes(path.read_bytes()[16:20], "big")
-
-
 def new_id():
     return str(uuid.uuid4()).upper()
 
 
-def seed(group, screenshot, work):
+def seed(group, work):
     """A screenshot and a reel that waited for the laptop, Pip's notice that they arrived, a question and its answer,
     and a note still waiting."""
     chat, queue = group / "PhoneChat", group / "PhoneCaptures"
     chat.mkdir(parents=True, exist_ok=True)
     photo = new_id()
-    # The middle of the empty chat stands in for a shared screenshot.
-    width = png_width(screenshot)
-    middle = work / "middle.png"
-    subprocess.run(["sips", "--cropToHeightWidth", str(width * 9 // 10), str(width), str(screenshot), "--out", str(middle)],
-                   check=True, capture_output=True)
-    subprocess.run(["sips", "-s", "format", "jpeg", "-Z", "660", str(middle), "--out", str(chat / f"{photo}.jpg")],
-                   check=True, capture_output=True)
-    middle.unlink()
+    picture = chat / f"{photo}.jpg"
+    # The saved-items card from the website's picture of Pip Desk stands in for a shared screenshot.
+    desk = ROOT / "website" / "dist" / "assets" / "mac-desk.png"
+    card = work / "card.png"
+    cropped = sips("--cropToHeightWidth", "330", "475", "--cropOffset", "360", "500", str(desk), "--out", str(card))
+    made = sips("-s", "format", "jpeg", "-Z", "660", str(card if cropped.returncode == 0 else desk), "--out", str(picture))
+    if made.returncode != 0:
+        raise SystemExit(f"sips couldn't make the screenshot bubble's picture: {made.stderr.decode().strip()}")
+    if card.exists():
+        card.unlink()
     reel = "https://www.instagram.com/reel/C9x2hinge/"
     note = new_id()
     lines = [
-        {"id": photo, "sender": "me", "text": "The new Pip home", "media": "image", "size": screenshot.stat().st_size,
-         "thumbnail": f"{photo}.jpg", "capture": new_id(), "delivery": "delivered"},
+        {"id": photo, "sender": "me", "text": "Hinge search in Pip Desk", "media": "image", "size": desk.stat().st_size,
+         "thumbnail": picture.name, "capture": new_id(), "delivery": "delivered"},
         {"id": new_id(), "sender": "me", "text": reel, "link": "www.instagram.com", "capture": new_id(), "delivery": "delivered"},
         {"id": new_id(), "sender": "pip", "text": "Delivered 2 saves to Sid's MacBook."},
         {"id": new_id(), "sender": "me", "text": "Where did I save the hinge reel?"},
@@ -121,6 +170,7 @@ def main(device, app, out):
     out.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     simctl("bootstatus", device, "-b", timeout=300)
+    log(f"Booted the simulator in {time.monotonic() - started:.0f} s")
     simctl("status_bar", device, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
            "--wifiBars", "3", "--batteryState", "charged", "--batteryLevel", "100", check=False)
     # The test run left an unsigned Pip, which has no app group.
@@ -144,7 +194,7 @@ def main(device, app, out):
     simctl("terminate", device, BUNDLE, check=False, timeout=20)
     if group is None:
         raise SystemExit(f"Pip has no app group on the simulator, so its build wasn't signed: {found.stderr.strip()}")
-    seed(group, out / "chat-empty-light.png", out)
+    seed(group, out)
     capture(device, out / "chat-light.png")
     simctl("ui", device, "appearance", "dark", check=False)
     capture(device, out / "chat-dark.png")
