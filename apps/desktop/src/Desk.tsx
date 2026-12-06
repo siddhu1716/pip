@@ -130,17 +130,18 @@ function CaptureActions({ onSaved }: { onSaved: () => void }) {
 
   return (
     <section className="capture-actions" aria-label="Save or ask">
-      <button type="button" className="capture-action" onClick={() => void start("ask")}>
+      <button type="button" className="capture-action" aria-label="Circle to ask" aria-describedby="circle-hint" onClick={() => void start("ask")}>
         <Glyph name="circle" />
-        <span><strong>Circle to ask</strong><small>Ask about anything on screen</small></span>
+        <span><strong>Circle to ask</strong><small id="circle-hint">Ask about anything on screen</small></span>
       </button>
-      <button type="button" className="capture-action" onClick={() => void start("save")}>
+      <button type="button" className="capture-action" aria-label="Save a window" aria-describedby="window-hint" onClick={() => void start("save")}>
         <Glyph name="window" />
-        <span><strong>Save a window</strong><small>Keep it, words and all</small></span>
+        <span><strong>Save a window</strong><small id="window-hint">Keep it, words and all</small></span>
       </button>
-      <button type="button" className="capture-action" ref={addButton} onClick={() => void add()} disabled={adding}>
+      <button type="button" className="capture-action" aria-label={adding ? "Saving…" : "Add a screenshot"} aria-describedby="add-hint"
+              ref={addButton} onClick={() => void add()} disabled={adding}>
         <Glyph name="add" />
-        <span><strong>{adding ? "Saving…" : "Add a screenshot"}</strong><small>Or paste or drop one here</small></span>
+        <span><strong>{adding ? "Saving…" : "Add a screenshot"}</strong><small id="add-hint">Or paste or drop one here</small></span>
       </button>
       {shortcut?.registered && <p className="shortcut-hint">Circle from anywhere <kbd>{shortcut.label}</kbd></p>}
       <p className="feedback" role="status">{notice}</p>
