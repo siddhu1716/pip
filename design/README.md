@@ -1,4 +1,23 @@
-# Pip's desktop character
+# Pip's look
+
+## One design language
+
+The website, Pip Desk, the Android app and the iPhone app are one product and must look like one. When one of them is redesigned, the others follow in the same change or the next one.
+
+- **Palette.** Pine, pear, paper, ink, muted, line, card and on-pine, each with a dark value. Android's `colors.xml` is the source. `apps/desktop/tests/design.spec.ts` fails if the Desk, the iPhone palette or `website/dist/style.css` differ from it.
+- **Type.** DM Serif for display words, such as Pip's name and headlines. DM Sans for everything else.
+- **Shapes.** Rounded cards on paper, pill buttons, and chat bubbles. Your messages use the accent (pine in light mode, pear in dark mode); Pip's use the card colour.
+- **Tone.** Minimal and quiet, with plenty of space and one main action per screen. The website follows Kami's calm layout: saved things drift around Pip, with one button.
+
+## Choosing a look
+
+People choose how Pip looks. The website offers three looks today; the apps come next.
+
+- **Pip** (default): a flat lime seed with two leaves and two dark eyes. It is drawn as vector shapes in a 200 × 200 box (see `website/dist/index.html`), so every platform can draw it natively at any size, blink, and look toward the pointer.
+- **Sprout**: the rendered character below, with nine expressions.
+- **Robot**: Pip's eyes on a small screen, the face of the planned desk dock. Pear eyes on a pine screen with a leaf antenna.
+
+## Sprout
 
 Sprout is a lime-green seedling with a broad face, large dark eyes and two leaves. Its silhouette and eyes stay readable at the desktop pet’s small size. Click Sprout to write or speak, drag to move, and shake for spiral eyes.
 
