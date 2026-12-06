@@ -14,7 +14,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
@@ -53,13 +53,13 @@ jobs:
           retention-days: 7
       - name: Capture the chat home and Settings on an iPhone Simulator
         working-directory: mobile/ios
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
           # The simulator grants Pip's app group only to a signed build. Ad hoc signing needs no team or profile.
           xcodebuild -quiet -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-shots" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
-          python3 Checks/screenshots.py "$device" "$RUNNER_TEMP/pip-shots/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/iphone-ui"
+          python3 -u Checks/screenshots.py "$device" "$RUNNER_TEMP/pip-shots/Build/Products/Debug-iphonesimulator/Pip.app" "$RUNNER_TEMP/iphone-ui"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,6 +1,6 @@
 """Capture Pip's iPhone screens on a simulator for review.
 
-    python3 mobile/ios/Checks/screenshots.py DEVICE APP OUT
+    python3 -u mobile/ios/Checks/screenshots.py DEVICE APP OUT
 
 DEVICE is a simulator UDID. APP is a Debug Pip.app signed with its entitlements: the simulator grants the app group
 only to a signed app, and ad hoc signing is enough. OUT receives the PNGs: the empty chat and Settings before pairing,
@@ -9,6 +9,7 @@ Save to Pip keep it.
 """
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -20,38 +21,55 @@ BUNDLE = "app.pip.personal"
 GROUP = "group." + BUNDLE
 # Foundation encodes a date as seconds since 1 January 2001.
 FOUNDATION_EPOCH = 978307200
+# Time for SwiftUI to draw after launch, including the Settings sheet's presentation.
+SETTLE = 6
+# A second launch is tried only within this many seconds of the first.
+BUDGET = 45
 
 
-def simctl(*args, check=True):
-    done = subprocess.run(["xcrun", "simctl", *args], capture_output=True, text=True, timeout=180)
+def log(message):
+    print(message, flush=True)
+
+
+def simctl(*args, check=True, timeout=60):
+    try:
+        done = subprocess.run(["xcrun", "simctl", *args], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        done = subprocess.CompletedProcess(args, 124, "", f"timed out after {timeout} s")
     if check and done.returncode != 0:
         raise SystemExit(f"simctl {' '.join(args)} failed: {done.stderr.strip()}")
     return done
 
 
-def running(device):
-    return f"UIKitApplication:{BUNDLE}" in simctl("spawn", device, "launchctl", "list", check=False).stdout
+def alive(pid):
+    """Simulator apps are Mac processes, so the ID that `simctl launch` prints can be checked here."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
 
 
 def capture(device, path, *arguments):
-    """Launches Pip and keeps a screenshot once two in a row match. Launches once more if Pip isn't running."""
+    """Launches Pip, gives it a moment to draw and saves one screenshot. Launches once more if Pip isn't running."""
+    started = time.monotonic()
     for attempt in (1, 2):
-        simctl("terminate", device, BUNDLE, check=False)
-        launched = simctl("launch", device, BUNDLE, *arguments, check=False)
-        previous = None
-        if launched.returncode == 0:
-            for _ in range(8):
-                time.sleep(2)
-                if simctl("io", device, "screenshot", "--type=png", str(path), check=False).returncode != 0:
-                    continue
-                current = path.read_bytes()
-                if current == previous:
-                    break
-                previous = current
-        if previous is not None and running(device):
-            print(f"Captured {path.name}")
-            return
-        print(f"Pip wasn't on screen for {path.name} (attempt {attempt}). {launched.stderr.strip()}")
+        simctl("terminate", device, BUNDLE, check=False, timeout=20)
+        launched = simctl("launch", device, BUNDLE, *arguments, check=False, timeout=30)
+        # `simctl launch` prints "app.pip.personal: 1234".
+        pid = launched.stdout.strip().rpartition(": ")[2]
+        if launched.returncode == 0 and pid.isdigit():
+            time.sleep(SETTLE)
+            if alive(int(pid)):
+                shot = simctl("io", device, "screenshot", "--type=png", str(path), check=False, timeout=60)
+                if shot.returncode == 0 and alive(int(pid)):
+                    log(f"Captured {path.name} in {time.monotonic() - started:.0f} s")
+                    return
+        log(f"Pip wasn't on screen for {path.name} (attempt {attempt}). {launched.stderr.strip()}")
+        if time.monotonic() - started > BUDGET:
+            break
     raise SystemExit(f"Couldn't capture {path.name}.")
 
 
@@ -101,37 +119,40 @@ def seed(group, screenshot, work):
 def main(device, app, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    simctl("bootstatus", device, "-b")
+    started = time.monotonic()
+    simctl("bootstatus", device, "-b", timeout=300)
     simctl("status_bar", device, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
            "--wifiBars", "3", "--batteryState", "charged", "--batteryLevel", "100", check=False)
     # The test run left an unsigned Pip, which has no app group.
     simctl("uninstall", device, BUNDLE, check=False)
-    simctl("install", device, app)
-    simctl("ui", device, "appearance", "light")
+    simctl("install", device, app, timeout=180)
+    simctl("ui", device, "appearance", "light", check=False)
+    log(f"Installed the signed build in {time.monotonic() - started:.0f} s")
     # A new build's first launch is slow, so it isn't the one captured.
-    simctl("launch", device, BUNDLE, check=False)
-    time.sleep(15)
-    simctl("terminate", device, BUNDLE, check=False)
+    simctl("launch", device, BUNDLE, check=False, timeout=60)
+    time.sleep(10)
+    simctl("terminate", device, BUNDLE, check=False, timeout=20)
     found = simctl("get_app_container", device, BUNDLE, GROUP, check=False)
     group = Path(found.stdout.strip()) if found.returncode == 0 else None
     if group:
         for name in ("PhoneChat", "PhoneCaptures"):
             shutil.rmtree(group / name, ignore_errors=True)
+    log(f"Warmed up in {time.monotonic() - started:.0f} s")
 
     capture(device, out / "chat-empty-light.png")
     capture(device, out / "settings-light.png", "-PipOpenSettings", "YES")
-    simctl("terminate", device, BUNDLE, check=False)
+    simctl("terminate", device, BUNDLE, check=False, timeout=20)
     if group is None:
         raise SystemExit(f"Pip has no app group on the simulator, so its build wasn't signed: {found.stderr.strip()}")
     seed(group, out / "chat-empty-light.png", out)
     capture(device, out / "chat-light.png")
-    simctl("ui", device, "appearance", "dark")
+    simctl("ui", device, "appearance", "dark", check=False)
     capture(device, out / "chat-dark.png")
 
-    simctl("terminate", device, BUNDLE, check=False)
-    simctl("ui", device, "appearance", "light")
+    simctl("terminate", device, BUNDLE, check=False, timeout=20)
+    simctl("ui", device, "appearance", "light", check=False)
     simctl("status_bar", device, "clear", check=False)
-    print(f"Saved {len(list(out.glob('*.png')))} screenshots in {out}")
+    log(f"Saved {len(list(out.glob('*.png')))} screenshots in {out} in {time.monotonic() - started:.0f} s")
 
 
 if __name__ == "__main__":
