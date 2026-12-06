@@ -33,12 +33,16 @@ def adb(*args):
     return subprocess.check_output(["adb", *map(str, args)], timeout=30)
 
 
+def dump():
+    adb("shell", "uiautomator", "dump", "/sdcard/pip-interface.xml")
+    return ET.fromstring(adb("exec-out", "cat", "/sdcard/pip-interface.xml"))
+
+
 def screen(text, widget=None, *, scroll=False, desc=None):
     """The first node showing exactly the words of `text`, or matching it when it's a pattern."""
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
-        adb("shell", "uiautomator", "dump", "/sdcard/pip-interface.xml")
-        tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/pip-interface.xml"))
+        tree = dump()
         # A freshly booted emulator can show a system "isn't responding" dialog over Pip.
         busy = next((n for n in tree.iter("node") if n.get("resource-id") == "android:id/aerr_wait"), None)
         if busy is not None:
@@ -158,17 +162,38 @@ def deliver_in_background(home, text):
     raise AssertionError(f"The delivery job didn't send {text!r}: {phone_saves(home)}")
 
 
+def window():
+    """The window that has focus."""
+    found = re.search(r"mCurrentFocus=(.*)", adb("shell", "dumpsys", "window").decode("utf-8", "replace"))
+    return found.group(1).strip() if found else ""
+
+
 def assert_pip_stays_closed():
     """Sharing confirms with a toast and returns to the app the user shared from."""
     deadline = time.monotonic() + 10
     focus = ""
     while time.monotonic() < deadline:
-        found = re.search(r"mCurrentFocus=(.*)", adb("shell", "dumpsys", "window").decode("utf-8", "replace"))
-        focus = found.group(1).strip() if found else ""
+        focus = window()
         if focus and focus != "null" and PACKAGE not in focus:
             return
         time.sleep(.5)
     raise AssertionError(f"Pip took the screen after a share: {focus}")
+
+
+def check_camera():
+    """Take photo hands over to the phone's camera app. Closing the camera returns to the chat with nothing attached."""
+    resolved = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.media.action.IMAGE_CAPTURE")
+    component = resolved.decode("utf-8", "replace").split()[-1]
+    assert "/" in component, f"No camera app takes photos for other apps: {resolved!r}"
+    camera = component.split("/")[0]
+    start()
+    tap(screen(None, "Button", desc="Attach"))
+    tap(screen("Take photo", "Button"))
+    wait_until(lambda: camera in window(), f"{camera} to open")
+    # An emulator draws the camera preview in software, so close it at once.
+    adb("shell", "am", "force-stop", camera)
+    screen("Message Pip", "EditText")
+    assert all(node.get("content-desc") != "Remove attachment" for node in dump().iter("node")), "A cancelled photo was attached"
 
 
 class Relay:
@@ -366,8 +391,9 @@ def run(apk, folder):
     tap(screen("Pair", "Button", scroll=True))
     screen(OLD_LINK)
     verify_paired_delivery(folder)
-    print("Installed APK passed the chat, unpaired recovery, old-link refusal, pinned pairing, delivery to Pip Desk, "
-          "waiting while the laptop sleeps, background delivery, sharing and search.")
+    check_camera()
+    print("Installed APK passed the chat, camera handoff, unpaired recovery, old-link refusal, pinned pairing, "
+          "delivery to Pip Desk, waiting while the laptop sleeps, background delivery, sharing and search.")
 
 
 if __name__ == "__main__":

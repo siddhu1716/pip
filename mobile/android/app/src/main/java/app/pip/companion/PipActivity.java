@@ -1,6 +1,7 @@
 package app.pip.companion;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -16,6 +17,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.text.Editable;
 import android.text.InputType;
@@ -56,7 +58,7 @@ public final class PipActivity extends Activity {
     private static final String OLD_LINK = "This pairing link is from an older Pip. On your laptop, open Pip Desk, choose Phone inbox, then Pair a phone, and scan the new code.";
     private static final String ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it.";
     private static final Pattern WEB = Pattern.compile("https?://\\S+",Pattern.CASE_INSENSITIVE);
-    private static final int PICK = 1;
+    private static final int PICK = 1, CAMERA = 2;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Outbox.Entry> entries = new ArrayList<>();
@@ -84,6 +86,7 @@ public final class PipActivity extends Activity {
     private ImageButton send;
     private ImageView chipPicture;
     private Uri attached;
+    private File photo, attachedFile;
     private String attachedType, laptopStatus;
     private boolean busy, staging, focusing, dark;
 
@@ -231,9 +234,16 @@ public final class PipActivity extends Activity {
         root.addView(settings,new FrameLayout.LayoutParams(-1,-1));
         if(state!=null) {
             message.setText(state.getString("message",""));
+            String taking=state.getString("photo"), file=state.getString("attachedFile");
+            if(taking!=null) photo=new File(taking);
             Uri kept=state.getParcelable("attached");
-            if(kept!=null) attach(kept,state.getString("attachedType"));
+            if(kept!=null) attach(kept,state.getString("attachedType"),file==null ? null : new File(file));
             openSettings(state.getBoolean("settings"));
+        } else {
+            // Photos taken in the chat but never sent or removed.
+            long old=System.currentTimeMillis()-86400000L;
+            File[] photos=CameraFiles.folder(this).listFiles();
+            if(photos!=null) for(File taken:photos) if(taken.lastModified()<old) taken.delete();
         }
         Intent in=getIntent();
         // Recreating this screen, or reopening it from Recents, delivers the used pairing link again.
@@ -322,7 +332,10 @@ public final class PipActivity extends Activity {
         tray=new LinearLayout(this);
         tray.setPadding(gutter,dp(6),gutter,0);
         tray.setVisibility(View.GONE);
-        tray.addView(pill("Photo or video",false,v -> {showTray(false);pick();}),new LinearLayout.LayoutParams(0,-2,1));
+        tray.addView(pill("Take photo",false,v -> {showTray(false);takePhoto();}),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams beside=new LinearLayout.LayoutParams(0,-2,1);
+        beside.leftMargin=dp(8);
+        tray.addView(pill("Photo or video",false,v -> {showTray(false);pick();}),beside);
         screen.addView(tray);
 
         LinearLayout composer=new LinearLayout(this);
@@ -439,6 +452,8 @@ public final class PipActivity extends Activity {
         state.putString("message",message.getText().toString());
         state.putParcelable("attached",attached);
         state.putString("attachedType",attachedType);
+        state.putString("attachedFile",attachedFile==null ? null : attachedFile.getPath());
+        state.putString("photo",photo==null ? null : photo.getPath());
         state.putBoolean("settings",settings.getVisibility()==View.VISIBLE);
     }
     @Override protected void onNewIntent(Intent intent) {
@@ -656,13 +671,29 @@ public final class PipActivity extends Activity {
         choose.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(choose,PICK);
     }
+    /** The phone's camera app writes the photo into Pip's cache through CameraFiles. Pip never opens the camera itself. */
+    private void takePhoto() {
+        photo=new File(CameraFiles.folder(this),UUID.randomUUID()+".jpg");
+        Intent camera=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,CameraFiles.uri(photo))
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {startActivityForResult(camera,CAMERA);}
+        catch(ActivityNotFoundException e) {photo=null;Outbox.say(this,"This phone has no camera app.",null);toLatest();}
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if(request==PICK && result==RESULT_OK && data!=null && data.getData()!=null) attach(data.getData(),getContentResolver().getType(data.getData()));
+        if(request==PICK && result==RESULT_OK && data!=null && data.getData()!=null) attach(data.getData(),getContentResolver().getType(data.getData()),null);
+        if(request==CAMERA && photo!=null) {
+            File taken=photo;
+            photo=null;
+            if(result==RESULT_OK && taken.length()>0) attach(CameraFiles.uri(taken),"image/jpeg",taken);
+            else taken.delete();
+        }
     }
-    private void attach(Uri uri, String type) {
+    /** Shows a chosen photo or video above the message. A photo taken in the chat is `file`, removed once sent or dropped. */
+    private void attach(Uri uri, String type, File file) {
         if(!"content".equals(uri.getScheme()) || !Outbox.MEDIA.contains(type)) {Outbox.say(this,"Choose a PNG, JPEG, MP4 or MOV.",null);toLatest();return;}
-        attached=uri; attachedType=type;
+        detach();
+        attached=uri; attachedType=type; attachedFile=file;
         boolean picture=type.startsWith("image/");
         chipPicture.setImageDrawable(null);
         chipPicture.setVisibility(picture?View.VISIBLE:View.GONE);
@@ -672,7 +703,7 @@ public final class PipActivity extends Activity {
         Context app=getApplicationContext();
         int size=dp(80);
         new Thread(() -> {
-            String label=describe(app,uri,type);
+            String label=file!=null ? "Photo" : describe(app,uri,type);
             Bitmap preview=picture ? Outbox.preview(() -> app.getContentResolver().openInputStream(uri),size) : null;
             ui(() -> {
                 if(!uri.equals(attached)) return;
@@ -682,7 +713,8 @@ public final class PipActivity extends Activity {
         },"Pip attachment").start();
     }
     private void detach() {
-        attached=null; attachedType=null;
+        if(attachedFile!=null) attachedFile.delete();
+        attached=null; attachedType=null; attachedFile=null;
         chipPicture.setImageDrawable(null);
         chip.setVisibility(View.GONE);
         updateSend();

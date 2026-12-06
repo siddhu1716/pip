@@ -14,5 +14,7 @@
         <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/png"/><data android:mimeType="image/jpeg"/></intent-filter>
     </activity>
     <service android:name=".DeliveryJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <!-- The camera app writes a photo taken in the chat here. Pip has no camera permission. -->
+    <provider android:name=".CameraFiles" android:authorities="app.pip.companion.camera" android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>
