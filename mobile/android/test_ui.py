@@ -361,9 +361,21 @@ def bounds(node):
     return tuple(map(int, re.findall(r"\d+", node.get("bounds"))))
 
 
+def capture():
+    """A raw screen capture. The emulator sometimes returns nothing right after another capture."""
+    for _ in range(10):
+        raw = adb("exec-out", "screencap")
+        if len(raw) >= 12:
+            width, height, _ = struct.unpack_from("<III", raw)
+            if len(raw) >= 12 + width * height * 4:
+                return raw
+        time.sleep(.5)
+    raise AssertionError("The emulator returned no complete screen capture")
+
+
 def colour_shares(node):
     """The share of the node's on-screen pixels in each of Pip's colours, from a raw screen capture."""
-    raw = adb("exec-out", "screencap")
+    raw = capture()
     width, height, kind = struct.unpack_from("<III", raw)
     assert kind in (1, 2), f"Expected RGBA or RGBX pixels, not format {kind}"
     pixels = raw[len(raw) - width * height * 4:]
