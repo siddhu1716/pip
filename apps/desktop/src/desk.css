@@ -57,6 +57,18 @@ button:disabled { cursor: default; }
 .topbar { padding-block: 13px; border-bottom: 1px solid var(--line); background: var(--card); }
 .brand { display: flex; align-items: center; gap: 7px; font: 400 28px/1 var(--display); letter-spacing: -1.3px; }
 .brand .avatar { width: 33px; height: 33px; object-fit: contain; }
+/* Pip: the website's character, drawn with its shapes and colours. */
+.avatar { flex: none; }
+.av-shadow { fill: var(--pip-ink); opacity: .08; }
+.av-body { fill: #a9d470; }
+.av-leaf { fill: #2f6b42; }
+.av-leaf-light { fill: #63a84d; }
+.av-eye { fill: #15241e; }
+.av-glint { fill: #fff; }
+.av-mouth { fill: none; stroke: #15241e; stroke-width: 3.4; stroke-linecap: round; }
+@media (prefers-color-scheme: dark) {
+  .av-shadow { fill: #000; opacity: .35; }
+}
 .local-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .local-status > span { width: 8px; height: 8px; border-radius: 50%; background: #41774d; }
 .hero {
@@ -363,16 +375,3 @@ kbd { padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
 .memory-toggle input { width: 18px; height: 18px; accent-color: var(--pip-ring); }
 .memory-list code { padding: 1px 6px; border-radius: 6px; background: var(--paper); font-size: .85rem; }
 .routines { display: grid; gap: 6px; margin: 6px 0 0; padding-left: 1.2rem; }
-
-/* Pip: the website's character, drawn with its shapes and colours. */
-.avatar { flex: none; }
-.av-shadow { fill: var(--pip-ink); opacity: .08; }
-.av-body { fill: #a9d470; }
-.av-leaf { fill: #2f6b42; }
-.av-leaf-light { fill: #63a84d; }
-.av-eye { fill: #15241e; }
-.av-glint { fill: #fff; }
-.av-mouth { fill: none; stroke: #15241e; stroke-width: 3.4; stroke-linecap: round; }
-@media (prefers-color-scheme: dark) {
-  .av-shadow { fill: #000; opacity: .35; }
-}
