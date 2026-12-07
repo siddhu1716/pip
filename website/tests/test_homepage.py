@@ -14,6 +14,7 @@ LATEST = RELEASES + "/latest"
 SETUP_X64 = LATEST + "/download/Pip-Desk-Setup-x64.exe"
 SETUP_ARM64 = LATEST + "/download/Pip-Desk-Setup-arm64.exe"
 ANDROID_APK = LATEST + "/download/Pip-Android.apk"
+IPHONE_IPA = LATEST + "/download/Pip-iPhone.ipa"
 HERO = "Send it to Pip. Pick it up later."
 FINAL = "Your desk, with a memory."
 WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
@@ -313,6 +314,11 @@ class HomepageTest(unittest.TestCase):
         expect(start.get_by_role("link", name="Download for Windows")).to_have_attribute("href", SETUP_X64)
         expect(start.get_by_role("link", name="Windows on Arm")).to_have_attribute("href", SETUP_ARM64)
         expect(start.get_by_role("link", name="Download Android preview")).to_have_attribute("href", ANDROID_APK)
+        expect(start.get_by_role("link", name="Download iPhone beta")).to_have_attribute("href", IPHONE_IPA)
+        expect(start.get_by_role("link", name="iPhone install guide")).to_have_attribute(
+            "href", "https://github.com/siddhu1716/pip/blob/main/docs/iphone-sideload.md")
+        expect(start).to_contain_text("free Apple ID")
+        expect(page.get_by_text("the iPhone app is in testing")).to_have_count(0)
         expect(page.get_by_text("may ask you to sign in")).to_have_count(0)
 
     def test_every_request_stays_on_this_server(self):
