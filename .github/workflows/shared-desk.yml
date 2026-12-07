@@ -175,6 +175,12 @@ jobs:
             test "${#packages[@]}" -eq 1
             test -s "${installers[0]}"
             test -s "${packages[0]}"
+            # Windows 10 and 11 already have WebView2, so the installer carries only Microsoft's small bootstrapper.
+            for file in "${installers[0]}" "${packages[0]}"; do
+              size=$(stat -c %s "$file")
+              echo "$file: $((size / 1024 / 1024)) MiB"
+              test "$size" -lt $((230 * 1024 * 1024))
+            done
           fi
       - uses: actions/upload-artifact@v4
         with:
