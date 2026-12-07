@@ -1,9 +1,13 @@
-# Build a debug APK from the native Java app with the JDK and Android SDK.
+# Build an APK from the native Java app with the JDK and Android SDK.
+# Without -KeyStore it uses a local debug key. With -KeyStore it signs with that key, whose
+# password must be in PIP_ANDROID_KEY_PASSWORD so it never appears on a command line.
 [CmdletBinding()]
 param(
     [string]$SdkRoot,
     [string]$JdkRoot,
-    [string]$Output = (Join-Path $env:LOCALAPPDATA 'PipAndroid\pip-debug.apk')
+    [string]$Output = (Join-Path $env:LOCALAPPDATA 'PipAndroid\pip-debug.apk'),
+    [string]$KeyStore,
+    [string]$KeyAlias = 'pip'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -89,21 +93,29 @@ try {
     } finally { $archive.Dispose() }
     Run-Tool "$buildTools\zipalign.exe" @('-p', '-f', '4', "$stage\unsigned.apk", "$stage\aligned.apk")
 
-    $dataDir = [IO.Directory]::CreateDirectory((Join-Path $env:LOCALAPPDATA 'PipAndroid')).FullName
-    $key = Join-Path $dataDir 'debug.keystore'
-    if (-not (Test-Path -LiteralPath $key)) {
-        Run-Tool "$JdkRoot\bin\keytool.exe" @('-genkeypair', '-keystore', $key, '-storepass', 'android',
-            '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
-            '-validity', '10000', '-dname', 'CN=Android Debug,O=Pip,C=US')
+    if ($KeyStore) {
+        if (-not $env:PIP_ANDROID_KEY_PASSWORD) { throw 'Set PIP_ANDROID_KEY_PASSWORD to sign with -KeyStore.' }
+        $signing = @('--ks', (Resolve-Path -LiteralPath $KeyStore).Path, '--ks-key-alias', $KeyAlias,
+            '--ks-pass', 'env:PIP_ANDROID_KEY_PASSWORD', '--key-pass', 'env:PIP_ANDROID_KEY_PASSWORD')
+        $kind = 'release'
+    } else {
+        $dataDir = [IO.Directory]::CreateDirectory((Join-Path $env:LOCALAPPDATA 'PipAndroid')).FullName
+        $key = Join-Path $dataDir 'debug.keystore'
+        if (-not (Test-Path -LiteralPath $key)) {
+            Run-Tool "$JdkRoot\bin\keytool.exe" @('-genkeypair', '-keystore', $key, '-storepass', 'android',
+                '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
+                '-validity', '10000', '-dname', 'CN=Android Debug,O=Pip,C=US')
+        }
+        $signing = @('--ks', $key, '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'pass:android', '--key-pass', 'pass:android')
+        $kind = 'debug'
     }
-    Run-Tool "$buildTools\apksigner.bat" @('sign', '--ks', $key, '--ks-key-alias', 'androiddebugkey',
-        '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--v4-signing-enabled', 'false',
-        '--out', "$stage\signed.apk", "$stage\aligned.apk")
+    Run-Tool "$buildTools\apksigner.bat" (@('sign') + $signing + @('--v4-signing-enabled', 'false',
+        '--out', "$stage\signed.apk", "$stage\aligned.apk"))
     Run-Tool "$buildTools\apksigner.bat" @('verify', '--verbose', "$stage\signed.apk")
     $outputFile = [IO.Path]::GetFullPath($Output)
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($outputFile)) | Out-Null
     [IO.File]::Copy("$stage\signed.apk", $outputFile, $true)
-    Write-Output "Verified debug APK: $outputFile"
+    Write-Output "Verified $kind APK: $outputFile"
 } finally {
     $env:JAVA_HOME = $oldJavaHome
     $verified = (Resolve-Path -LiteralPath $stage).Path
