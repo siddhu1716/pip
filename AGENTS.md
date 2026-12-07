@@ -36,6 +36,8 @@ RULES
 - Every PR: user outcome, files changed, schema/API change, privacy impact,
   tests run, screenshots for UI on BOTH OSes, explicit deferrals.
 - Conventional Commits; no mixed refactor+feature PRs.
+- The website, Desk, Android and iPhone share one design language
+  (design/README.md). A redesign of one carries to the others.
 - Stop and report if the code contradicts this document or a claimed capability
   cannot be found in the repository.
  

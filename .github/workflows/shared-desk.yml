@@ -13,6 +13,7 @@ on:
       - 'apps/desktop/**'
       - 'phone_web/**'
       - 'mobile/android/app/src/main/res/values*/colors.xml'
+      - 'website/dist/style.css'
       - 'phone_memory.py'
       - 'phone_learning.py'
       - 'imessage_inbox.py'
