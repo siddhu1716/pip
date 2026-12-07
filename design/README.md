@@ -1,4 +1,6 @@
-# Pip's look
+# Pip
+
+Pip is the one character on the website, in Pip Desk and in the Android and iPhone apps. There is no choice of look.
 
 ## One design language
 
@@ -9,23 +11,32 @@ The website, Pip Desk, the Android app and the iPhone app are one product and mu
 - **Shapes.** Rounded cards on paper, pill buttons, and chat bubbles. Your messages use the accent (pine in light mode, pear in dark mode); Pip's use the card colour.
 - **Tone.** Minimal and quiet, with plenty of space and one main action per screen. The website follows Kami's calm layout: saved things drift around Pip, with one button.
 
-## Choosing a look
+## The character
 
-People choose how Pip looks. The website offers three looks today; the apps come next.
+Pip is a flat lime seed with two leaves, two dark eyes and a small smile. Its body is `#a9d470`, its leaves `#2f6b42` and `#63a84d`, and its eyes and mouth `#15241e`. It is the website's vector shapes in a 200 × 200 box, drawn natively at any size:
 
-- **Pip** (default): a flat lime seed with two leaves and two dark eyes. It is drawn as vector shapes in a 200 × 200 box (see `website/dist/index.html`), so every platform can draw it natively at any size, blink, and look toward the pointer.
-- **Sprout**: the rendered character below, with nine expressions.
-- **Robot**: Pip's eyes on a small screen, the face of the planned desk dock. Pear eyes on a pine screen with a leaf antenna.
+- **Website**: inline SVG in `website/dist/index.html`. The browser tab uses `website/dist/assets/pip-icon.svg`.
+- **Pip Desk**: inline SVG (`apps/desktop/src/Pip.tsx`) beside the name, on Home's greeting card and in the circle overlay.
+- **Android**: a VectorDrawable (`mobile/android/app/src/main/res/drawable/pip_look_pip.xml`) in the chat header and the welcome portrait.
+- **iPhone**: SwiftUI paths (`mobile/ios/Shared/PipPortrait.swift`) in the chat header, the welcome portrait, the Settings header and the Live Activity.
 
-## Sprout
+## App icons
 
-Sprout is a lime-green seedling with a broad face, large dark eyes and two leaves. Its silhouette and eyes stay readable at the desktop pet’s small size. Click Sprout to write or speak, drag to move, and shake for spiral eyes.
+[`pip.svg`](pip.svg) is Pip framed square for app icons.
+
+- **Pip Desk**: `pip.svg` rendered at 1024 px on a transparent background, then `npx tauri icon` in `apps/desktop`. Only the five files that `tauri.conf.json` lists are kept in `src-tauri/icons`.
+- **Android**: an adaptive icon (`res/mipmap-anydpi-v26/pip_launcher.xml`) with the Pip drawable on pear, inside the 66 dp safe circle.
+- **iPhone**: Pip on pear, as an opaque 1024 px PNG (`mobile/ios/App/Assets.xcassets/AppIcon.appiconset/Pip.png`).
+
+## Earlier concepts
+
+### Sprout (retired)
+
+Sprout, a rendered lime-green seedling with a broad face, large dark eyes and two leaves, was the earlier desktop pet. It had nine expressions: idle, happy, dizzy, typing, focused, listening, thinking, speaking and surprised. Pip replaced it in Pip Desk and the phone apps. The legacy Python companion and the Mac preview still show it. See [the three character studies and generation prompts](avatar-options/README.md).
 
 ![Sprout's full-body poses](../art/desk.png)
 
-The desktop pet and desk view share nine expressions: idle, happy, dizzy, typing, focused, listening, thinking, speaking and surprised. The phone apps use the idle portrait. See [the three character studies and generation prompts](avatar-options/README.md).
-
-## Earlier concepts
+### Latch, Mote and Spool
 
 ![Latch, Mote and Spool with happy and dizzy expressions](avatar-options.png)
 
