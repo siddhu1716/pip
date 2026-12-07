@@ -1,6 +1,9 @@
 import json
 from contextlib import closing
+import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -123,3 +126,80 @@ class Discovery(unittest.TestCase):
         )
         self.assertEqual(reader.codex_status({"type": "notLoaded"}), "unknown")
         self.assertEqual(reader.codex_status({"type": "idle"}), "idle")
+
+
+def status_file(folder, pid, status, at_ms, ident=ID, start="1"):
+    record = dict(pid=pid, procStart=start, sessionId=ident, cwd="C:/work/Pip", status=status,
+                  statusUpdatedAt=at_ms, waitingFor="permission" if status == "waiting" else None)
+    (folder / f"{pid}.json").write_text(json.dumps(record))
+
+
+class ClaudeStatusFiles(unittest.TestCase):
+    """Claude Code writes ~/.claude/sessions/<pid>.json itself. A killed session leaves its file behind."""
+
+    def test_a_running_session_reports_waiting_even_when_no_hook_fired(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            status_file(Path(tmp), 4242, "waiting", 1_800_000_100_000)
+            live = reader.claude_live(Path(tmp), alive=lambda pid, start: True)
+            self.assertEqual(reader.settle("working", 1_800_000_000, live[ID]), ("needsInput", 1_800_000_100))
+            status_file(Path(tmp), 4242, "busy", 1_800_000_200_000)
+            live = reader.claude_live(Path(tmp), alive=lambda pid, start: True)
+            self.assertEqual(reader.settle("turnFinished", 1_800_000_000, live[ID]), ("working", 1_800_000_200))
+
+    def test_a_turn_whose_process_ended_is_interrupted_not_working(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            status_file(Path(tmp), 4242, "busy", 1_800_000_000_000)
+            live = reader.claude_live(Path(tmp), alive=lambda pid, start: False)
+            self.assertEqual(reader.settle("working", 1_800_000_050, live[ID]), ("interrupted", 1_800_000_050))
+            self.assertEqual(reader.settle("needsInput", 1_800_000_050, live[ID]), ("interrupted", 1_800_000_050))
+            # A finished turn stays finished, and a session without a status file keeps its transcript status.
+            self.assertEqual(reader.settle("turnFinished", 1_800_000_050, live[ID]), ("turnFinished", 1_800_000_050))
+            self.assertEqual(reader.settle("working", 1_800_000_050, None), ("working", 1_800_000_050))
+
+    def test_a_running_file_wins_over_one_a_resumed_session_left_behind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            status_file(Path(tmp), 100, "busy", 1_800_000_900_000)
+            status_file(Path(tmp), 200, "idle", 1_800_000_100_000)
+            live = reader.claude_live(Path(tmp), alive=lambda pid, start: pid == 200)
+            self.assertEqual(live[ID], ("idle", 1_800_000_100, True))
+
+    def test_unreadable_and_foreign_files_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "1.json").write_text("{not json")
+            (folder / "2.json").write_text(json.dumps({"pid": 2, "sessionId": "not-a-session", "status": "busy"}))
+            (folder / "3.json").write_text(json.dumps({"pid": True, "sessionId": ID, "status": "busy"}))
+            (folder / "4.json").write_text(json.dumps(["a list"]))
+            (folder / "5.json").write_text(json.dumps({"pid": 5, "sessionId": ID, "status": "busy", "cwd": "x" * 70000}))
+            self.assertEqual(reader.claude_live(folder, alive=lambda pid, start: True), {})
+            self.assertEqual(reader.claude_live(folder / "missing"), {})
+
+    def test_a_cached_session_is_marked_interrupted_once_its_process_ends(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            claude = Path(tmp)
+            transcript = claude / "projects" / "C--work-Pip" / f"{ID}.jsonl"
+            transcript.parent.mkdir(parents=True)
+            transcript.write_text("{}\n")
+            meta = transcript.stat()
+            cached = dict(reader.row("claude", ID, "Fix the hinge test", "C:/work/Pip", "working", 1_800_000_000),
+                          signature=f"{meta.st_mtime_ns}/{meta.st_size}", evidence=["working", 1_800_000_000])
+            (claude / "sessions").mkdir()
+            status_file(claude / "sessions", 4242, "busy", 1_799_999_000_000)
+            # Nothing in the transcript changed, so the warm path runs without the Claude SDK.
+            running = reader.claude_live(claude / "sessions", alive=lambda pid, start: True)
+            rows, _ = reader.claude(claude / "projects", {ID: cached}, live=running)
+            self.assertEqual(rows[0]["status"], "working")
+            ended = reader.claude_live(claude / "sessions", alive=lambda pid, start: False)
+            rows, _ = reader.claude(claude / "projects", {ID: rows[0]}, live=ended)
+            self.assertEqual((rows[0]["status"], rows[0]["at"]), ("interrupted", 1_800_000_000))
+            # The transcript's own status is kept, so a resumed session is read afresh.
+            self.assertEqual(rows[0]["evidence"], ["working", 1_800_000_000])
+
+    @unittest.skipUnless(os.name == "nt", "Windows process times")
+    def test_a_process_counts_as_running_only_while_it_runs_and_is_the_same_process(self):
+        self.assertTrue(reader.process_alive(os.getpid()))
+        # A recycled process ID belongs to a process that started at another time.
+        self.assertFalse(reader.process_alive(os.getpid(), 1))
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
+        self.assertFalse(reader.process_alive(child.pid))

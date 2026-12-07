@@ -127,3 +127,42 @@ fn cached_two_hundred_sessions_stay_below_half_a_second() {
     println!("200 cached sessions, 50 reads, p95 {:?}", times[47]);
     assert!(times[47] < std::time::Duration::from_millis(500));
 }
+
+#[test]
+fn a_session_unheard_from_for_half_an_hour_is_no_longer_called_working() {
+    let home = tempdir().unwrap();
+    let index = Index::open(home.path()).unwrap();
+    index.enable(Source::Claude, true).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let (fresh, quiet, waiting) = (
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000002",
+        "00000000-0000-4000-8000-000000000003",
+    );
+    index
+        .replace(
+            Source::Claude,
+            &[
+                observation(Source::Claude, fresh, Status::Working, now - 60),
+                observation(Source::Claude, quiet, Status::Working, now - 31 * 60),
+                observation(Source::Claude, waiting, Status::NeedsInput, now - 3 * 3600),
+            ],
+        )
+        .unwrap();
+    let row = |id: &str| {
+        index
+            .rows()
+            .unwrap()
+            .into_iter()
+            .find(|r| r.id == id)
+            .unwrap()
+    };
+    assert_eq!(row(fresh).status, Status::Working);
+    // Pip no longer claims activity it hasn't seen. The age stays, so the Desk says when it last heard.
+    assert_eq!((row(quiet).status, row(quiet).at), (Status::Unknown, now - 31 * 60));
+    // A question or permission prompt keeps waiting for the person, however long ago it was asked.
+    assert_eq!(row(waiting).status, Status::NeedsInput);
+}
