@@ -1,0 +1,4 @@
+<resources>
+    <!-- Pip's ground shadow, beside the shared palette in colors.xml. -->
+    <color name="look_shadow">#1419332c</color>
+</resources>

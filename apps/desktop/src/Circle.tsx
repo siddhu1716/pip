@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "./library";
-import sproutIcon from "../../../website/dist/assets/sprout-icon.png";
+import { Pip } from "./Pip";
 import "./circle.css";
 
 type Shown = { title: string; x: number; y: number; width: number; height: number };
@@ -184,7 +184,7 @@ export function CircleOverlay() {
         {line && <path d={line} />}
       </svg>
       <div className="circle-bar" role="toolbar" aria-label="Circle to ask">
-        <img src={sproutIcon} alt="" width="22" height="22" />
+        <Pip size={22} />
         <strong>{frame?.mode === "save" ? "Click a window to save it" : "Circle anything to ask"}</strong>
         <span className="circle-hint">{frame?.mode === "save" ? "or circle something to ask" : "or click a window to save it"} · Esc to close</span>
         <button type="button" onClick={() => void save(undefined)} disabled={!frame || saving}>Save whole screen</button>
@@ -192,7 +192,7 @@ export function CircleOverlay() {
       </div>
       {(notice || (error && !part)) && <p className={"circle-toast" + (error && !notice ? " error" : "")} role={notice ? "status" : "alert"}>{notice || error}</p>}
       {part && cardPlace && <section className="circle-card" style={cardPlace} aria-label="Ask about this">
-        <header><img src={sproutIcon} alt="" width="20" height="20" /><strong>Pip</strong>
+        <header><Pip size={20} /><strong>Pip</strong>
           <button type="button" className="circle-close" onClick={reset} aria-label="Circle something else">✕</button></header>
         <div className="circle-read">
           {seen === null ? <p className="circle-muted" role="status">Reading…</p>

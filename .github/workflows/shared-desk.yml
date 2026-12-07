@@ -32,8 +32,6 @@ on:
       - 'macos/SpeechInput.swift'
       - 'scripts/desk-acceptance/phone_memory_test.py'
       - 'tests/test_phone_learning.py'
-      - 'website/dist/assets/sprout-wave.webp'
-      - 'website/dist/assets/sprout-icon.png'
       - 'website/dist/assets/*.woff2'
       - '.github/workflows/shared-desk.yml'
   workflow_dispatch:

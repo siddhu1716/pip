@@ -25,7 +25,7 @@ struct MyPip: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image("PipPortrait").resizable().scaledToFit().padding(6).frame(width: 76, height: 76)
+                        PipPortrait().padding(6).frame(width: 76, height: 76)
                             .background(Circle().fill(Color("PipPear"))).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(laptop == nil ? "Your desktop companion" : "Connected to Pip").font(.headline)

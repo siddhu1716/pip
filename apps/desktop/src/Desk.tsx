@@ -14,8 +14,7 @@ import { phoneInbox, profile } from "./work";
 import type { LegacyItem } from "./work";
 import { errorMessage, library } from "./library";
 import type { Screenshot } from "./library";
-import sprout from "../../../website/dist/assets/sprout-wave.webp";
-import sproutIcon from "../../../website/dist/assets/sprout-icon.png";
+import { Pip } from "./Pip";
 
 type Shortcut = { label: string; registered: boolean };
 
@@ -397,7 +396,7 @@ export function Desk() {
     <>
       <header className="topbar">
         <div className="shell flex items-center justify-between gap-4">
-          <div className="brand"><img src={sproutIcon} alt="" />Pip</div>
+          <div className="brand"><Pip size={33} />Pip</div>
           <span className="local-status"><span aria-hidden="true" />Memories on this device</span>
         </div>
       </header>
@@ -410,7 +409,7 @@ export function Desk() {
             <h1 ref={heading} tabIndex={-1}>{views[view][0]}</h1>
             <p>{views[view][1]}</p>
           </div>
-          <div className="sprout" aria-hidden="true"><img src={sprout} alt="" width="350" height="350" /></div>
+          <div className="hero-avatar" aria-hidden="true"><Pip /></div>
         </Commands>
         {view === "Home" && <div className="workspace">
           <CaptureActions onSaved={() => { setQuery(""); refresh(); }} />

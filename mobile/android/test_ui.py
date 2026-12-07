@@ -4,6 +4,7 @@ import os
 import re
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,9 @@ OLD_LINK = ("This pairing link is from an older Pip. On your laptop, open Pip De
             "then Pair a phone, and scan the new code.")
 PAIR_FIRST = "Pair Pip with your laptop first."
 ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it."
+# Pip's flat colours, as on the website and the Desk, and the pear it sits on.
+PIP_COLOURS = {"body": (0xa9, 0xd4, 0x70), "leaf": (0x2f, 0x6b, 0x42), "eyes": (0x15, 0x24, 0x1e),
+               "pear": (0xd9, 0xf4, 0x93)}
 
 
 def adb(*args):
@@ -353,6 +357,50 @@ def verify_paired_delivery(folder):
             link.stop()
 
 
+def bounds(node):
+    return tuple(map(int, re.findall(r"\d+", node.get("bounds"))))
+
+
+def colour_shares(node):
+    """The share of the node's on-screen pixels in each of Pip's colours, from a raw screen capture."""
+    raw = adb("exec-out", "screencap")
+    width, height, kind = struct.unpack_from("<III", raw)
+    assert kind in (1, 2), f"Expected RGBA or RGBX pixels, not format {kind}"
+    pixels = raw[len(raw) - width * height * 4:]
+    x1, y1, x2, y2 = bounds(node)
+    counts = dict.fromkeys(PIP_COLOURS, 0)
+    for y in range(y1, y2):
+        row = pixels[(y * width + x1) * 4:(y * width + x2) * 4]
+        for i in range(0, len(row), 4):
+            for name, colour in PIP_COLOURS.items():
+                if all(abs(row[i + c] - colour[c]) <= 8 for c in range(3)):
+                    counts[name] += 1
+    area = (x2 - x1) * (y2 - y1)
+    return {name: count / area for name, count in counts.items()}
+
+
+def check_pip(folder, mode):
+    """Pip is the only character: Settings offers no look to choose, and the chat and the launcher show Pip."""
+    screen("Delivery", scroll=True)
+    w, h = map(int, re.search(rb"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
+    adb("shell", "input", "swipe", w // 2, h * 3 // 4, w // 2, h // 3, 360)
+    shown = [(node.get("text"), node.get("class")) for node in dump().iter("node")]
+    assert not any(text in ("Choose your Pip", "Sprout", "Robot") or kind == "android.widget.RadioButton"
+                   for text, kind in shown), shown
+    start()
+    title = screen("Pip", "TextView")
+    portrait = next(node for node in dump().iter("node")
+                    if node.get("class") == "android.widget.ImageView" and bounds(node)[2] <= bounds(title)[0])
+    shares = colour_shares(portrait)
+    assert shares["body"] > .12 and shares["leaf"] > .003 and shares["eyes"] > .005, shares
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    adb("shell", "input", "swipe", w // 2, h * 4 // 5, w // 2, h // 5, 300)
+    icon = screen("Pip", scroll=True)
+    screenshot(folder, f"launcher-night-{mode}.png")
+    shares = colour_shares(icon)
+    assert shares["pear"] > .05 and shares["body"] > .02 and shares["eyes"] > .002, shares
+
+
 def run(apk, folder):
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Use a disposable Android emulator"
     folder.mkdir(parents=True, exist_ok=True)
@@ -374,6 +422,7 @@ def run(apk, folder):
         screen("Pairing link")
         screen(HOW_TO_PAIR + " You can also paste its link here.", scroll=True)
         screenshot(folder, f"settings-night-{mode}.png")
+        check_pip(folder, mode)
     # Before pairing, the chat keeps the message and offers to pair.
     start()
     send_message("Training-notes")
@@ -392,8 +441,9 @@ def run(apk, folder):
     screen(OLD_LINK)
     verify_paired_delivery(folder)
     check_camera()
-    print("Installed APK passed the chat, camera handoff, unpaired recovery, old-link refusal, pinned pairing, "
-          "delivery to Pip Desk, waiting while the laptop sleeps, background delivery, sharing and search.")
+    print("Installed APK passed the chat, Pip in the chat and launcher, camera handoff, unpaired recovery, "
+          "old-link refusal, pinned pairing, delivery to Pip Desk, waiting while the laptop sleeps, background delivery, "
+          "sharing and search.")
 
 
 if __name__ == "__main__":

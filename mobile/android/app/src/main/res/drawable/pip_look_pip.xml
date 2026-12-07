@@ -1,0 +1,11 @@
+<!-- Pip, a flat lime seed with two leaves and two dark eyes. The website's shapes in its 200 × 200 box. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="200" android:viewportHeight="200">
+    <path android:fillColor="@color/look_shadow" android:pathData="M50,186 A50,7 0 1,0 150,186 A50,7 0 1,0 50,186 Z" />
+    <path android:fillColor="#2f6b42" android:pathData="M100 60C92 40 72 30 52 34c6 18 24 28 48 26z" />
+    <path android:fillColor="#63a84d" android:pathData="M101 60c7-14 23-20 39-16-6 12-20 18-39 16z" />
+    <path android:fillColor="#a9d470" android:pathData="M100 56c46 0 70 38 70 74 0 32-30 50-70 50s-70-18-70-50c0-36 24-74 70-74z" />
+    <path android:fillColor="#15241e" android:pathData="M70,112 A10,10 0 0,1 90,112 L90,122 A10,10 0 0,1 70,122 Z M110,112 A10,10 0 0,1 130,112 L130,122 A10,10 0 0,1 110,122 Z" />
+    <path android:fillColor="#ffffff" android:pathData="M79.6,111 A3.4,3.4 0 1,0 86.4,111 A3.4,3.4 0 1,0 79.6,111 Z M119.6,111 A3.4,3.4 0 1,0 126.4,111 A3.4,3.4 0 1,0 119.6,111 Z" />
+    <path android:strokeColor="#15241e" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M92 146q8 7 16 0" />
+</vector>
