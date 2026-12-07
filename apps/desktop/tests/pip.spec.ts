@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { capture } from "./capture";
 
 async function desk(page: Page) {
@@ -105,4 +105,25 @@ test("the Desk bundle carries no Sprout art", async () => {
   const assets = await readdir("dist/assets");
   expect(assets.length).toBeGreaterThan(0);
   expect(assets.filter(name => /sprout/i.test(name))).toEqual([]);
+});
+
+test("the Desk app icon is Pip", async ({ page }) => {
+  const svg = await readFile("../../design/pip.svg", "utf8");
+  const icon = (await readFile("src-tauri/icons/128x128@2x.png")).toString("base64");
+  const difference = await page.evaluate(async ({ svg, icon }) => {
+    const pixels = async (source: string) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const context = new OffscreenCanvas(256, 256).getContext("2d")!;
+      context.drawImage(image, 0, 0, 256, 256);
+      return context.getImageData(0, 0, 256, 256).data;
+    };
+    const drawn = await pixels("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
+    const shipped = await pixels("data:image/png;base64," + icon);
+    let total = 0;
+    for (let i = 0; i < drawn.length; i++) total += Math.abs(drawn[i] - shipped[i]);
+    return total / drawn.length;
+  }, { svg, icon });
+  expect(difference).toBeLessThan(8);
 });
