@@ -8,7 +8,7 @@ if [ -e "$out/Pip.app" ]; then echo "Choose a fresh build folder." >&2; exit 1; 
 app="$out/Pip.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Info.plist "$app/Info.plist"
-cp ../mobile/ios/App/Assets.xcassets/PipPortrait.imageset/sprout.png "$app/Resources/Sprout.png"
+cp ../design/avatar-options/sprout-big-eyes.png "$app/Resources/Sprout.png"
 icon="$out/Pip.iconset"
 mkdir -p "$icon"
 source_icon="../mobile/ios/App/Assets.xcassets/AppIcon.appiconset/Pip.png"
