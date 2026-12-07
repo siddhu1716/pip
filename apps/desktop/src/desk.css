@@ -364,7 +364,7 @@ kbd { padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
 .memory-list code { padding: 1px 6px; border-radius: 6px; background: var(--paper); font-size: .85rem; }
 .routines { display: grid; gap: 6px; margin: 6px 0 0; padding-left: 1.2rem; }
 
-/* Choose your Pip: the website's three looks, drawn with its shapes and colours. */
+/* Pip: the website's character, drawn with its shapes and colours. */
 .avatar { flex: none; }
 .av-shadow { fill: var(--pip-ink); opacity: .08; }
 .av-body { fill: #a9d470; }
@@ -373,19 +373,6 @@ kbd { padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
 .av-eye { fill: #15241e; }
 .av-glint { fill: #fff; }
 .av-mouth { fill: none; stroke: #15241e; stroke-width: 3.4; stroke-linecap: round; }
-.rb-head { fill: var(--pip-pine); }
-.rb-screen { fill: #0b1d18; }
-.rb-neck, .rb-base { fill: var(--pip-line); }
-.rb-eye { fill: var(--pip-pear); filter: drop-shadow(0 0 5px rgb(217 244 147 / .7)); }
-.look-picker { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; padding: 4px; border: 1px solid var(--line); border-radius: 28px; background: var(--paper); }
-.look-picker button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px 4px 6px; border-radius: 999px; color: var(--muted); font-size: .9rem; font-weight: 650; }
-.look-picker button:hover:not([aria-pressed="true"]) { color: var(--ink); }
-.look-picker button[aria-pressed="true"] { background: var(--pip-pear); color: var(--pip-pine); }
 @media (prefers-color-scheme: dark) {
-  .rb-head { fill: #24493f; }
-  .rb-screen { fill: #0a1814; }
   .av-shadow { fill: #000; opacity: .35; }
-}
-@media (forced-colors: active) {
-  .look-picker button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
