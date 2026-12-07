@@ -88,10 +88,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).tests
     dependencies:
       - target: Pip
+  PipUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(PIP_BUNDLE).uitests
+    dependencies:
+      - target: Pip
 schemes:
   Pip:
     build:
       targets:
         Pip: all
     test:
-      targets: [PipTests]
+      targets: [PipTests, PipUITests]
