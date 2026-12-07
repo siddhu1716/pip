@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 24 160 160">
+  <path class="av-leaf" fill="#2f6b42" d="M100 60C92 40 72 30 52 34c6 18 24 28 48 26z"/>
+  <path class="av-leaf-light" fill="#63a84d" d="M101 60c7-14 23-20 39-16-6 12-20 18-39 16z"/>
+  <path class="av-body" fill="#a9d470" d="M100 56c46 0 70 38 70 74 0 32-30 50-70 50s-70-18-70-50c0-36 24-74 70-74z"/>
+  <rect fill="#15241e" x="70" y="102" width="20" height="30" rx="10"/>
+  <rect fill="#15241e" x="110" y="102" width="20" height="30" rx="10"/>
+  <circle fill="#fff" cx="83" cy="111" r="3.4"/>
+  <circle fill="#fff" cx="123" cy="111" r="3.4"/>
+  <path fill="none" stroke="#15241e" stroke-width="3.4" stroke-linecap="round" d="M92 146q8 7 16 0"/>
+</svg>

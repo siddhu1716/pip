@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#111e1a" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Send screenshots, reels and links to Pip from your phone, or circle anything on your laptop. Find them later on your own computer, and see which coding session needs you. Free preview for Windows.">
   <title>Pip — Send it to Pip. Pick it up later.</title>
-  <link rel="icon" type="image/png" href="assets/sprout-icon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/pip-icon.svg">
   <link rel="preload" as="font" href="assets/dm-sans.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="assets/dm-serif.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -44,7 +44,7 @@
       </div>
 
       <div class="hero-center">
-        <div class="avatar-stage" data-avatar="pip">
+        <div class="avatar-stage">
           <svg class="avatar avatar-pip" viewBox="0 0 200 200" role="img" aria-label="Pip">
             <ellipse class="av-shadow" cx="100" cy="186" rx="50" ry="7"/>
             <path class="av-leaf" d="M100 60C92 40 72 30 52 34c6 18 24 28 48 26z"/>
@@ -57,24 +57,6 @@
             </g></g>
             <path class="av-mouth" d="M92 146q8 7 16 0"/>
           </svg>
-          <img class="avatar avatar-sprout" src="assets/sprout-hero.webp" alt="Sprout" width="350" height="350" hidden>
-          <svg class="avatar avatar-robot" viewBox="0 0 200 200" role="img" aria-label="Pip as a desk robot" hidden>
-            <ellipse class="av-shadow" cx="100" cy="188" rx="56" ry="6"/>
-            <rect class="rb-base" x="48" y="166" width="104" height="18" rx="9"/>
-            <rect class="rb-neck" x="90" y="146" width="20" height="24" rx="6"/>
-            <path class="av-leaf" d="M100 44c-6-16-22-24-38-21 5 14 19 22 38 21z"/>
-            <rect class="rb-head" x="30" y="40" width="140" height="112" rx="38"/>
-            <rect class="rb-screen" x="42" y="52" width="116" height="88" rx="28"/>
-            <g class="av-look"><g class="av-blink">
-              <rect class="rb-eye" x="72" y="80" width="16" height="30" rx="8"/>
-              <rect class="rb-eye" x="112" y="80" width="16" height="30" rx="8"/>
-            </g></g>
-          </svg>
-        </div>
-        <div class="avatar-picker" role="group" aria-label="Choose your Pip" hidden>
-          <button type="button" data-avatar="pip" aria-pressed="true"><svg viewBox="0 0 200 200" aria-hidden="true"><path class="av-body" d="M100 56c46 0 70 38 70 74 0 32-30 50-70 50s-70-18-70-50c0-36 24-74 70-74z"/><rect class="av-eye" x="70" y="102" width="20" height="30" rx="10"/><rect class="av-eye" x="110" y="102" width="20" height="30" rx="10"/></svg>Pip</button>
-          <button type="button" data-avatar="sprout" aria-pressed="false"><img src="assets/sprout-icon.png" alt="" width="64" height="64">Sprout</button>
-          <button type="button" data-avatar="robot" aria-pressed="false"><svg viewBox="0 0 200 200" aria-hidden="true"><rect class="rb-head" x="30" y="40" width="140" height="112" rx="38"/><rect class="rb-eye" x="72" y="80" width="16" height="30" rx="8"/><rect class="rb-eye" x="112" y="80" width="16" height="30" rx="8"/></svg>Robot</button>
         </div>
         <h1 id="hero-title"><span>Send it to Pip.</span> <span>Pick it up later.</span></h1>
         <p class="lede">Send screenshots, reels and links from your phone. Find them on your laptop, and see which coding session needs you.</p>
@@ -287,7 +269,6 @@
         <details><summary>Which coding tools does Pip watch?</summary><p>Claude Code, Codex, Copilot CLI and Copilot in VS Code, on Windows. Some waits fire no event Pip can see, which is why every status shows its age.</p></details>
         <details><summary>Does anything leave my laptop?</summary><p>Not unless you choose. Your phone sends only to the laptop you paired. Answers from a cloud model and Gmail in the morning update are opt-in.</p></details>
         <details><summary>Do I need the internet or a fast computer?</summary><p>Saving, searching and focus work offline. Answers come from a small AI model that runs on your laptop, so newer machines answer faster.</p></details>
-        <details><summary>Can I change how Pip looks?</summary><p>Try the looks at the top of this page. Choosing Pip, Sprout or the robot in the apps comes next.</p></details>
         <details><summary>Is there a Mac or iPhone version?</summary><p>Both are in testing. Pip Desk for Windows and the Android app are available as previews now.</p></details>
         <details><summary>When can I get the Pip dock?</summary><p>The dock is still being designed, so there’s no date or price yet. Follow the releases on GitHub to hear first.</p></details>
         <details><summary>Is Pip free?</summary><p>The preview is free. Pip runs on your own computer, and you can connect your own AI key if you want cloud answers.</p></details>

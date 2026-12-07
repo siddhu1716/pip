@@ -52,17 +52,7 @@ for (const link of document.querySelectorAll("a[data-artifact]")) {
   }
 }
 
-// Choose how Pip looks.
 const stage = document.querySelector(".avatar-stage");
-const picker = document.querySelector(".avatar-picker");
-picker.hidden = false;
-for (const button of picker.querySelectorAll("button")) {
-  button.addEventListener("click", () => {
-    for (const other of picker.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
-    for (const look of stage.querySelectorAll(".avatar")) look.toggleAttribute("hidden", !look.classList.contains("avatar-" + button.dataset.avatar));
-    stage.dataset.avatar = button.dataset.avatar;
-  });
-}
 
 // Pip's eyes follow the pointer, and the collage leans with it.
 const hero = document.querySelector(".hero");

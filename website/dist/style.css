@@ -76,7 +76,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 
 .avatar-stage { position: relative; width: clamp(150px, 15vw, 200px); aspect-ratio: 1; }
 .avatar { position: absolute; inset: 0; width: 100%; height: 100%; }
-.avatar-sprout { inset: -9%; width: 118%; height: 118%; object-fit: contain; }
 
 .av-shadow { fill: var(--pip-ink); opacity: .08; }
 .av-body { fill: #a9d470; }
@@ -101,10 +100,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
   .av-shadow { fill: #000; opacity: .35; }
 }
 
-.avatar-picker { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--soft-line); border-radius: 999px; background: var(--pip-card); }
-.avatar-picker button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 14px 4px 5px; border: 0; border-radius: 999px; background: none; color: var(--pip-muted); font-size: .88rem; font-weight: 650; }
-.avatar-picker button svg, .avatar-picker button img { width: 30px; height: 30px; }
-.avatar-picker button[aria-pressed="true"] { background: var(--pip-pear); color: var(--pip-pine); }
 
 .collage { position: absolute; inset: 0; pointer-events: none; }
 .slot { position: absolute; left: var(--x); top: var(--y); width: var(--w, auto); transform: translate3d(calc(var(--px, 0) * var(--d, 1) * 14px), calc(var(--py, 0) * var(--d, 1) * 10px), 0); transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
@@ -352,7 +347,7 @@ details p { max-width: 60ch; padding-bottom: 18px; color: var(--pip-muted); }
   .c3 .float, .c7 .float, .c11 .float { --t: 8s; animation-delay: -5s; }
   .c4 .float, .c8 .float, .c12 .float { --t: 12s; animation-delay: -2s; }
   .av-blink { animation: blink 6s infinite; }
-  .avatar:not([hidden]) { animation: settle .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+  .avatar { animation: settle .5s cubic-bezier(.3, 1.4, .5, 1) both; }
   .row .lane { animation: lane 48s linear infinite; }
   .row.reverse .lane { animation-direction: reverse; }
   .send-demo.flying .arrival { animation: arrive .7s cubic-bezier(.2, .7, .2, 1) both; }

@@ -159,19 +159,19 @@ class HomepageTest(unittest.TestCase):
                         expect(section.get_by_text(text).first).to_be_visible()
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
-    def test_choose_how_pip_looks(self):
+    def test_pip_is_the_only_character(self):
         page = self.open(viewport={"width": 1440, "height": 900})
         page.goto(self.url)
-        hero = page.get_by_role("region", name=HERO)
-        choices = hero.get_by_role("group", name="Choose your Pip")
-        for name, image in [("Sprout", "Sprout"), ("Robot", "Pip as a desk robot"), ("Pip", "Pip")]:
-            choices.get_by_role("button", name=name, exact=True).click()
-            expect(choices.get_by_role("button", name=name, exact=True)).to_have_attribute("aria-pressed", "true")
-            expect(hero.get_by_role("img", name=image, exact=True)).to_be_visible()
-            expect(choices.get_by_role("button", name="Pip" if name != "Pip" else "Sprout", exact=True)).to_have_attribute(
-                "aria-pressed", "false")
-        # Only one look shows at a time.
-        expect(hero.get_by_role("img", name="Sprout", exact=True)).to_be_hidden()
+        hero = page.locator(".hero-center")
+        expect(hero.get_by_role("img")).to_have_count(1)
+        expect(hero.get_by_role("img", name="Pip", exact=True)).to_be_visible()
+        expect(page.get_by_role("group", name="Choose your Pip")).to_have_count(0)
+        expect(page.locator("img[src*='sprout']")).to_have_count(0)
+        expect(page.get_by_text("Sprout")).to_have_count(0)
+        icon = page.locator("link[rel='icon']").get_attribute("href")
+        response = page.request.get(self.url + icon)
+        self.assertEqual((response.status, response.headers["content-type"]), (200, "image/svg+xml"))
+        self.assertIn('class="av-body"', response.text())
 
     def test_waking_the_laptop_delivers_what_waited_on_the_phone(self):
         for width in (390, 1440):
@@ -217,7 +217,6 @@ class HomepageTest(unittest.TestCase):
                     center(asleep)
                     asleep.click()
                     expect(page.locator("#send-demo .reel")).to_contain_text("Delivered ✓")
-                    page.get_by_role("button", name="Sprout", exact=True).click()
                     self.assertEqual(page.evaluate("document.getAnimations().length"), 0)
                 else:
                     expect(lasso).to_have_css("animation-name", "lasso-draw")
