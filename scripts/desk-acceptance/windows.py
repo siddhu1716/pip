@@ -34,9 +34,12 @@ def wait_for(get, description, timeout=20):
             value = get()
             if value:
                 return value
-        except COMError as error:
-            # WebView2 can replace its accessibility provider during a relaunch.
+        except (COMError, KeyError) as error:
+            # WebView2 can replace its accessibility provider during a relaunch, and an element
+            # that disappears while pywinauto lists the window has no control type (KeyError: None).
             # Only the read-only lookup is repeated within its original deadline.
+            if isinstance(error, KeyError) and error.args != (None,):
+                raise
             last_error = error
         if time.monotonic() >= end:
             raise AssertionError(f"Timed out waiting for {description}") from last_error
