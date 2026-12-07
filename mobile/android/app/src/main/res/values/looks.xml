@@ -1,6 +1,4 @@
 <resources>
-    <!-- Choose your Pip: the looks' own colours, beside the shared palette in colors.xml. -->
+    <!-- Pip's ground shadow, beside the shared palette in colors.xml. -->
     <color name="look_shadow">#1419332c</color>
-    <color name="look_robot_head">#163b34</color>
-    <color name="look_robot_screen">#0b1d18</color>
 </resources>

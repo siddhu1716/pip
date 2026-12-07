@@ -1,4 +1,4 @@
-<!-- Choose your Pip: Pip, a flat lime seed with two leaves and two dark eyes. The website's shapes in its 200 × 200 box. -->
+<!-- Pip, a flat lime seed with two leaves and two dark eyes. The website's shapes in its 200 × 200 box. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp" android:height="96dp" android:viewportWidth="200" android:viewportHeight="200">
     <path android:fillColor="@color/look_shadow" android:pathData="M50,186 A50,7 0 1,0 150,186 A50,7 0 1,0 50,186 Z" />

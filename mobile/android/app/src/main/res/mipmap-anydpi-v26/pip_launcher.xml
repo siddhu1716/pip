@@ -1,10 +1,12 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background>
         <shape android:shape="rectangle">
-            <solid android:color="@color/pip_pine" />
+            <solid android:color="@color/pip_pear" />
         </shape>
     </background>
     <foreground>
-        <inset android:drawable="@drawable/pip_sprout" android:inset="20%" />
+        <!-- Pip and its shadow stay inside the 66dp safe circle, a little above centre so the body sits in the middle. -->
+        <inset android:drawable="@drawable/pip_look_pip" android:insetLeft="20%" android:insetRight="20%"
+            android:insetTop="17%" android:insetBottom="23%" />
     </foreground>
 </adaptive-icon>

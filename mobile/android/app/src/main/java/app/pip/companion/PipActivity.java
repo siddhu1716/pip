@@ -11,7 +11,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -60,9 +59,6 @@ public final class PipActivity extends Activity {
     private static final String ASLEEP = "Your laptop seems to be asleep. Ask again when it's awake. Anything you send will wait for it.";
     private static final Pattern WEB = Pattern.compile("https?://\\S+",Pattern.CASE_INSENSITIVE);
     private static final int PICK = 1, CAMERA = 2;
-    /** Choose your Pip: the same three looks as the website and Pip Desk. Pip is the default. */
-    private static final String[] LOOKS = {"pip","sprout","robot"}, LOOK_NAMES = {"Pip","Sprout","Robot"};
-    private static final int[] LOOK_PICTURES = {R.drawable.pip_look_pip,R.drawable.pip_sprout,R.drawable.pip_look_robot};
     private final ExecutorService worker = Executors.newSingleThreadExecutor(), keeper = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Outbox.Entry> entries = new ArrayList<>();
@@ -85,11 +81,10 @@ public final class PipActivity extends Activity {
     private EditText pairing, message;
     private TextView headline, overview, outcome, unavailable, delivery, chipLabel;
     private LinearLayout layout, chat, settings, chip, tray;
-    private RadioGroup looks;
     private ListView thread;
     private Button refreshButton, focusButton, pairFirst, retryNow, removeRefused;
     private ImageButton send;
-    private ImageView chipPicture, portrait, welcomePortrait;
+    private ImageView chipPicture;
     private Uri attached;
     private File photo, attachedFile;
     private String attachedType, laptopStatus;
@@ -274,8 +269,8 @@ public final class PipActivity extends Activity {
         who.setGravity(Gravity.CENTER_VERTICAL);
         who.setMinimumHeight(dp(48));
         who.setOnClickListener(v -> openSettings(true));
-        portrait=new ImageView(this);
-        portrait.setImageResource(LOOK_PICTURES[look()]);
+        ImageView portrait=new ImageView(this);
+        portrait.setImageResource(R.drawable.pip_look_pip);
         portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
         portrait.setBackground(oval(R.color.pip_pear));
         portrait.setPadding(dp(3),dp(3),dp(3),dp(3));
@@ -382,13 +377,13 @@ public final class PipActivity extends Activity {
         LinearLayout box=column();
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(32),dp(24),dp(32),dp(24));
-        welcomePortrait=new ImageView(this);
-        welcomePortrait.setImageResource(LOOK_PICTURES[look()]);
-        welcomePortrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        welcomePortrait.setBackground(oval(R.color.pip_pear));
-        welcomePortrait.setPadding(dp(8),dp(8),dp(8),dp(8));
-        welcomePortrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        box.addView(welcomePortrait,new LinearLayout.LayoutParams(dp(96),dp(96)));
+        ImageView pip=new ImageView(this);
+        pip.setImageResource(R.drawable.pip_look_pip);
+        pip.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pip.setBackground(oval(R.color.pip_pear));
+        pip.setPadding(dp(8),dp(8),dp(8),dp(8));
+        pip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(pip,new LinearLayout.LayoutParams(dp(96),dp(96)));
         TextView title=text("Send Pip anything",24,R.color.pip_ink);
         title.setTypeface(Typeface.SERIF,Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
@@ -436,51 +431,7 @@ public final class PipActivity extends Activity {
         delivery=label("",16);
         retryNow=button("Retry now",v -> Outbox.retry(this));
         removeRefused=button("Remove refused",v -> Outbox.removeRefused(this));
-        layout=card(page);
-        label("Choose your Pip",22);
-        looks=new RadioGroup(this);
-        looks.setOrientation(LinearLayout.HORIZONTAL);
-        for(int i=0;i<LOOKS.length;i++) {
-            RadioButton option=new RadioButton(this);
-            option.setId(View.generateViewId());
-            option.setTag(i);
-            option.setButtonDrawable(null);
-            option.setText(LOOK_NAMES[i]);
-            option.setGravity(Gravity.CENTER);
-            Drawable preview=getDrawable(LOOK_PICTURES[i]);
-            preview.setBounds(0,0,dp(44),dp(44));
-            option.setCompoundDrawablesRelative(null,preview,null,null);
-            option.setCompoundDrawablePadding(dp(2));
-            option.setChecked(i==look());
-            RadioGroup.LayoutParams place=new RadioGroup.LayoutParams(0,-2,1);
-            if(i>0) place.leftMargin=dp(8);
-            looks.addView(option,place);
-        }
-        looks.setOnCheckedChangeListener((group,id) -> {
-            getSharedPreferences("look",MODE_PRIVATE).edit().putString("look",LOOKS[(int)group.findViewById(id).getTag()]).apply();
-            showLook();
-        });
-        layout.addView(looks,spaced(10));
-        TextView where=text("Pip looks this way on this phone.",15,R.color.pip_muted);
-        layout.addView(where,spaced(8));
-        showLook();
         return screen;
-    }
-
-    private int look() {
-        String chosen=getSharedPreferences("look",MODE_PRIVATE).getString("look",LOOKS[0]);
-        for(int i=0;i<LOOKS.length;i++) if(LOOKS[i].equals(chosen)) return i;
-        return 0;
-    }
-    private void showLook() {
-        int chosen=look();
-        portrait.setImageResource(LOOK_PICTURES[chosen]);
-        welcomePortrait.setImageResource(LOOK_PICTURES[chosen]);
-        for(int i=0;i<looks.getChildCount();i++) {
-            RadioButton option=(RadioButton)looks.getChildAt(i);
-            styleButton(option,false,option.isChecked());
-            option.setPadding(dp(6),dp(10),dp(6),dp(10));
-        }
     }
 
     @Override protected void onStart() {
