@@ -62,12 +62,6 @@ struct MyPip: View {
                     if delivery.pending > 0 { Button("Retry now") { Task { await delivery.refresh() } } }
                 }
                 .listRowBackground(Color("PipCard"))
-                Section {
-                    LookChoice()
-                } header: { Text("Choose your Pip") } footer: {
-                    Text("Pip looks this way on this iPhone.")
-                }
-                .listRowBackground(Color("PipCard"))
                 if let laptop {
                     Section {
                         LabeledContent("Project", value: laptop.project.isEmpty ? "No project yet" : laptop.project)
