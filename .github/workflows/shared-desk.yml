@@ -2,6 +2,8 @@ name: Shared screenshot workflow
 on:
   push:
     branches: [main, codex/s0-unify]
+    # A release tag runs every check below, then drafts the release. Path filters don't apply to tags.
+    tags: ['v*']
     paths:
       - 'Cargo.*'
       - 'crates/**'
@@ -190,3 +192,50 @@ jobs:
     uses: ./.github/workflows/installed-desk.yml
     with:
       package_run: ${{ format('{0}', github.run_id) }}
+  android:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/android-ui.yml
+  release:
+    name: Draft the Windows release
+    if: github.ref_type == 'tag'
+    needs: [desktop, installed, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag, versions and notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          git merge-base --is-ancestor HEAD origin/main || { echo "Tag a commit on main."; exit 1; }
+          test "$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)" = "$version"
+          test "$(jq -r .version apps/desktop/package.json)" = "$version"
+          grep -qx "version = \"$version\"" apps/desktop/src-tauri/Cargo.toml
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Pip-Desk-*-pc-windows-msvc
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pip-Android-debug
+          path: android
+      - name: Draft the release with the tested installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find packages -type f \( -name '*.exe' -o -name '*.msi' \) | sort)
+          test "${#files[@]}" -eq 4
+          cp android/pip-debug.apk Pip-Android.apk
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" Pip-Android.apk --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "Pip Desk ${GITHUB_REF_NAME#v} for Windows" \
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md"

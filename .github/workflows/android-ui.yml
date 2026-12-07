@@ -9,6 +9,7 @@ on:
       - 'crates/pip-link/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
