@@ -200,10 +200,14 @@ jobs:
   android:
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/android-ui.yml
+    secrets: inherit
+  iphone:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ios-sideload.yml
   release:
     name: Draft the Windows release
     if: github.ref_type == 'tag'
-    needs: [desktop, installed, android]
+    needs: [desktop, installed, android, iphone]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -232,6 +236,10 @@ jobs:
         with:
           name: Pip-Android-debug
           path: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pip-iPhone-sideload
+          path: iphone
       - name: Draft the release with the tested installers
         shell: bash
         env:
@@ -245,11 +253,12 @@ jobs:
           test "${#x64[@]}" -eq 1
           test "${#arm64[@]}" -eq 1
           test "${#msi[@]}" -eq 2
+          test -s iphone/Pip-iPhone.ipa
           # Fixed names let the website link straight to the newest installer.
           cp "${x64[0]}" Pip-Desk-Setup-x64.exe
           cp "${arm64[0]}" Pip-Desk-Setup-arm64.exe
           cp android/pip-debug.apk Pip-Android.apk
-          gh release create "$GITHUB_REF_NAME" Pip-Desk-Setup-x64.exe Pip-Desk-Setup-arm64.exe "${msi[@]}" Pip-Android.apk \
+          gh release create "$GITHUB_REF_NAME" Pip-Desk-Setup-x64.exe Pip-Desk-Setup-arm64.exe "${msi[@]}" Pip-Android.apk iphone/Pip-iPhone.ipa \
             --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "Pip Desk ${GITHUB_REF_NAME#v} for Windows" \
             --notes-file "docs/releases/$GITHUB_REF_NAME.md"

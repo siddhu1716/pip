@@ -1,0 +1,89 @@
+name: Package Pip for iPhone sideloading
+on:
+  push:
+    paths:
+      - 'mobile/ios/**'
+      - '.github/workflows/ios-sideload.yml'
+  # The release workflow attaches the .ipa to the drafted release.
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # A free Apple ID can't sign NFC Tag Reading or Family Controls, so this build replaces dock focus with a note.
+  SIDELOAD: PIP_SIDELOAD
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Run the phone checks and the Focus tab of the sideload build on an iPhone Simulator
+        working-directory: mobile/ios
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; rows=json.load(sys.stdin)["devices"]; print(next(d["udid"] for version in reversed(sorted(rows)) if ".iOS-" in version for d in rows[version] if d["name"].startswith("iPhone")))')"
+          xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/pip-test" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG $SIDELOAD" test
+      - name: Build the release app for iPhone without signing
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/pip-device" CODE_SIGNING_ALLOWED=NO "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$SIDELOAD" build
+      - name: Package Pip-iPhone.ipa
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ipa"
+          app="$work/Payload/Pip.app"
+          rm -rf "$work"
+          mkdir -p "$work/Payload"
+          cp -R "$RUNNER_TEMP/pip-device/Build/Products/Release-iphoneos/Pip.app" "$work/Payload/"
+          # The Live Activity shows only dock focus, which this build doesn't have. Without it Pip needs 2 of a free Apple ID's App IDs, not 3.
+          rm -rf "$app/PlugIns/PipIsland.appex"
+          # Sideloading tools register the app groups they find in the existing signature, then re-sign with the tester's Apple ID.
+          group="$(/usr/libexec/PlistBuddy -c 'Print :PipAppGroup' "$app/Info.plist")"
+          /usr/libexec/PlistBuddy -c 'Add :com.apple.security.application-groups array' \
+            -c "Add :com.apple.security.application-groups:0 string $group" "$work/entitlements.plist"
+          codesign -f -s - --entitlements "$work/entitlements.plist" "$app/PlugIns/SendToPip.appex"
+          codesign -f -s - --entitlements "$work/entitlements.plist" "$app"
+          (cd "$work" && zip -qry "$RUNNER_TEMP/Pip-iPhone.ipa" Payload)
+      - name: Check the .ipa has Save to Pip and the app group, without the dock's entitlements
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          check="$RUNNER_TEMP/ipa-check"
+          app="$check/Payload/Pip.app"
+          rm -rf "$check"
+          unzip -q "$RUNNER_TEMP/Pip-iPhone.ipa" -d "$check"
+          [[ -x "$app/Pip" ]] || fail "Pip-iPhone.ipa has no Payload/Pip.app."
+          [[ -x "$app/PlugIns/SendToPip.appex/SendToPip" ]] || fail "Pip-iPhone.ipa has no SendToPip.appex."
+          [[ ! -e "$app/PlugIns/PipIsland.appex" ]] || fail "Pip-iPhone.ipa still has the Live Activity."
+          grep -aq 'Focus with the Pip dock needs the App Store version of Pip.' "$app/Pip" || fail "Pip wasn't built with $SIDELOAD."
+          for bundle in "$app" "$app/PlugIns/SendToPip.appex"; do
+            name="$(basename "$bundle")"
+            entitlements="$check/$name.entitlements"
+            codesign -d --entitlements :- "$bundle" > "$entitlements"
+            cat "$entitlements"
+            [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements")" == group.app.pip.personal ]] \
+              || fail "$name isn't signed with the app group group.app.pip.personal."
+            for key in com.apple.developer.nfc.readersession.formats com.apple.developer.family-controls; do
+              if /usr/libexec/PlistBuddy -c "Print :$key" "$entitlements" > /dev/null 2>&1; then fail "$name is signed with $key."; fi
+            done
+          done
+          ls -l "$RUNNER_TEMP/Pip-iPhone.ipa"
+          unzip -l "$RUNNER_TEMP/Pip-iPhone.ipa" | grep -E '(Pip|SendToPip|Info\.plist)$|files$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pip-iPhone-sideload
+          path: ${{ runner.temp }}/Pip-iPhone.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -6,11 +6,13 @@ Pip opens on a chat with your laptop. Type a note or link, or tap **+** to take 
 
 ## Android
 
-Run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Android SDK installed. The script prints the signed debug APK path. Sideload on Android 8 or newer. **Share → Pip** sends text, URLs, PNG/JPEG images and MP4 or MOV files at once, without opening the app, and shows **Sent to Pip ✓** or that it will send when the laptop is awake. The chat's **Focus** button starts or finishes focus on the laptop when the laptop offers it.
+Testers install `Pip-Android.apk` from the latest release. It is signed with Pip's release key, so each new release installs over the previous one. The key's certificate SHA-256 is in [`android/release-cert.sha256`](android/release-cert.sha256). To build it yourself, run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Android SDK installed. Without `-KeyStore` the script signs with a local debug key and prints the APK path. Sideload on Android 8 or newer. **Share → Pip** sends text, URLs, PNG/JPEG images and MP4 or MOV files at once, without opening the app, and shows **Sent to Pip ✓** or that it will send when the laptop is awake. The chat's **Focus** button starts or finishes focus on the laptop when the laptop offers it.
 
 ## iPhone
 
 Use iOS 17 or later. Without a Mac, GitHub can build, sign and send Pip to TestFlight from your Apple Developer account. [TestFlight setup](../docs/ios-testflight.md)
+
+Testers without TestFlight can install `Pip-iPhone.ipa` from the latest release with a free Apple ID and Sideloadly on Windows. That build has no dock focus or Live Activity, and it has to be refreshed every 7 days. [Sideloading guide](../docs/iphone-sideload.md)
 
 To build on a Mac instead, install full Xcode with the iOS SDK and XcodeGen on the signing Mac. In `mobile/ios`, run `xcodegen generate` and open `Pip.xcodeproj`. Select your signing team and unique `PIP_BUNDLE`. Register the matching app group for Pip and Save to Pip. Enable Family Controls and NFC Tag Reading on the app. For distribution, request the Family Controls distribution entitlement from Apple. [Apple entitlement guide](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement)
 

@@ -107,8 +107,7 @@ struct ChatHistory {
     let root: URL
 
     static func shared() throws -> Self {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String,
-              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
+        guard let container = Bridge.container else {
             throw PhoneError.message("Pip’s shared storage is unavailable. Check the app group on this build.")
         }
         return Self(root: container.appendingPathComponent("PhoneChat", isDirectory: true))
