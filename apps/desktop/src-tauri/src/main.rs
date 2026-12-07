@@ -15,6 +15,7 @@ mod companion;
 mod continuity;
 mod gmail;
 mod learnkit;
+mod local_model;
 mod phone_link;
 mod provider_watch;
 mod router;
@@ -278,6 +279,8 @@ fn main() {
             app.manage(phone_link::PhoneLink::default());
             phone_link::resume(app.handle().clone());
             app.manage(whisper::SpeechWorkers::default());
+            app.manage(local_model::LocalModel::default());
+            local_model::start_when_installed(app.handle().clone());
             app.manage(sessions::Sessions::new(
                 &profile,
                 &app.path().resource_dir()?,
@@ -307,6 +310,9 @@ fn main() {
             assistant_setup::save_cloud_key,
             assistant_setup::forget_cloud_key,
             assistant_setup::answer_cloud_question,
+            local_model::local_model_state,
+            local_model::install_local_model,
+            local_model::start_local_model,
             continuity::phone_brief,
             gmail::gmail_connected,
             gmail::connect_gmail,
@@ -361,8 +367,14 @@ fn main() {
             whisper::install_command_speech,
             windows::synthesize_reply,
         ])
-        .run(tauri::generate_context!())
-        .expect("open Pip Desk");
+        .build(tauri::generate_context!())
+        .expect("open Pip Desk")
+        .run(|app, event| {
+            // Pip's local model runs only while the Desk is open.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<local_model::LocalModel>().stop();
+            }
+        });
 }
 
 #[cfg(test)]
