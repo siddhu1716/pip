@@ -221,15 +221,7 @@ def serving():
         return False
 
 
-def start(root):
-    if serving():
-        print(f"Pip's local model is ready at http://{ADDRESS}:{PORT}/v1")
-        return
-    with socket.socket() as probe:
-        if probe.connect_ex((ADDRESS, PORT)) == 0:
-            raise RuntimeError(
-                f"Port {PORT} is already in use. Check the process using that port."
-            )
+def server_args(root):
     # The default kernels in this CPU build emitted repeated tokens with these
     # weights on an i5-1345U. This configuration passed text and visual prompts.
     args = [
@@ -263,6 +255,19 @@ def start(root):
     ]
     if sys.platform == "darwin":
         args.append("--no-warmup")
+    return args
+
+
+def start(root):
+    if serving():
+        print(f"Pip's local model is ready at http://{ADDRESS}:{PORT}/v1")
+        return
+    with socket.socket() as probe:
+        if probe.connect_ex((ADDRESS, PORT)) == 0:
+            raise RuntimeError(
+                f"Port {PORT} is already in use. Check the process using that port."
+            )
+    args = server_args(root)
     with (root / "server-startup.log").open("wb") as log:
         proc = subprocess.Popen(
             args,
@@ -304,11 +309,22 @@ def main():
         action="store_true",
         help="recheck hashes and restore the executable",
     )
+    mode.add_argument(
+        "--command",
+        action="store_true",
+        help="print the server command of the installed model as JSON, without starting it",
+    )
     args = parser.parse_args()
     if sys.platform != "darwin" and (os.name != "nt" or platform.machine().lower() not in ("amd64", "x86_64")):
         parser.error("This pinned build supports 64-bit Intel/AMD Windows.")
 
     root = data_dir()
+    if args.command:
+        # Pip Desk runs the server itself so it can stop it when the Desk quits.
+        if not installed(root):
+            raise RuntimeError("Install the model first with python scripts/setup_local.py --start")
+        print(json.dumps(server_args(root)))
+        return
     root.mkdir(parents=True, exist_ok=True)
     # Serialize installers and startups without recording user inputs.
     with (root / "setup.lock").open("a+b") as lock:
