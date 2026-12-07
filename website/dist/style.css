@@ -116,7 +116,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .code b { color: var(--pip-pear); font-weight: 600; }
 .code .err { color: #ffb4a6; }
 .reel-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 9 / 11; border-radius: 9px; background: linear-gradient(160deg, #2f6b42, #163b34 55%, #d9f493 160%); }
-.play { width: 0; height: 0; border-block: 9px solid transparent; border-left: 14px solid #fffef9; margin-left: 4px; }
+.play-icon { width: 0; height: 0; border-block: 9px solid transparent; border-left: 14px solid #fffef9; margin-left: 4px; }
 .slide svg, .notebook svg { width: 100%; }
 .slide path { fill: none; stroke: var(--display-accent); stroke-width: 3; stroke-linecap: round; }
 .slide circle { fill: var(--pip-pear); stroke: var(--pip-pine); stroke-width: 2; }
