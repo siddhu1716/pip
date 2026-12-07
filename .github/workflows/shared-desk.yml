@@ -238,9 +238,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find packages -type f \( -name '*.exe' -o -name '*.msi' \) | sort)
-          test "${#files[@]}" -eq 4
+          shopt -s nullglob
+          x64=(packages/*_x64-setup.exe)
+          arm64=(packages/*_arm64-setup.exe)
+          msi=(packages/*.msi)
+          test "${#x64[@]}" -eq 1
+          test "${#arm64[@]}" -eq 1
+          test "${#msi[@]}" -eq 2
+          # Fixed names let the website link straight to the newest installer.
+          cp "${x64[0]}" Pip-Desk-Setup-x64.exe
+          cp "${arm64[0]}" Pip-Desk-Setup-arm64.exe
           cp android/pip-debug.apk Pip-Android.apk
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" Pip-Android.apk --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" Pip-Desk-Setup-x64.exe Pip-Desk-Setup-arm64.exe "${msi[@]}" Pip-Android.apk \
+            --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "Pip Desk ${GITHUB_REF_NAME#v} for Windows" \
             --notes-file "docs/releases/$GITHUB_REF_NAME.md"

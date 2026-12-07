@@ -4,6 +4,12 @@
 2. Add the user-facing notes as `docs/releases/v<version>.md` and merge both changes into `main`.
 3. Tag that commit on `main` and push the tag: `git tag v<version>` and `git push origin v<version>`.
 
-The tag starts the [shared Desk workflow](../../.github/workflows/shared-desk.yml). It runs the full Windows and Mac build and tests, installs each Windows package and runs the Android emulator check. Only when everything passes does it create a **draft** release. The draft contains the four Windows installers (x64 and ARM64, NSIS and MSI), `Pip-Android.apk` and the notes file. Review the draft, then publish it. The website's download button opens the latest published release.
+The tag starts the [shared Desk workflow](../../.github/workflows/shared-desk.yml). It runs the full Windows and Mac build and tests, installs each Windows package and runs the Android emulator check. Only when everything passes does it create a **draft** release with the notes file and these files:
+
+- `Pip-Desk-Setup-x64.exe` and `Pip-Desk-Setup-arm64.exe`, the installers. Their names never change, so the website's buttons download them straight from the latest published release.
+- The x64 and ARM64 MSI packages, named with the version.
+- `Pip-Android.apk`, which the website also downloads directly.
+
+Review the draft, then publish it with **Set as the latest release**. Don't create the release with GitHub's **Draft a new release** button. That makes a second, empty release for the same tag.
 
 The workflow stops if the tag isn't on `main`, if a manifest has a different version or if the notes file is missing. The Windows installers aren't code-signed yet.
