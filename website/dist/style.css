@@ -10,6 +10,7 @@
   --soft-line: color-mix(in srgb, var(--pip-line) 65%, transparent);
   --shadow: 0 1px 2px rgb(25 51 44 / .05), 0 12px 32px -8px rgb(25 51 44 / .14);
   --error: #a33a2b;
+  --rb-head: var(--pip-pine); --rb-screen: #0b1d18; --av-shadow: var(--pip-ink); --av-shadow-opacity: .08;
   --serif: "DM Serif", Georgia, serif;
   --sans: "DM Sans", system-ui, sans-serif;
   color-scheme: light dark;
@@ -17,14 +18,25 @@
   color: var(--pip-ink);
   background: var(--pip-paper);
 }
+/* Dark follows the system unless the visitor picks light or dark. The two dark blocks must match. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --pip-paper: #111e1a; --pip-card: #1c2c26; --pip-ink: #e8f1e3; --pip-muted: #b0c2b4; --pip-line: #455d50;
     --accent: var(--pip-pear); --on-accent: var(--pip-pine); --display-accent: #c6e59b;
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 14px 36px -10px rgb(0 0 0 / .55);
     --error: #ffb4a6;
+    --rb-head: #24493f; --rb-screen: #0a1814; --av-shadow: #000; --av-shadow-opacity: .35;
   }
 }
+:root[data-theme="dark"] {
+  --pip-paper: #111e1a; --pip-card: #1c2c26; --pip-ink: #e8f1e3; --pip-muted: #b0c2b4; --pip-line: #455d50;
+  --accent: var(--pip-pear); --on-accent: var(--pip-pine); --display-accent: #c6e59b;
+  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 14px 36px -10px rgb(0 0 0 / .55);
+  --error: #ffb4a6;
+  --rb-head: #24493f; --rb-screen: #0a1814; --av-shadow: #000; --av-shadow-opacity: .35;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -55,6 +67,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .top nav { display: flex; align-items: center; gap: clamp(8px, 2vw, 22px); }
 .quiet-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--pip-muted); font-size: .92rem; font-weight: 600; text-decoration: none; }
 .quiet-link:hover { color: var(--pip-ink); }
+.theme-toggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--soft-line); border-radius: 50%; background: var(--pip-card); color: var(--pip-ink); }
+.theme-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .sun, .theme-toggle[aria-pressed="true"] .moon { display: none; }
+.theme-toggle[aria-pressed="true"] .sun { display: block; }
 
 .pill { display: inline-flex; align-items: center; gap: 14px; min-height: 52px; padding: 7px 7px 7px 24px; border: 1px solid var(--soft-line); border-radius: 999px; background: var(--pip-card); box-shadow: var(--shadow); font-size: 1.05rem; font-weight: 650; text-decoration: none; transition: transform .2s, box-shadow .2s; }
 .pill:hover { transform: translateY(-2px); }
@@ -77,7 +93,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .avatar-stage { position: relative; width: clamp(150px, 15vw, 200px); aspect-ratio: 1; }
 .avatar { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-.av-shadow { fill: var(--pip-ink); opacity: .08; }
+.av-shadow { fill: var(--av-shadow); opacity: var(--av-shadow-opacity); }
 .av-body { fill: #a9d470; }
 .av-leaf { fill: #2f6b42; }
 .av-leaf-light { fill: #63a84d; }
@@ -86,19 +102,14 @@ kbd { padding: 1px 6px; border: 1px solid var(--pip-line); border-radius: 6px; b
 .av-mouth, .happy-eyes path { fill: none; stroke: #15241e; stroke-width: 3.4; stroke-linecap: round; }
 .av-look { transform: translate(calc(var(--lx, 0) * 5px), calc(var(--ly, 0) * 4px)); transition: transform .35s ease-out; }
 .av-blink { transform-box: fill-box; transform-origin: center; }
-.rb-head { fill: var(--pip-pine); }
-.rb-screen { fill: #0b1d18; }
+.rb-head { fill: var(--rb-head); }
+.rb-screen { fill: var(--rb-screen); }
 .rb-neck, .rb-base { fill: var(--pip-line); }
 .rb-eye { fill: var(--pip-pear); filter: drop-shadow(0 0 5px rgb(217 244 147 / .7)); }
 .happy-eyes { display: none; }
 .happy-eyes path { stroke: var(--pip-pear); stroke-width: 6; }
 .happy .av-blink { display: none; }
 .happy .happy-eyes { display: inline; }
-@media (prefers-color-scheme: dark) {
-  .rb-head { fill: #24493f; }
-  .rb-screen { fill: #0a1814; }
-  .av-shadow { fill: #000; opacity: .35; }
-}
 
 
 .collage { position: absolute; inset: 0; pointer-events: none; }

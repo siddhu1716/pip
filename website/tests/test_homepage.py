@@ -229,6 +229,43 @@ class HomepageTest(unittest.TestCase):
         focus.get_by_role("button", name="Wave at Pip").click()
         expect(focus.get_by_role("status")).to_have_text("Pip waves back.")
 
+    def test_visitors_choose_light_or_dark(self):
+        paper = lambda page: page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+        tokens = """() => { const s = getComputedStyle(document.documentElement);
+            return ['--pip-paper','--pip-card','--pip-ink','--pip-muted','--pip-line','--accent','--on-accent',
+                    '--display-accent','--shadow','--error','--rb-head','--rb-screen','--av-shadow','--av-shadow-opacity']
+                   .map(name => s.getPropertyValue(name).trim()); }"""
+        system_dark = self.open(color_scheme="dark")
+        system_dark.goto(self.url)
+        night = system_dark.evaluate(tokens)
+        self.assertEqual(paper(system_dark), "rgb(17, 30, 26)")
+        toggle = system_dark.get_by_role("banner").get_by_role("button", name="Dark mode")
+        expect(toggle).to_have_attribute("aria-pressed", "true")
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-pressed", "false")
+        self.assertEqual(paper(system_dark), "rgb(246, 246, 239)")
+        # The choice holds on the next visit.
+        system_dark.reload()
+        self.assertEqual(paper(system_dark), "rgb(246, 246, 239)")
+        expect(system_dark.get_by_role("button", name="Dark mode")).to_have_attribute("aria-pressed", "false")
+        # Choosing dark on a light system looks exactly like the system's dark mode.
+        for width in (390, 1440):
+            with self.subTest(width=width):
+                page = self.open(color_scheme="light", viewport={"width": width, "height": 900})
+                page.goto(self.url)
+                self.assertEqual(paper(page), "rgb(246, 246, 239)")
+                button = page.get_by_role("banner").get_by_role("button", name="Dark mode")
+                expect(button).to_be_visible()
+                button.click()
+                expect(button).to_have_attribute("aria-pressed", "true")
+                self.assertEqual(page.evaluate(tokens), night)
+                self.assertEqual(page.locator('meta[name="theme-color"]').first.get_attribute("content"), "#111e1a")
+        # Without JavaScript the page follows the system and offers no switch.
+        page = self.open(java_script_enabled=False, color_scheme="dark")
+        page.goto(self.url)
+        self.assertEqual(paper(page), "rgb(17, 30, 26)")
+        expect(page.get_by_role("button", name="Dark mode")).to_be_hidden()
+
     def test_questions_open_from_the_keyboard(self):
         page = self.open(viewport={"width": 768, "height": 900})
         page.goto(self.url)
