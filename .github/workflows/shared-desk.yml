@@ -200,6 +200,7 @@ jobs:
   android:
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/android-ui.yml
+    secrets: inherit
   release:
     name: Draft the Windows release
     if: github.ref_type == 'tag'

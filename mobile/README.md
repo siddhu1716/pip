@@ -6,7 +6,7 @@ Pip opens on a chat with your laptop. Type a note or link, or tap **+** to take 
 
 ## Android
 
-Run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Android SDK installed. The script prints the signed debug APK path. Sideload on Android 8 or newer. **Share → Pip** sends text, URLs, PNG/JPEG images and MP4 or MOV files at once, without opening the app, and shows **Sent to Pip ✓** or that it will send when the laptop is awake. The chat's **Focus** button starts or finishes focus on the laptop when the laptop offers it.
+Testers install `Pip-Android.apk` from the latest release. It is signed with Pip's release key, so each new release installs over the previous one. The key's certificate SHA-256 is in [`android/release-cert.sha256`](android/release-cert.sha256). To build it yourself, run `mobile/android/build.ps1` in PowerShell with a JDK 17 or newer and the Android SDK installed. Without `-KeyStore` the script signs with a local debug key and prints the APK path. Sideload on Android 8 or newer. **Share → Pip** sends text, URLs, PNG/JPEG images and MP4 or MOV files at once, without opening the app, and shows **Sent to Pip ✓** or that it will send when the laptop is awake. The chat's **Focus** button starts or finishes focus on the laptop when the laptop offers it.
 
 ## iPhone
 
