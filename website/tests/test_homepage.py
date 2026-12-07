@@ -159,6 +159,20 @@ class HomepageTest(unittest.TestCase):
                         expect(section.get_by_text(text).first).to_be_visible()
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
+    def test_the_three_moves_fill_their_cards_once_they_play(self):
+        for width in (390, 1440):
+            with self.subTest(width=width):
+                page = self.open(viewport={"width": width, "height": 900})
+                page.goto(self.url)
+                for step in page.locator("#how .step").all():
+                    visual = step.locator(".step-visual")
+                    center(visual)
+                    if visual.evaluate("v => v.matches('.circle-demo, .find')"):
+                        expect(visual).to_have_class(re.compile(r"\bplay\b"))
+                    self.assertGreater(visual.bounding_box()["width"], step.bounding_box()["width"] * .95)
+                lasso = page.get_by_role("img", name="Circle to ask demo")
+                self.assertGreater(lasso.bounding_box()["width"], width * .2)
+
     def test_pip_is_the_only_character(self):
         page = self.open(viewport={"width": 1440, "height": 900})
         page.goto(self.url)
