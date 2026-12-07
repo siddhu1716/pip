@@ -22,6 +22,7 @@ import SwiftUI
     init() {
         do {
             record = try file.load()
+            #if !PIP_SIDELOAD
             // An older Pip could leave shields without a matching dock record.
             if !FileManager.default.fileExists(atPath: file.url.path),
                store.shield.applications != nil || store.shield.applicationCategories != nil || store.shield.webDomains != nil {
@@ -29,6 +30,7 @@ import SwiftUI
                 legacy.session = DockSession(id: UUID(), dock: nil, choice: Bridge.defaults.data(forKey: "selection") ?? Data(), start: Date())
                 try commit(legacy)
             }
+            #endif
             reconcile()
         } catch { storageFailed = true; message = "Focus storage is unavailable. Unlock this iPhone and reopen Pip, or use lost-dock recovery." }
     }
@@ -62,6 +64,9 @@ import SwiftUI
     }
 
     func reconcile() {
+        #if PIP_SIDELOAD
+        // Without the Screen Time entitlement a sideloaded build never starts phone focus, so it leaves shields alone.
+        #else
         guard !storageFailed else { return }
         selectionUnavailable = false
         switch record.shields(approved: AuthorizationCenter.shared.authorizationStatus == .approved) {
@@ -84,6 +89,7 @@ import SwiftUI
                 _ = try? Activity.request(attributes: PipFocus(title: "Phone focus"), content: .init(state: .init(start: session.start), staleDate: nil))
             }
         }
+        #endif
     }
 
     private func endActivities() {

@@ -12,7 +12,11 @@ import AppIntents
         WindowGroup {
             TabView(selection: $tab) {
                 PipChat(settings: $settings).tabItem { Label("Pip", systemImage: "bubble.left.and.bubble.right") }.tag("chat")
+                #if PIP_SIDELOAD
+                SideloadFocus().tabItem { Label("Focus", systemImage: "moon.fill") }.tag("focus")
+                #else
                 DockView().tabItem { Label("Focus", systemImage: "moon.fill") }.tag("focus")
+                #endif
             }
             .tint(Color("PipAccent"))
             .environmentObject(focus)
@@ -49,6 +53,20 @@ import AppIntents
     }
 }
 
+#if PIP_SIDELOAD
+/// A build sideloaded with a free Apple ID can't have the NFC and Screen Time entitlements that dock focus needs.
+struct SideloadFocus: View {
+    var body: some View {
+        NavigationStack {
+            Form {
+                Text("Focus with the Pip dock needs the App Store version of Pip.").listRowBackground(Color("PipCard"))
+            }
+            .pipSurface()
+            .navigationTitle("Phone focus")
+        }
+    }
+}
+#else
 struct ScanDockIntent: AppIntent {
     static var title: LocalizedStringResource = "Scan Pip Dock"
     static var openAppWhenRun = true
@@ -62,6 +80,7 @@ struct PipShortcuts: AppShortcutsProvider {
         AppShortcut(intent: ScanDockIntent(), phrases: ["Scan my \(.applicationName) dock"], shortTitle: "Scan Pip dock", systemImageName: "wave.3.right")
     }
 }
+#endif
 
 struct DockView: View {
     @EnvironmentObject var focus: PhoneFocus
