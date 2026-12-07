@@ -1,0 +1,90 @@
+name: Send Pip for iPhone to TestFlight
+on:
+  # A change to this workflow checks that the release build compiles. Uploads only start by hand.
+  push:
+    paths: ['.github/workflows/ios-testflight.yml']
+  workflow_dispatch:
+    inputs:
+      screen_time:
+        description: Include Screen Time app blocking. Apple must have approved Family Controls for distribution.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    # App Store Connect accepts builds from Xcode 26 or later.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TEAM: ${{ vars.APPLE_TEAM_ID }}
+      BUNDLE: ${{ vars.IOS_BUNDLE_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      KEY: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the Apple account settings
+        id: apple
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$TEAM" ]] || missing+=("variable APPLE_TEAM_ID")
+          [[ -n "$BUNDLE" ]] || missing+=("variable IOS_BUNDLE_ID")
+          [[ -n "$KEY_ID" ]] || missing+=("secret ASC_KEY_ID")
+          [[ -n "$ISSUER" ]] || missing+=("secret ASC_ISSUER_ID")
+          [[ -n "$KEY" ]] || missing+=("secret ASC_KEY_P8")
+          if (( ${#missing[@]} )); then
+            printf 'Missing: %s\n' "${missing[@]}"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Generate the Xcode project
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Leave out Screen Time until Apple approves it
+        if: ${{ !inputs.screen_time }}
+        working-directory: mobile/ios
+        run: /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.family-controls' App/Pip.entitlements
+      - name: Build the release app without signing
+        if: steps.apple.outputs.ready != 'true'
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/pip-release" CODE_SIGNING_ALLOWED=NO build
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "The release build compiles. Add the Apple account settings in docs/ios-testflight.md to upload it."
+            exit 1
+          fi
+      - name: Archive, sign and upload to TestFlight
+        if: steps.apple.outputs.ready == 'true'
+        working-directory: mobile/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$KEY" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -project Pip.xcodeproj -scheme Pip -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Pip.xcarchive" "${auth[@]}" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic PIP_BUNDLE="$BUNDLE" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' \
+            -c 'Add :destination string upload' -c "Add :teamID string $TEAM" \
+            -c 'Add :signingStyle string automatic' -c 'Add :manageAppVersionAndBuildNumber bool false' \
+            "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pip.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" "${auth[@]}"
+          echo "Uploaded build $GITHUB_RUN_NUMBER. It appears in TestFlight after Apple finishes processing it."
