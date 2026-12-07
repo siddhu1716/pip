@@ -25,6 +25,27 @@ for (const link of document.querySelectorAll("[data-download]")) {
     link.href = LATEST;
   }
 }
+// Light or dark: the visitor's choice if they made one, otherwise their system's.
+const root = document.documentElement;
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const themeToggle = document.querySelector(".theme-toggle");
+function showTheme() {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : systemDark.matches;
+  themeToggle.setAttribute("aria-pressed", String(dark));
+  if (root.dataset.theme) {
+    const paper = getComputedStyle(root).getPropertyValue("--pip-paper").trim();
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = paper;
+  }
+}
+themeToggle.hidden = false;
+themeToggle.addEventListener("click", () => {
+  root.dataset.theme = themeToggle.getAttribute("aria-pressed") === "true" ? "light" : "dark";
+  try { localStorage.setItem("pip-theme", root.dataset.theme); } catch {}
+  showTheme();
+});
+systemDark.addEventListener("change", showTheme);
+showTheme();
+
 if (kind === "mac") note.textContent = "Pip Desk for Mac is in testing. The Windows preview is ready now.";
 if (kind === "phone") note.textContent = "Pip Desk runs on your computer. Send yourself the link.";
 
