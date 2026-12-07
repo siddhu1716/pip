@@ -3,8 +3,31 @@ import Foundation
 import Security
 
 enum Bridge {
-    static var group: String { Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String ?? "group.app.pip.personal" }
+    /// The app group Pip and Save to Pip share. A sideloading tool re-signs Pip with a group unique to the tester's Apple ID
+    /// but leaves Info.plist as built, so the bundle's provisioning profile names the group when Info.plist's has no container.
+    static let group = Bridge.appGroup(
+        named: Bundle.main.object(forInfoDictionaryKey: "PipAppGroup") as? String ?? "group.app.pip.personal",
+        profile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) },
+        hasContainer: { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil })
+    /// The folder Pip and Save to Pip share, if this build has its app group.
+    static var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
     static var defaults: UserDefaults { UserDefaults(suiteName: group)! }
+
+    /// The named group, unless a provisioning profile is present and the named group has no container.
+    /// Then the profile's first group that has one.
+    static func appGroup(named: String, profile: Data?, hasContainer: (String) -> Bool) -> String {
+        guard let profile, !hasContainer(named) else { return named }
+        return appGroups(inProfile: profile).first(where: hasContainer) ?? named
+    }
+
+    /// The app groups an embedded.mobileprovision grants. Its property list sits inside a signed CMS envelope.
+    static func appGroups(inProfile data: Data) -> [String] {
+        guard let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(from: data[start.lowerBound..<end.upperBound], format: nil),
+              let entitlements = (plist as? [String: Any])?["Entitlements"] as? [String: Any] else { return [] }
+        return entitlements["com.apple.security.application-groups"] as? [String] ?? []
+    }
     /// The background refresh that sends waiting captures. The app runs it, and Save to Pip can schedule it.
     static var deliveryTask: String { Bundle.main.object(forInfoDictionaryKey: "PipDeliveryTask") as? String ?? "app.pip.personal.delivery" }
     static let store: any PairingStore = KeychainPairingStore()
