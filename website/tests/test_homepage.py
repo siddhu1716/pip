@@ -11,6 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 RELEASES = "https://github.com/siddhu1716/pip/releases"
 LATEST = RELEASES + "/latest"
+SETUP_X64 = LATEST + "/download/Pip-Desk-Setup-x64.exe"
+SETUP_ARM64 = LATEST + "/download/Pip-Desk-Setup-arm64.exe"
+ANDROID_APK = LATEST + "/download/Pip-Android.apk"
 HERO = "Send it to Pip. Pick it up later."
 FINAL = "Your desk, with a memory."
 WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
@@ -73,7 +76,7 @@ class HomepageTest(unittest.TestCase):
 
     def test_the_download_matches_the_visitors_computer(self):
         for name, agent, label, href in [
-            ("Windows", WINDOWS, "Download for Windows", LATEST),
+            ("Windows", WINDOWS, "Download for Windows", SETUP_X64),
             ("Mac", MAC, "Follow the Mac preview", RELEASES),
         ]:
             with self.subTest(name):
@@ -117,7 +120,7 @@ class HomepageTest(unittest.TestCase):
         expect(hero.get_by_role("heading", name=HERO, level=1)).to_be_visible()
         expect(hero.get_by_role("img", name="Pip", exact=True)).to_be_visible()
         expect(page.locator("#get-pip")).to_have_text("Download for Windows")
-        expect(page.locator("#get-pip")).to_have_attribute("href", LATEST)
+        expect(page.locator("#get-pip")).to_have_attribute("href", SETUP_X64)
         for title, copy in STEPS.items():
             step = page.locator(".step").filter(has=page.get_by_role("heading", name=title, level=3))
             for text in copy:
@@ -129,7 +132,7 @@ class HomepageTest(unittest.TestCase):
         # Scroll reveals are an enhancement, so nothing may start hidden.
         for block in page.locator("[data-reveal]").all():
             expect(block).to_have_css("opacity", "1")
-        expect(page.get_by_role("link", name="Browse Android builds")).to_have_attribute("href", re.compile("/workflows/"))
+        expect(page.get_by_role("link", name="Download Android preview")).to_have_attribute("href", ANDROID_APK)
 
     def test_the_story_reads_well_at_every_width(self):
         for width in (360, 768, 1440):
@@ -287,20 +290,16 @@ class HomepageTest(unittest.TestCase):
         reel = page.locator("details").filter(has_text="Can Pip find something said inside a reel?")
         expect(reel.locator("p")).to_contain_text("Not yet.")
 
-    def test_android_preview_falls_back_when_its_build_expires(self):
-        for date, available in [("2026-12-06T12:00:00Z", True), ("2027-03-07T12:00:00Z", False)]:
-            with self.subTest(date=date):
-                page = self.open()
-                page.clock.set_fixed_time(date)
-                page.goto(self.url)
-                link = page.locator("a[data-artifact]")
-                expect(link).to_have_count(1)
-                if available:
-                    expect(link).to_have_text("Download Android preview")
-                    expect(link).to_have_attribute("href", re.compile("/artifacts/"))
-                else:
-                    expect(link).to_have_text("Browse Android builds")
-                    expect(link).to_have_attribute("href", re.compile("/workflows/"))
+    def test_downloads_start_straight_from_the_latest_release(self):
+        page = self.open(user_agent=WINDOWS, viewport={"width": 1440, "height": 900})
+        page.goto(self.url)
+        hero = page.get_by_role("region", name=HERO)
+        expect(hero.get_by_role("link", name="Windows on Arm")).to_have_attribute("href", SETUP_ARM64)
+        start = page.get_by_role("region", name="Start in three steps.")
+        expect(start.get_by_role("link", name="Download for Windows")).to_have_attribute("href", SETUP_X64)
+        expect(start.get_by_role("link", name="Windows on Arm")).to_have_attribute("href", SETUP_ARM64)
+        expect(start.get_by_role("link", name="Download Android preview")).to_have_attribute("href", ANDROID_APK)
+        expect(page.get_by_text("may ask you to sign in")).to_have_count(0)
 
     def test_every_request_stays_on_this_server(self):
         for width in (360, 768, 1440):

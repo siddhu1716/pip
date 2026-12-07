@@ -313,7 +313,6 @@ mark { border-radius: 3px; background: var(--pip-pear); color: var(--pip-pine); 
 .platforms article { display: grid; align-content: start; gap: 8px; padding: 22px; border-top: 1px solid var(--pip-line); }
 .platforms p { color: var(--pip-muted); }
 .platforms .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.small-print { color: var(--pip-muted); font-size: .85rem; }
 
 /* Questions. */
 .faq { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 72px); padding-block: clamp(80px, 11vw, 140px); }

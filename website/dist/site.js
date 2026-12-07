@@ -1,4 +1,4 @@
-const LATEST = "https://github.com/siddhu1716/pip/releases/latest";
+const SETUP_X64 = "https://github.com/siddhu1716/pip/releases/latest/download/Pip-Desk-Setup-x64.exe";
 const RELEASES = "https://github.com/siddhu1716/pip/releases";
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -22,7 +22,7 @@ for (const link of document.querySelectorAll("[data-download]")) {
     link.setAttribute("role", "button");
     link.addEventListener("click", sendToComputer);
   } else {
-    link.href = LATEST;
+    link.href = SETUP_X64;
   }
 }
 // Light or dark: the visitor's choice if they made one, otherwise their system's.
@@ -62,14 +62,6 @@ async function sendToComputer(event) {
     }
   } catch (error) {
     if (error && error.name !== "AbortError") note.textContent = "Open this page on your computer to download Pip Desk.";
-  }
-}
-
-// GitHub expires workflow artifacts. The HTML always links to the build history.
-for (const link of document.querySelectorAll("a[data-artifact]")) {
-  if (Date.now() < Date.parse(link.dataset.until)) {
-    link.href = link.dataset.artifact;
-    link.textContent = link.dataset.label;
   }
 }
 
