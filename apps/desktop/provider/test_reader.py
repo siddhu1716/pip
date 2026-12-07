@@ -203,3 +203,61 @@ class ClaudeStatusFiles(unittest.TestCase):
         child = subprocess.Popen([sys.executable, "-c", "pass"])
         child.wait()
         self.assertFalse(reader.process_alive(child.pid))
+
+
+# A stand-in for `codex app-server`. Like older Codex releases, it rejects the parameters newer ones accept.
+FAKE_CODEX = r'''
+import json, sys
+log = open(sys.argv[1], "a")
+for line in sys.stdin:
+    message = json.loads(line)
+    method, ident, params = message.get("method"), message.get("id"), message.get("params")
+    log.write(method + "\n"); log.flush()
+    if ident is None:
+        continue
+    if method == "initialize":
+        result = {}
+    elif method == "thread/list":
+        data = [] if params.get("archived") else [{"id": "aba214c1-f9c2-4c8f-bdea-f48a4316f601", "name": "Add retry",
+                 "cwd": "C:/work/pip-link", "status": {"type": "idle"}, "updatedAt": 1800000000}]
+        result = {"data": data, "nextCursor": None}
+    elif method == "account/rateLimits/read" and params:
+        print(json.dumps({"id": ident, "error": {"code": -32602, "message": "unknown field"}}), flush=True)
+        continue
+    elif method == "account/rateLimits/read":
+        result = {"rateLimits": {"primary": {"usedPercent": 82, "windowDurationMins": 300, "resetsAt": 1800003600}}}
+    print(json.dumps({"id": ident, "result": result}), flush=True)
+'''
+
+
+class CodexLimits(unittest.TestCase):
+    def test_limits_name_their_window_and_when_they_reset(self):
+        result = {"rateLimits": {
+            "primary": {"usedPercent": 82.4, "windowDurationMins": 300, "resetsAt": 1800000000},
+            "secondary": {"usedPercent": 31, "windowDurationMins": 10080, "resetsAt": 1800400000},
+        }}
+        self.assertEqual(reader.codex_limits(result), [
+            {"label": "5-hour", "used_percent": 82.4, "resets_at": 1800000000, "window_minutes": 300},
+            {"label": "Weekly", "used_percent": 31, "resets_at": 1800400000, "window_minutes": 10080},
+        ])
+        # Codex's own entry wins over the general one. A window without a reset time still counts.
+        both = {"rateLimitsByLimitId": {"codex": {"primary": {"usedPercent": 5, "windowDurationMins": 2880}}}, **result}
+        self.assertEqual(reader.codex_limits(both),
+                         [{"label": "2-day", "used_percent": 5, "resets_at": 0, "window_minutes": 2880}])
+        for unusable in ({}, {"rateLimits": None}, {"rateLimits": {"primary": {"usedPercent": "lots"}}},
+                         {"rateLimits": {"primary": {"usedPercent": float("nan")}}},
+                         {"rateLimits": {"primary": {"usedPercent": True}}}):
+            self.assertEqual(reader.codex_limits(unusable), [])
+
+    def test_the_codex_runtime_reports_limits_only_when_asked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "methods.txt"
+            command = [sys.executable, "-c", FAKE_CODEX, str(log)]
+            found = []
+            rows = reader.codex_pages(command, on_limits=found.append)
+            self.assertEqual([(r["title"], r["status"]) for r in rows], [("Add retry", "idle")])
+            self.assertEqual(found, [[{"label": "5-hour", "used_percent": 82, "resets_at": 1800003600, "window_minutes": 300}]])
+            log.unlink()
+            rows = reader.codex_pages(command)
+            self.assertEqual(len(rows), 1)
+            self.assertNotIn("account/rateLimits/read", log.read_text())

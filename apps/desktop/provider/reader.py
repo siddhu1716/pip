@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from contextlib import closing
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -406,7 +407,36 @@ def codex_status(s):
     return {"idle": "idle", "systemError": "failed"}.get(kind, "unknown")
 
 
-def codex_pages(command):
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def codex_limits(result):
+    """Codex's usage windows: how much is used and when each resets. Plan and credit details stay out."""
+    if not isinstance(result, dict):
+        return []
+    by_id = result.get("rateLimitsByLimitId")
+    rate = by_id.get("codex") if isinstance(by_id, dict) else None
+    if not isinstance(rate, dict):
+        rate = result.get("rateLimits")
+    if not isinstance(rate, dict):
+        return []
+    limits = []
+    for key in ("primary", "secondary"):
+        window = rate.get(key)
+        if not isinstance(window, dict) or not number(window.get("usedPercent")):
+            continue
+        minutes, reset = window.get("windowDurationMins"), window.get("resetsAt")
+        minutes = int(minutes) if number(minutes) and 0 < minutes <= 525600 else 0
+        reset = int(reset) if number(reset) and 0 <= reset <= 253402300799 else 0
+        label = {300: "5-hour", 10080: "Weekly"}.get(minutes) or (
+            f"{minutes / 1440:g}-day" if minutes >= 1440 else f"{minutes / 60:g}-hour" if minutes else key.title()
+        )
+        limits.append(dict(label=label, used_percent=max(0, window["usedPercent"]), resets_at=reset, window_minutes=minutes))
+    return limits
+
+
+def codex_pages(command, on_limits=None):
     proc = subprocess.Popen(
         command,
         stdin=subprocess.PIPE,
@@ -512,6 +542,14 @@ def codex_pages(command):
                 if cursor in seen:
                     raise RuntimeError("Codex repeated a page")
                 seen.add(cursor)
+        if on_limits:
+            # Older Codex releases take no parameters. A missing or failed read leaves the sessions intact.
+            for params in ({"excludeResetCreditDetails": True, "supportsLunaReserve": False}, {}):
+                try:
+                    on_limits(codex_limits(call("account/rateLimits/read", params)))
+                    break
+                except (RuntimeError, TimeoutError, queue.Empty):
+                    continue
         return rows
     finally:
         try:
@@ -529,12 +567,12 @@ def codex_pages(command):
         proc.stdout.close()
 
 
-def codex():
+def codex(on_limits=None):
     exe = shutil.which("codex.exe")
     if exe:
         for args in (["app-server", "proxy"], ["app-server", "--listen", "stdio://"]):
             try:
-                rows = codex_pages([exe, *args])
+                rows = codex_pages([exe, *args], on_limits)
                 return (
                     rows,
                     ""
@@ -580,9 +618,9 @@ def codex():
     )
 
 
-def discover(source, previous):
+def discover(source, previous, on_limits=None):
     if source == "codex":
-        return codex()
+        return codex(on_limits)
     if source == "claude":
         return claude(
             Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -603,6 +641,7 @@ def discover(source, previous):
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin)
+        usage = []
         if request.get("mode") == "hooks":
             from session_hooks import configuration
 
@@ -611,8 +650,15 @@ if __name__ == "__main__":
             )
             rows, notice = [], ""
         else:
-            rows, notice = discover(request["source"], request.get("previous", {}))
-        print(json.dumps({"rows": rows, "notice": notice}, ensure_ascii=True))
+            rows, notice = discover(
+                request["source"],
+                request.get("previous", {}),
+                usage.append if request.get("limits") else None,
+            )
+        message = {"rows": rows, "notice": notice}
+        if usage:
+            message["limits"] = usage[0]
+        print(json.dumps(message, ensure_ascii=True))
     except Exception:
         # Paths, messages and provider payloads must not enter telemetry or UI on failure.
         print(

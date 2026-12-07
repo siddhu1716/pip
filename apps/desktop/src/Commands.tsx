@@ -10,6 +10,7 @@ import type { Draft } from "./Draft";
 import { reminderTime, saveDay } from "./Day";
 import type { Kind } from "./Day";
 import { errorMessage } from "./library";
+import { currentLimits, describeLimit, type Limit } from "./usage";
 
 const names = {
   codex: "Codex",
@@ -46,6 +47,7 @@ type Snapshot = {
   hooks?: Source[];
   rows: Row[];
   notices: string[];
+  limits?: Limit[];
 };
 type Filter = { attention: boolean; providers?: Source[]; term?: string };
 
@@ -1143,6 +1145,15 @@ export function Commands({
                 Show all and refresh
               </button>
             </div>
+          )}
+          {showMatches && currentLimits(data?.limits).length > 0 && (
+            <section className="usage" aria-label="Codex usage">
+              {currentLimits(data?.limits).map((limit) => (
+                <p key={limit.label} className={limit.used_percent >= 80 ? "warning" : undefined}>
+                  {describeLimit(limit)}
+                </p>
+              ))}
+            </section>
           )}
           {showMatches && !rows.length && (
             <p>
