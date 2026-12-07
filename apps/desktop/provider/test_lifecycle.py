@@ -73,6 +73,50 @@ for line in sys.stdin:
             self.assertEqual(rows[0]["status"], "needsInput")
             self.assertNotIn("private fixture", json.dumps(rows))
 
+    def test_claude_hooks_run_without_a_shell_and_never_block(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": tmp}),
+        ):
+            profile = Path(tmp) / "Pip Desk profile"
+            script = str(Path(session_hooks.__file__).resolve())
+            theirs = {"hooks": [{"type": "command", "command": "notify-me"}]}
+            # Shell form, as installed by earlier versions of Pip Desk.
+            older = {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"'C:/Program Files/Pip Desk/providers/python.exe' -I '{script.replace(os.sep, '/')}' --event claude 'C:/old' PermissionRequest",
+                        "timeout": 3,
+                    }
+                ]
+            }
+            settings = Path(tmp) / "settings.json"
+            settings.write_text(
+                json.dumps({"hooks": {"PermissionRequest": [theirs, older]}})
+            )
+
+            session_hooks.configuration("claude", profile, True)
+            hooks = json.loads(settings.read_text())["hooks"]
+            self.assertEqual(set(hooks), set(session_hooks.CLAUDE))
+            self.assertEqual(hooks["PermissionRequest"][0], theirs)
+            for event, groups in hooks.items():
+                ours = [g for g in groups if g != theirs]
+                self.assertEqual(len(ours), 1, event)
+                entry = ours[0]["hooks"][0]
+                self.assertEqual(entry["command"], sys.executable)
+                self.assertEqual(
+                    entry["args"],
+                    ["-I", script, "--event", "claude", str(profile), event],
+                )
+                self.assertEqual(entry["onFailure"], "continue")
+
+            session_hooks.configuration("claude", profile, False)
+            self.assertEqual(
+                json.loads(settings.read_text())["hooks"],
+                {"PermissionRequest": [theirs]},
+            )
+
     def test_permission_hook_persists_only_metadata_and_honors_revocation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
